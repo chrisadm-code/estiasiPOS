@@ -13,11 +13,12 @@ import { Label } from "@/components/ui/label";
 import { type QualityResult, type VoucherPreview, useMfgSettings, useRecipeFill, useRecipes, useRecipeMutations, useRecordQuality, useVoucherPreview } from "@/hooks/use-manufacturing";
 import { type ProductionEntryFull, type StockItem, usePlaces, useProducibleMenuItems, useSaveProduction, useStockItems, useUpdateProductionDraft } from "@/hooks/use-stock-journal";
 import Link from "next/link";
-import { recipeState, unitProblem } from "@/lib/voucher-rules";
+import { recipeState, unitProblemKey } from "@/lib/voucher-rules";
 import { useProductionAction } from "@/hooks/use-stock-journal";
 import { hasPermission, useCurrentUser } from "@/hooks/use-auth";
 import { ApiError } from "@/lib/api";
 import { toast } from "@/lib/toast";
+import { useI18n } from "@/lib/i18n/context";
 
 interface In { key: number; ingredientId: string; quantity: string; unit: IngredientUnit | ""; rate: string; expected?: string; locationId: string; lot: string; directTo: string }
 interface Out { key: number; ingredientId: string; quantity: string; rejected: string; unit: IngredientUnit | ""; locationId: string; lot: string; percent: string; expected?: string }
@@ -26,8 +27,8 @@ let k = 1;
 const blankIn = (o: Partial<In> = {}): In => ({ key: k++, ingredientId: "", quantity: "", unit: "", rate: "", locationId: "", lot: "", directTo: "", ...o });
 const blankOut = (o: Partial<Out> = {}): Out => ({ key: k++, ingredientId: "", quantity: "", rejected: "", unit: "", locationId: "", lot: "", percent: "", ...o });
 const SHIFTS = ["Morning", "Afternoon", "Evening", "Night"];
-const RECOVERY = "Recovered scrap / by-product";
-const COST_CATEGORIES = ["Labour", "Packaging", "Fuel & utilities", "Other overhead", RECOVERY];
+const COST_CATEGORY_KEYS = ["inv.c.mbCostLabour", "inv.c.mbCostPackaging", "inv.c.mbCostFuel", "inv.c.mbCostOther", "inv.c.sjRecoveryCategory"];
+const RECOVERY_KEY = "inv.c.sjRecoveryCategory";
 const money = (v: number | string | null | undefined) => (v == null || v === "" || Number.isNaN(Number(v)) ? "–" : Number(v).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
 const q3 = (v: number) => String(Math.round(v * 1000) / 1000);
 const local = () => { const d = new Date(); const p = (n: number) => String(n).padStart(2, "0"); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`; };
@@ -51,6 +52,7 @@ export interface VoucherContext { productId?: string; batchRef?: string; narrati
  * review step is worked out by the server and frozen when posted; the menu selling price is never touched here.
  */
 export function StockJournalVoucher({ branchId, open, onOpenChange, productId: productIdProp, context, inline, onSaved, draft }: { branchId: string | null; /** A saved draft to reopen and keep editing. Saving changes the same entry; it never creates a second one. */ draft?: ProductionEntryFull; open: boolean; onOpenChange: (o: boolean) => void; productId?: string; context?: VoucherContext; inline?: boolean; /** Told what was saved, so the page can confirm it (success toasts are off app-wide). */ onSaved?: (r: { id: string; entryNo: string; posted: boolean }) => void }) {
+  const { t } = useI18n();
   const productId = productIdProp ?? context?.productId;
   const { data: items } = useStockItems(branchId);
   const { data: places } = usePlaces(branchId);
@@ -141,21 +143,21 @@ export function StockJournalVoucher({ branchId, open, onOpenChange, productId: p
   const pickRecipe = (v: string) => setRecipeKey(v);
   const startSaveRecipe = () => {
     const o = usedOuts[0];
-    if (usedOuts.length !== 1 || !o?.ingredientId) return setError("To save a recipe, choose exactly one finished product in Destination.");
-    if (!(Number(o.quantity) > 0)) return setError("Type the good quantity first: the recipe is saved for that quantity.");
-    if (!usedIns.length || usedIns.some((r) => !r.ingredientId || !(Number(r.quantity) > 0))) return setError("Choose every ingredient and give each a quantity above zero before saving a recipe.");
+    if (usedOuts.length !== 1 || !o?.ingredientId) return setError(t("inv.c.sjErrOneProductForRecipe"));
+    if (!(Number(o.quantity) > 0)) return setError(t("inv.c.sjErrTypeGoodQtyFirst"));
+    if (!usedIns.length || usedIns.some((r) => !r.ingredientId || !(Number(r.quantity) > 0))) return setError(t("inv.c.sjErrRecipeNeedsIngredients"));
     setError(null);
-    setSavingRecipe({ name: `${byId.get(o.ingredientId)?.name ?? "Recipe"}`, error: null });
+    setSavingRecipe({ name: `${byId.get(o.ingredientId)?.name ?? t("inv.c.sjRecipeFallbackName")}`, error: null });
   };
   const confirmSaveRecipe = () => {
     const o = usedOuts[0];
     if (!savingRecipe || !o) return;
-    if (!savingRecipe.name.trim()) return setSavingRecipe({ ...savingRecipe, error: "Give the recipe a name." });
+    if (!savingRecipe.name.trim()) return setSavingRecipe({ ...savingRecipe, error: t("inv.c.sjErrGiveRecipeName") });
     recipeMut.create.mutate(
       { outputIngredientId: o.ingredientId, name: savingRecipe.name.trim(), baseOutputQty: o.quantity.trim(), lines: usedIns.map((r) => ({ ingredientId: r.ingredientId, quantity: r.quantity.trim(), unit: r.unit as IngredientUnit })) },
       {
-        onSuccess: (rec) => { setRecipeKey(`${rec.kind ?? "RECIPE"}:${rec.id}`); setSavingRecipe(null); toast.success("Recipe saved. Stock was not changed."); },
-        onError: (e) => setSavingRecipe({ ...savingRecipe, error: e instanceof ApiError ? e.message : "Could not save the recipe. Nothing was changed." }),
+        onSuccess: (rec) => { setRecipeKey(`${rec.kind ?? "RECIPE"}:${rec.id}`); setSavingRecipe(null); toast.success(t("inv.c.sjRecipeSaved")); },
+        onError: (e) => setSavingRecipe({ ...savingRecipe, error: e instanceof ApiError ? e.message : t("inv.c.sjErrRecipeNotSaved") }),
       },
     );
   };
@@ -176,17 +178,17 @@ export function StockJournalVoucher({ branchId, open, onOpenChange, productId: p
   }, [ins, byId]);
 
   const problem = () => {
-    if (!usedOuts.length || usedOuts.some((r) => !r.ingredientId)) return "Choose the finished product in the Destination panel.";
-    if (!usedIns.length || usedIns.some((r) => !r.ingredientId)) return "Choose every ingredient in the Source panel.";
-    if ([...usedIns, ...usedOuts].some((r) => !(Number(r.quantity) > 0))) return "Every row needs a quantity above zero (for a product, the good quantity).";
-    for (const r of [...usedIns, ...usedOuts]) { const u = unitProblem(byId.get(r.ingredientId), r.unit); if (u) return u; }
-    if (usedOuts.some((r) => r.rejected !== "" && !(Number(r.rejected) >= 0))) return "Rejected quantity must be zero or more.";
-    if (costed && usedIns.some((r) => r.rate !== "" && !(Number(r.rate) >= 0))) return "A rate must be zero or more.";
-    if (costs.some((c) => c.amount !== "" && !(Number(c.amount) >= 0))) return "An additional cost must be zero or more.";
-    if (new Set([...usedIns, ...usedOuts].map((r) => r.ingredientId)).size !== usedIns.length + usedOuts.length) return "An item can appear only once, and an ingredient cannot also be produced.";
+    if (!usedOuts.length || usedOuts.some((r) => !r.ingredientId)) return t("inv.c.sjErrChooseProductDestination");
+    if (!usedIns.length || usedIns.some((r) => !r.ingredientId)) return t("inv.c.sjErrChooseIngredientsSource");
+    if ([...usedIns, ...usedOuts].some((r) => !(Number(r.quantity) > 0))) return t("inv.c.sjErrEveryRowQty");
+    for (const r of [...usedIns, ...usedOuts]) { const u = unitProblemKey(byId.get(r.ingredientId), r.unit); if (u) return t(u.key, u.vars); }
+    if (usedOuts.some((r) => r.rejected !== "" && !(Number(r.rejected) >= 0))) return t("inv.c.sjErrRejectedNonNegative");
+    if (costed && usedIns.some((r) => r.rate !== "" && !(Number(r.rate) >= 0))) return t("inv.c.sjErrRateNonNegative");
+    if (costs.some((c) => c.amount !== "" && !(Number(c.amount) >= 0))) return t("inv.c.sjErrCostNonNegative");
+    if (new Set([...usedIns, ...usedOuts].map((r) => r.ingredientId)).size !== usedIns.length + usedOuts.length) return t("inv.c.sjErrDuplicateItem");
     if (multi && method === "MANUAL") {
       const sum = usedOuts.reduce((a, r) => a + Number(r.percent || 0), 0);
-      if (Math.abs(sum - 100) > 0.001) return `The percents add up to ${q3(sum)}; they must add up to 100.`;
+      if (Math.abs(sum - 100) > 0.001) return t("inv.c.sjErrPercentsNot100", { sum: q3(sum) });
     }
     return null;
   };
@@ -215,19 +217,19 @@ export function StockJournalVoucher({ branchId, open, onOpenChange, productId: p
     ...(context?.poId ? { sourcePoId: context.poId } : {}),
   });
   const details = () => ({ producedAt: new Date(when), shift: shift || undefined, location: place || undefined, batchRef: batchRef || undefined, notes: notes || undefined, manufacturedOn: madeOn ? new Date(madeOn) : undefined, expiryDate: expiry ? new Date(expiry) : undefined });
-  const fail = (e: unknown) => setError(e instanceof ApiError ? e.message : "Could not complete that. Nothing was changed.");
+  const fail = (e: unknown) => setError(e instanceof ApiError ? e.message : t("inv.c.sjErrNothingChanged"));
 
   const fillRecipe = () => {
     const o = usedOuts[0];
-    if (!o?.ingredientId) return setError("Choose the finished product first.");
-    if (!recipe) return setError(!recipesQ.isSuccess ? "The recipes for this product have not loaded yet. Try again in a moment." : recipes?.length ? "Choose which recipe to fill from." : "No saved recipes for this product yet. Enter the ingredients by hand and press \"Save as recipe\", or add one under Inventory > Recipes.");
-    if (!(Number(o.quantity) > 0)) return setError("Type the planned good quantity first; the recipe is scaled to it.");
+    if (!o?.ingredientId) return setError(t("inv.c.sjErrChooseProductFirst"));
+    if (!recipe) return setError(!recipesQ.isSuccess ? t("inv.c.sjErrRecipesNotLoaded") : recipes?.length ? t("inv.c.sjErrChooseRecipe") : t("inv.c.sjErrNoRecipes"));
+    if (!(Number(o.quantity) > 0)) return setError(t("inv.c.sjErrTypePlannedQty"));
     fill.mutate({ kind: recipe.kind, id: recipe.id, quantity: o.quantity }, {
       onSuccess: (r) => {
         setIns(r.lines.map((l) => blankIn({ ingredientId: l.ingredientId, quantity: l.quantity, expected: l.quantity, unit: l.unit })));
         patchOut(o.key, { expected: o.quantity });
         setError(null);
-        toast.success(`Filled from ${r.recipe.name} v${r.recipe.version} for ${r.plannedOutput}. Type what was really used.`);
+        toast.success(t("inv.c.sjFilledFromRecipe", { name: r.recipe.name, version: r.recipe.version, output: r.plannedOutput }));
       },
       onError: fail,
     });
@@ -242,7 +244,7 @@ export function StockJournalVoucher({ branchId, open, onOpenChange, productId: p
 
   const finish = (id: string, no: string) => {
     const done = () => { onSaved?.({ id, entryNo: no, posted: true }); onOpenChange(false); };
-    if (qResult && settings?.canQuality) quality.mutate({ id, result: qResult, grade: qGrade || undefined, notes: qNotes || undefined }, { onSuccess: done, onError: () => { toast.error(`Voucher ${no} posted, but the quality result was not saved. Record it from the reports page.`); done(); } });
+    if (qResult && settings?.canQuality) quality.mutate({ id, result: qResult, grade: qGrade || undefined, notes: qNotes || undefined }, { onSuccess: done, onError: () => { toast.error(t("inv.c.sjPostedQualityNotSaved", { number: no })); done(); } });
     else done();
   };
   const submit = () => {
@@ -250,7 +252,7 @@ export function StockJournalVoucher({ branchId, open, onOpenChange, productId: p
     if (draft) {
       // Save the edits to the same draft, then post it. A second click cannot post twice: the server only posts a draft once.
       updateDraft.mutate({ id: draft.id, body: { ...details(), ...lines(), ...extras(), ...(costed ? { costing } : {}) } as never }, {
-        onSuccess: () => postAction.mutate({ id: draft.id, action: "post" }, { onSuccess: () => finish(draft.id, draft.entryNo), onError: (e) => setError(`Your changes were saved to draft ${draft.entryNo}, but it was not posted: ${e instanceof ApiError ? e.message : "try again"}. Stock has not changed.`) }),
+        onSuccess: () => postAction.mutate({ id: draft.id, action: "post" }, { onSuccess: () => finish(draft.id, draft.entryNo), onError: (e) => setError(t("inv.c.sjErrDraftNotPosted", { number: draft.entryNo, message: e instanceof ApiError ? e.message : t("inv.c.sjErrTryAgain") })) }),
         onError: fail,
       });
       return;
@@ -280,11 +282,11 @@ export function StockJournalVoucher({ branchId, open, onOpenChange, productId: p
 
   const item = (r: In | Out) => byId.get(r.ingredientId);
   const placeSelect = (value: string, onChange: (v: string) => void, label: string) => (
-    <SearchSelect aria-label={label} value={value} onChange={onChange} placeholder="No place" emptyText="No place matches"
-      options={[{ value: "", label: "No place" }, ...activePlaces.map((p) => ({ value: p.id, label: p.name }))]} />
+    <SearchSelect aria-label={label} value={value} onChange={onChange} placeholder={t("inv.c.sjNoPlace")} emptyText={t("inv.c.jeNoPlaceMatches")}
+      options={[{ value: "", label: t("inv.c.sjNoPlace") }, ...activePlaces.map((p) => ({ value: p.id, label: p.name }))]} />
   );
 
-  const cancelText = inline ? "Clear" : "Cancel";
+  const cancelText = inline ? t("inv.c.sjClear") : t("inv.c.cancel");
   const inner = (
     <>
         {linking && (() => {
@@ -298,14 +300,14 @@ export function StockJournalVoucher({ branchId, open, onOpenChange, productId: p
           <Dialog open onOpenChange={(o) => !o && !recipeMut.create.isPending && setSavingRecipe(null)}>
             <DialogContent className="sm:max-w-md">
               <DialogHeader>
-                <DialogTitle>Save as recipe</DialogTitle>
-                <DialogDescription>Saves the ingredients and quantities in this voucher as a reusable recipe for {byId.get(usedOuts[0]?.ingredientId ?? "")?.name ?? "this product"}, making {usedOuts[0]?.quantity} {(usedOuts[0]?.unit || "").toLowerCase()}. This does not change stock and does not save or post the voucher.</DialogDescription>
+                <DialogTitle>{t("inv.c.sjSaveAsRecipe")}</DialogTitle>
+                <DialogDescription>{t("inv.c.sjSaveAsRecipeDescription", { name: byId.get(usedOuts[0]?.ingredientId ?? "")?.name ?? t("inv.c.sjThisProduct"), qty: usedOuts[0]?.quantity ?? "", unit: (usedOuts[0]?.unit || "").toLowerCase() })}</DialogDescription>
               </DialogHeader>
-              <div className="flex flex-col gap-1.5"><Label htmlFor="sr-name">Recipe name</Label><Input id="sr-name" autoFocus value={savingRecipe.name} onChange={(e) => setSavingRecipe({ ...savingRecipe, name: e.target.value, error: null })} /></div>
+              <div className="flex flex-col gap-1.5"><Label htmlFor="sr-name">{t("inv.c.sjRecipeName")}</Label><Input id="sr-name" autoFocus value={savingRecipe.name} onChange={(e) => setSavingRecipe({ ...savingRecipe, name: e.target.value, error: null })} /></div>
               {savingRecipe.error && <p role="alert" className="text-sm text-destructive">{savingRecipe.error}</p>}
               <DialogFooter>
-                <Button type="button" variant="outline" disabled={recipeMut.create.isPending} onClick={() => setSavingRecipe(null)}>Cancel</Button>
-                <Button type="button" disabled={recipeMut.create.isPending} onClick={confirmSaveRecipe}>{recipeMut.create.isPending ? "Saving…" : "Save recipe"}</Button>
+                <Button type="button" variant="outline" disabled={recipeMut.create.isPending} onClick={() => setSavingRecipe(null)}>{t("inv.c.cancel")}</Button>
+                <Button type="button" disabled={recipeMut.create.isPending} onClick={confirmSaveRecipe}>{recipeMut.create.isPending ? t("inv.c.saving") : t("inv.c.sjSaveRecipe")}</Button>
               </DialogFooter>
             </DialogContent>
           </Dialog>
@@ -331,43 +333,43 @@ export function StockJournalVoucher({ branchId, open, onOpenChange, productId: p
         <div className="flex-1 overflow-y-auto px-4 py-4">
           {!review ? (
             <div className="flex flex-col gap-4">
-              <section aria-label="Voucher details" className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
-                <div className="col-span-2 flex flex-col gap-1.5 md:col-span-1"><Label htmlFor="v-when">Date and time</Label><Input id="v-when" type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} /></div>
-                <div className="flex flex-col gap-1.5"><Label htmlFor="v-batch">Batch / reference no.</Label><Input id="v-batch" value={batchRef} onChange={(e) => setBatchRef(e.target.value)} placeholder="Optional, e.g. MOMO-12" /></div>
+              <section aria-label={t("inv.c.sjVoucherDetails")} className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
+                <div className="col-span-2 flex flex-col gap-1.5 md:col-span-1"><Label htmlFor="v-when">{t("inv.c.dateAndTime")}</Label><Input id="v-when" type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} /></div>
+                <div className="flex flex-col gap-1.5"><Label htmlFor="v-batch">{t("inv.c.sjBatchReference")}</Label><Input id="v-batch" value={batchRef} onChange={(e) => setBatchRef(e.target.value)} placeholder={t("inv.c.sjBatchPlaceholder")} /></div>
                 <div className="flex flex-col gap-1.5">
-                  <Label htmlFor="v-loc">Location / godown</Label>
-                  <SearchSelect id="v-loc" value={place} onChange={setPlace} placeholder="Not stated"
-                    options={[{ value: "", label: "Not stated" }, ...activePlaces.map((p) => ({ value: p.name, label: p.name }))]} />
+                  <Label htmlFor="v-loc">{t("inv.c.sjLocationGodown")}</Label>
+                  <SearchSelect id="v-loc" value={place} onChange={setPlace} placeholder={t("inv.c.jeNotStated")}
+                    options={[{ value: "", label: t("inv.c.jeNotStated") }, ...activePlaces.map((p) => ({ value: p.name, label: p.name }))]} />
                 </div>
-                <div className="flex flex-col gap-1.5"><Label htmlFor="v-shift">Shift</Label><SearchSelect id="v-shift" value={shift} onChange={setShift} placeholder="None" options={[{ value: "", label: "None" }, ...SHIFTS.map((s) => ({ value: s, label: s }))]} /></div>
-                <div className="flex flex-col gap-1.5"><Label htmlFor="v-made">Made on</Label><Input id="v-made" type="date" value={madeOn} onChange={(e) => setMadeOn(e.target.value)} /></div>
-                <div className="flex flex-col gap-1.5"><Label htmlFor="v-exp">Use by</Label><Input id="v-exp" type="date" value={expiry} onChange={(e) => setExpiry(e.target.value)} /></div>
+                <div className="flex flex-col gap-1.5"><Label htmlFor="v-shift">{t("inv.c.shift")}</Label><SearchSelect id="v-shift" value={shift} onChange={setShift} placeholder={t("inv.c.none")} options={[{ value: "", label: t("inv.c.none") }, ...SHIFTS.map((s) => ({ value: s, label: s }))]} /></div>
+                <div className="flex flex-col gap-1.5"><Label htmlFor="v-made">{t("inv.c.sjMadeOn")}</Label><Input id="v-made" type="date" value={madeOn} onChange={(e) => setMadeOn(e.target.value)} /></div>
+                <div className="flex flex-col gap-1.5"><Label htmlFor="v-exp">{t("inv.c.sjUseBy")}</Label><Input id="v-exp" type="date" value={expiry} onChange={(e) => setExpiry(e.target.value)} /></div>
               </section>
 
               <div className="grid gap-4 2xl:grid-cols-2">
-                <section aria-label="Source / Consumption" className="min-w-0 rounded-xl border border-border">
+                <section aria-label={t("inv.c.sjSourceConsumptionAria")} className="min-w-0 rounded-xl border border-border">
                   <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-muted/40 px-3 py-2">
-                    <h3 className="text-sm font-semibold">Source / Consumption</h3>
+                    <h3 className="text-sm font-semibold">{t("inv.c.sourceConsumption")}</h3>
                     <div className="flex flex-wrap items-center gap-2">
-                      <SearchSelect aria-label="Recipe" className="w-56" value={recipeKey} onChange={pickRecipe} placeholder="Search recipes…" emptyText="No recipe matches"
-                        options={[{ value: "", label: "No recipe (manual)" }, ...(recipes ?? []).map((r) => ({ value: `${r.kind}:${r.id}`, label: r.name, hint: `base ${r.baseOutputQty} ${r.outputUnit.toLowerCase()} · v${r.version}` }))]} />
-                      <Button type="button" variant="outline" size="sm" disabled={fill.isPending || !recipeKey} onClick={fillRecipe}>Fill from recipe</Button>
-                      {canAddItems && <Button type="button" variant="outline" size="sm" disabled={busy} onClick={startSaveRecipe} title="Keeps these ingredients as a reusable recipe. Stock is not changed.">Save as recipe</Button>}
+                      <SearchSelect aria-label={t("inv.c.sjRecipe")} className="w-56" value={recipeKey} onChange={pickRecipe} placeholder={t("inv.c.sjSearchRecipes")} emptyText={t("inv.c.sjNoRecipeMatches")}
+                        options={[{ value: "", label: t("inv.c.sjNoRecipeManual") }, ...(recipes ?? []).map((r) => ({ value: `${r.kind}:${r.id}`, label: r.name, hint: t("inv.c.sjRecipeHint", { qty: r.baseOutputQty, unit: r.outputUnit.toLowerCase(), version: r.version }) }))]} />
+                      <Button type="button" variant="outline" size="sm" disabled={fill.isPending || !recipeKey} onClick={fillRecipe}>{t("inv.c.sjFillFromRecipe")}</Button>
+                      {canAddItems && <Button type="button" variant="outline" size="sm" disabled={busy} onClick={startSaveRecipe} title={t("inv.c.sjSaveAsRecipeTitle")}>{t("inv.c.sjSaveAsRecipe")}</Button>}
                     </div>
                   </div>
                   <div className="border-b border-border px-3 py-1.5 text-xs text-muted-foreground">
-                    {rState === "choose-product" ? <p role="status">Choose the product to produce first; its saved recipes will appear here.</p>
-                      : rState === "error" ? <p role="alert" className="text-destructive">Could not load recipes for this product. <button type="button" className="underline underline-offset-2" onClick={() => void recipesQ.refetch()}>Try again</button></p>
-                      : rState === "loading" ? <p role="status">Loading recipes…</p>
-                      : rState === "empty" ? <p role="status"><b className="text-foreground">No saved recipes for this product yet</b></p> : null}
+                    {rState === "choose-product" ? <p role="status">{t("inv.c.sjChooseProductFirst")}</p>
+                      : rState === "error" ? <p role="alert" className="text-destructive">{t("inv.c.sjRecipesLoadError")} <button type="button" className="underline underline-offset-2" onClick={() => void recipesQ.refetch()}>{t("inv.c.jlTryAgain")}</button></p>
+                      : rState === "loading" ? <p role="status">{t("inv.c.sjLoadingRecipes")}</p>
+                      : rState === "empty" ? <p role="status"><b className="text-foreground">{t("inv.c.sjNoRecipesForProduct")}</b></p> : null}
                     <p>
-                      A recipe is a reusable list of ingredients and quantities for making one product. Choosing one fills the rows below; you can change every number before saving. Saving a recipe never changes stock; only posting this voucher does.
-                      {canAddItems && <> <Link href="/inventory/recipes" target="_blank" rel="noopener" className="underline underline-offset-2">Create recipe</Link> in a new tab, or fill the rows and press Save as recipe.</>}
+                      {t("inv.c.sjRecipeExplainer")}
+                      {canAddItems && <> <Link href="/inventory/recipes" target="_blank" rel="noopener" className="underline underline-offset-2">{t("inv.c.sjCreateRecipe")}</Link>{t("inv.c.sjCreateRecipeOrSave")}</>}
                     </p>
                   </div>
                   <div className="overflow-x-auto p-2">
                     <table className="w-full min-w-[36rem] text-sm">
-                      <thead><tr><th className={head}>Name of item</th><th className={`${head} text-right`}>Available</th><th className={head}>Quantity</th><th className={head}>Unit</th><th className={`${head} text-right`}>Expected</th>{costed && <><th className={head}>Rate</th><th className={`${head} text-right`}>Amount</th></>}<th className="w-8" /></tr></thead>
+                      <thead><tr><th className={head}>{t("inv.c.sjNameOfItem")}</th><th className={`${head} text-right`}>{t("inv.c.sjAvailable")}</th><th className={head}>{t("inv.c.quantity")}</th><th className={head}>{t("inv.c.unit")}</th><th className={`${head} text-right`}>{t("inv.c.sjExpected")}</th>{costed && <><th className={head}>{t("inv.c.sjRate")}</th><th className={`${head} text-right`}>{t("inv.c.sjAmount")}</th></>}<th className="w-8" /></tr></thead>
                       <tbody>
                         {ins.map((r, idx) => {
                           const it = item(r);
@@ -377,111 +379,111 @@ export function StockJournalVoucher({ branchId, open, onOpenChange, productId: p
                           return (
                             <tr key={r.key} onFocusCapture={() => { activeIn.current = r.key; }} className="align-top [&>td]:border-b [&>td]:border-border/60">
                               <td className="p-1">
-                                <ItemCombobox label="Ingredient" items={raw} value={r.ingredientId} onChange={(id) => pickIn(r.key, id)} />
+                                <ItemCombobox label={t("inv.c.ingredient")} items={raw} value={r.ingredientId} onChange={(id) => pickIn(r.key, id)} />
                                 <div className="mt-1 grid grid-cols-[minmax(7rem,1fr)_5rem] gap-1">
-                                  {placeSelect(r.locationId, (v) => patchIn(r.key, { locationId: v }), "Take from place")}
-                                  <Input aria-label="Lot or batch no." className="h-9" placeholder="Lot" value={r.lot} onChange={(e) => patchIn(r.key, { lot: e.target.value })} />
+                                  {placeSelect(r.locationId, (v) => patchIn(r.key, { locationId: v }), t("inv.c.sjTakeFromPlace"))}
+                                  <Input aria-label={t("inv.c.sjLotNo")} className="h-9" placeholder={t("inv.c.sjLot")} value={r.lot} onChange={(e) => patchIn(r.key, { lot: e.target.value })} />
                                 </div>
                                 {multi && (
-                                  <SearchSelect aria-label="Cost belongs to" className="mt-1" value={r.directTo} onChange={(v) => patchIn(r.key, { directTo: v })} placeholder="Shared by all products"
-                                    options={[{ value: "", label: "Shared by all products" }, ...usedOuts.filter((o) => o.ingredientId).map((o) => ({ value: o.ingredientId, label: `Only ${byId.get(o.ingredientId)?.name ?? ""}` }))]} />
+                                  <SearchSelect aria-label={t("inv.c.sjCostBelongsTo")} className="mt-1" value={r.directTo} onChange={(v) => patchIn(r.key, { directTo: v })} placeholder={t("inv.c.sjSharedAllProducts")}
+                                    options={[{ value: "", label: t("inv.c.sjSharedAllProducts") }, ...usedOuts.filter((o) => o.ingredientId).map((o) => ({ value: o.ingredientId, label: t("inv.c.sjOnlyProduct", { name: byId.get(o.ingredientId)?.name ?? "" }) }))]} />
                                 )}
                               </td>
-                              <td className={`p-1 pt-2.5 text-right text-xs tabular-nums ${short(r) ? "font-semibold text-destructive" : "text-muted-foreground"}`}>{it ? `${it.currentStock} ${it.unit}` : "–"}{short(r) ? " · short" : ""}</td>
-                              <td className="p-1"><Input aria-label="Quantity consumed" inputMode="decimal" className="w-20" value={r.quantity} onChange={(e) => patchIn(r.key, { quantity: e.target.value })} onKeyDown={enterAdds(idx === ins.length - 1, () => setIns([...ins, blankIn()]))} /></td>
-                              <td className="min-w-[5.5rem] p-1"><SearchSelect aria-label="Unit" value={r.unit} placeholder="Unit" disabled={!it} onChange={(v) => v && patchIn(r.key, { unit: v as IngredientUnit })} options={(it?.units ?? []).map((u) => ({ value: u, label: u }))} /></td>
+                              <td className={`p-1 pt-2.5 text-right text-xs tabular-nums ${short(r) ? "font-semibold text-destructive" : "text-muted-foreground"}`}>{it ? `${it.currentStock} ${it.unit}` : "–"}{short(r) ? ` · ${t("inv.c.sjShort")}` : ""}</td>
+                              <td className="p-1"><Input aria-label={t("inv.c.sjQuantityConsumed")} inputMode="decimal" className="w-20" value={r.quantity} onChange={(e) => patchIn(r.key, { quantity: e.target.value })} onKeyDown={enterAdds(idx === ins.length - 1, () => setIns([...ins, blankIn()]))} /></td>
+                              <td className="min-w-[5.5rem] p-1"><SearchSelect aria-label={t("inv.c.unit")} value={r.unit} placeholder={t("inv.c.unit")} disabled={!it} onChange={(v) => v && patchIn(r.key, { unit: v as IngredientUnit })} options={(it?.units ?? []).map((u) => ({ value: u, label: u }))} /></td>
                               <td className="p-1 pt-2.5 text-right text-xs tabular-nums text-muted-foreground">
                                 {r.expected ?? "–"}
                                 {diff != null && diff !== 0 && <span className={`block ${Math.abs(diff / exp!) > 0.05 ? "text-destructive" : ""}`}>{diff > 0 ? "+" : ""}{q3(diff)} ({diff > 0 ? "+" : ""}{((diff / exp!) * 100).toFixed(1)}%)</span>}
                               </td>
-                              {costed && <><td className="p-1"><Input aria-label="Rate per unit" inputMode="decimal" className="w-20" placeholder="avg" value={r.rate} onChange={(e) => patchIn(r.key, { rate: e.target.value })} /></td>
+                              {costed && <><td className="p-1"><Input aria-label={t("inv.c.sjRatePerUnit")} inputMode="decimal" className="w-20" placeholder={t("inv.c.sjAvg")} value={r.rate} onChange={(e) => patchIn(r.key, { rate: e.target.value })} /></td>
                               <td className="p-1 pt-2.5 text-right tabular-nums">{money(amt)}</td></>}
-                              <td className="p-1"><Button type="button" variant="ghost" size="icon-sm" aria-label="Remove ingredient row" disabled={ins.length === 1} onClick={() => setIns((x) => x.filter((y) => y.key !== r.key))}>×</Button></td>
+                              <td className="p-1"><Button type="button" variant="ghost" size="icon-sm" aria-label={t("inv.c.sjRemoveIngredientRow")} disabled={ins.length === 1} onClick={() => setIns((x) => x.filter((y) => y.key !== r.key))}>×</Button></td>
                             </tr>
                           );
                         })}
                       </tbody>
                     </table>
-                    {yieldInfo && <p className="px-1 pt-1 text-xs text-muted-foreground">Against the recipe: <b className={Math.abs(yieldInfo.pct) > 5 ? "text-destructive" : "text-foreground"}>{yieldInfo.pct > 0 ? "+" : ""}{yieldInfo.pct.toFixed(1)}%</b> ingredient use ({yieldInfo.used} of {yieldInfo.expected} expected, same-unit rows). Less is not automatically better; check the quality note.</p>}
-                    <div className="flex items-center justify-between px-1 pt-1"><div className="flex flex-wrap gap-1"><Button type="button" variant="outline" size="sm" onClick={() => setIns([...ins, blankIn()])}>+ Add source row</Button>{canAddItems && <Button type="button" variant="ghost" size="sm" onClick={() => openAdding({ kind: "PURCHASED", rowKey: null })}>+ Add inventory item</Button>}</div>{costed && <span className="text-xs text-muted-foreground">Typed rates total <b className="tabular-nums text-foreground">{money(estimate)}</b> (blank rate = average cost)</span>}</div>
+                    {yieldInfo && <p className="px-1 pt-1 text-xs text-muted-foreground">{t("inv.c.sjAgainstRecipeA")} <b className={Math.abs(yieldInfo.pct) > 5 ? "text-destructive" : "text-foreground"}>{yieldInfo.pct > 0 ? "+" : ""}{yieldInfo.pct.toFixed(1)}%</b> {t("inv.c.sjAgainstRecipeB", { used: yieldInfo.used, expected: yieldInfo.expected })}</p>}
+                    <div className="flex items-center justify-between px-1 pt-1"><div className="flex flex-wrap gap-1"><Button type="button" variant="outline" size="sm" onClick={() => setIns([...ins, blankIn()])}>{t("inv.c.sjAddSourceRow")}</Button>{canAddItems && <Button type="button" variant="ghost" size="sm" onClick={() => openAdding({ kind: "PURCHASED", rowKey: null })}>{t("inv.c.sjAddInventoryItem")}</Button>}</div>{costed && <span className="text-xs text-muted-foreground">{t("inv.c.sjTypedRatesTotalA")} <b className="tabular-nums text-foreground">{money(estimate)}</b>{t("inv.c.sjTypedRatesTotalB")}</span>}</div>
                   </div>
                 </section>
 
-                <section aria-label="Destination / Production" className="min-w-0 rounded-xl border border-border">
-                  <div className="border-b border-border bg-muted/40 px-3 py-2"><h3 className="text-sm font-semibold">Destination / Production</h3></div>
+                <section aria-label={t("inv.c.sjDestinationProductionAria")} className="min-w-0 rounded-xl border border-border">
+                  <div className="border-b border-border bg-muted/40 px-3 py-2"><h3 className="text-sm font-semibold">{t("inv.c.destinationProduction")}</h3></div>
                   <div className="overflow-x-auto p-2">
                     <table className="w-full min-w-[28rem] text-sm">
-                      <thead><tr><th className={head}>Name of item</th><th className={head}>Good qty</th><th className={head}>Rejected</th><th className={head}>Unit</th>{multi && method === "MANUAL" && <th className={head}>Cost %</th>}<th className="w-8" /></tr></thead>
+                      <thead><tr><th className={head}>{t("inv.c.sjNameOfItem")}</th><th className={head}>{t("inv.c.sjGoodQty")}</th><th className={head}>{t("inv.c.sjRejected")}</th><th className={head}>{t("inv.c.unit")}</th>{multi && method === "MANUAL" && <th className={head}>{t("inv.c.sjCostPercent")}</th>}<th className="w-8" /></tr></thead>
                       <tbody>
                         {outs.map((r, idx) => {
                           const it = item(r);
                           return (
                             <tr key={r.key} onFocusCapture={() => { activeOut.current = r.key; }} className="align-top [&>td]:border-b [&>td]:border-border/60">
                               <td className="p-1">
-                                <ItemCombobox label="Finished product" placeholder="Search products…" items={productChoices} value={r.ingredientId} onChange={(id) => pickOut(r.key, id)} />
+                                <ItemCombobox label={t("inv.c.peFinishedProductLabel")} placeholder={t("inv.c.sjSearchProducts")} items={productChoices} value={r.ingredientId} onChange={(id) => pickOut(r.key, id)} />
                                 {canPutOnMenu && it && it.onMenu === false && (
-                                  <Button type="button" variant="link" size="sm" className="h-auto px-0 text-xs" onClick={() => openAdding({ kind: "PREPARED", rowKey: null, existingId: it.id })}>Not on the POS menu yet: put it on the menu…</Button>
+                                  <Button type="button" variant="link" size="sm" className="h-auto px-0 text-xs" onClick={() => openAdding({ kind: "PREPARED", rowKey: null, existingId: it.id })}>{t("inv.c.sjNotOnPosMenu")}</Button>
                                 )}
                                 <div className="mt-1 grid grid-cols-[minmax(7rem,1fr)_5rem] gap-1">
-                                  {placeSelect(r.locationId, (v) => patchOut(r.key, { locationId: v }), "Put into place")}
-                                  <Input aria-label="Lot or batch no." className="h-9" placeholder="Lot" value={r.lot} onChange={(e) => patchOut(r.key, { lot: e.target.value })} />
+                                  {placeSelect(r.locationId, (v) => patchOut(r.key, { locationId: v }), t("inv.c.sjPutIntoPlace"))}
+                                  <Input aria-label={t("inv.c.sjLotNo")} className="h-9" placeholder={t("inv.c.sjLot")} value={r.lot} onChange={(e) => patchOut(r.key, { lot: e.target.value })} />
                                 </div>
                               </td>
-                              <td className="p-1"><Input aria-label="Good quantity produced" inputMode="decimal" className="w-20" value={r.quantity} onChange={(e) => patchOut(r.key, { quantity: e.target.value })} onKeyDown={enterAdds(idx === outs.length - 1 && false, () => undefined)} />{r.expected && <p className="mt-0.5 text-xs text-muted-foreground">Plan {r.expected}</p>}</td>
-                              <td className="p-1"><Input aria-label="Rejected quantity" inputMode="decimal" className="w-20" placeholder="0" value={r.rejected} onChange={(e) => patchOut(r.key, { rejected: e.target.value })} /></td>
-                              <td className="min-w-[5.5rem] p-1"><SearchSelect aria-label="Unit" value={r.unit} placeholder="Unit" disabled={!it} onChange={(v) => v && patchOut(r.key, { unit: v as IngredientUnit })} options={(it?.units ?? []).map((u) => ({ value: u, label: u }))} /></td>
-                              {multi && method === "MANUAL" && <td className="p-1"><Input aria-label="Cost percent" inputMode="decimal" className="w-16" value={r.percent} onChange={(e) => patchOut(r.key, { percent: e.target.value })} /></td>}
-                              <td className="p-1"><Button type="button" variant="ghost" size="icon-sm" aria-label="Remove product row" disabled={outs.length === 1} onClick={() => setOuts((x) => x.filter((y) => y.key !== r.key))}>×</Button></td>
+                              <td className="p-1"><Input aria-label={t("inv.c.sjGoodQtyProduced")} inputMode="decimal" className="w-20" value={r.quantity} onChange={(e) => patchOut(r.key, { quantity: e.target.value })} onKeyDown={enterAdds(idx === outs.length - 1 && false, () => undefined)} />{r.expected && <p className="mt-0.5 text-xs text-muted-foreground">{t("inv.c.sjPlan", { qty: r.expected })}</p>}</td>
+                              <td className="p-1"><Input aria-label={t("inv.c.sjRejectedQuantity")} inputMode="decimal" className="w-20" placeholder="0" value={r.rejected} onChange={(e) => patchOut(r.key, { rejected: e.target.value })} /></td>
+                              <td className="min-w-[5.5rem] p-1"><SearchSelect aria-label={t("inv.c.unit")} value={r.unit} placeholder={t("inv.c.unit")} disabled={!it} onChange={(v) => v && patchOut(r.key, { unit: v as IngredientUnit })} options={(it?.units ?? []).map((u) => ({ value: u, label: u }))} /></td>
+                              {multi && method === "MANUAL" && <td className="p-1"><Input aria-label={t("inv.c.sjCostPercent")} inputMode="decimal" className="w-16" value={r.percent} onChange={(e) => patchOut(r.key, { percent: e.target.value })} /></td>}
+                              <td className="p-1"><Button type="button" variant="ghost" size="icon-sm" aria-label={t("inv.c.sjRemoveProductRow")} disabled={outs.length === 1} onClick={() => setOuts((x) => x.filter((y) => y.key !== r.key))}>×</Button></td>
                             </tr>
                           );
                         })}
                       </tbody>
                     </table>
                     <div className="flex flex-wrap gap-1 px-1 pt-1">
-                      <Button type="button" variant="outline" size="sm" onClick={() => setOuts([...outs, blankOut()])}>+ Add co-product</Button>
-                      {canPutOnMenu && <Button type="button" variant="ghost" size="sm" onClick={() => openAdding({ kind: "PREPARED", rowKey: null })}>+ Add menu item</Button>}
+                      <Button type="button" variant="outline" size="sm" onClick={() => setOuts([...outs, blankOut()])}>{t("inv.c.sjAddCoProduct")}</Button>
+                      {canPutOnMenu && <Button type="button" variant="ghost" size="sm" onClick={() => openAdding({ kind: "PREPARED", rowKey: null })}>{t("inv.c.sjAddMenuItem")}</Button>}
                     </div>
                     {canPutOnMenu && products.length === 0 && (menuOnly ?? []).length === 0 && (
                       <div className="mx-1 mt-2 flex flex-wrap items-center gap-2 rounded-lg border border-dashed border-border p-3 text-xs text-muted-foreground">
-                        <span>No finished products or menu items yet.</span>
-                        <Button type="button" size="sm" onClick={() => openAdding({ kind: "PREPARED", rowKey: outs[0]?.key ?? null })}>Add Item</Button>
+                        <span>{t("inv.c.sjNoFinishedProducts")}</span>
+                        <Button type="button" size="sm" onClick={() => openAdding({ kind: "PREPARED", rowKey: outs[0]?.key ?? null })}>{t("inv.c.sjAddItem")}</Button>
                       </div>
                     )}
-                    <p className="px-1 pt-1 text-xs text-muted-foreground">Good quantity goes into stock. Rejected pieces are only recorded; their cost stays in the batch and is carried by the good pieces.</p>
+                    <p className="px-1 pt-1 text-xs text-muted-foreground">{t("inv.c.sjGoodQtyHelp")}</p>
                     {multi && (
                       <div className="mt-2 flex flex-wrap items-center gap-2 rounded-lg bg-muted/40 p-2 text-xs">
-                        <span className="font-medium">Split shared cost between products:</span>
-                        <label className="flex items-center gap-1"><input type="radio" name="alloc" checked={method === "QUANTITY"} onChange={() => setMethod("QUANTITY")} /> by good quantity (same unit)</label>
-                        <label className="flex items-center gap-1"><input type="radio" name="alloc" checked={method === "MANUAL"} onChange={() => setMethod("MANUAL")} /> by manual percent</label>
-                        <span className="text-muted-foreground">A material marked &ldquo;Only …&rdquo; goes wholly to that product.</span>
+                        <span className="font-medium">{t("inv.c.sjSplitSharedCost")}</span>
+                        <label className="flex items-center gap-1"><input type="radio" name="alloc" checked={method === "QUANTITY"} onChange={() => setMethod("QUANTITY")} /> {t("inv.c.sjByGoodQuantity")}</label>
+                        <label className="flex items-center gap-1"><input type="radio" name="alloc" checked={method === "MANUAL"} onChange={() => setMethod("MANUAL")} /> {t("inv.c.sjByManualPercent")}</label>
+                        <span className="text-muted-foreground">{t("inv.c.sjOnlyHint")}</span>
                       </div>
                     )}
                   </div>
                   {costed && (
                     <div className="border-t border-border p-3">
-                      <h4 className="mb-1 text-xs font-medium text-muted-foreground">Additional production costs (optional)</h4>
+                      <h4 className="mb-1 text-xs font-medium text-muted-foreground">{t("inv.c.sjAdditionalCostsOptional")}</h4>
                       {costs.map((c) => (
                         <div key={c.key} className="mb-1 grid grid-cols-[1fr_6rem_2rem] gap-2">
-                          <SearchSelect aria-label="Cost category" value={c.category} onChange={(v) => v && setCosts((x) => x.map((y) => (y.key === c.key ? { ...y, category: v } : y)))} options={COST_CATEGORIES.map((n) => ({ value: n, label: n }))} />
-                          <Input aria-label="Cost amount" inputMode="decimal" value={c.amount} onChange={(e) => setCosts((x) => x.map((y) => (y.key === c.key ? { ...y, amount: e.target.value } : y)))} />
-                          <Button type="button" variant="ghost" size="icon-sm" aria-label="Remove cost" onClick={() => setCosts((x) => x.filter((y) => y.key !== c.key))}>×</Button>
+                          <SearchSelect aria-label={t("inv.c.sjCostCategory")} value={c.category} onChange={(v) => v && setCosts((x) => x.map((y) => (y.key === c.key ? { ...y, category: v } : y)))} options={COST_CATEGORY_KEYS.map((n) => ({ value: t(n), label: t(n) }))} />
+                          <Input aria-label={t("inv.c.sjCostAmount")} inputMode="decimal" value={c.amount} onChange={(e) => setCosts((x) => x.map((y) => (y.key === c.key ? { ...y, amount: e.target.value } : y)))} />
+                          <Button type="button" variant="ghost" size="icon-sm" aria-label={t("inv.c.sjRemoveCost")} onClick={() => setCosts((x) => x.filter((y) => y.key !== c.key))}>×</Button>
                         </div>
                       ))}
-                      <Button type="button" variant="ghost" size="sm" onClick={() => setCosts([...costs, { key: k++, category: COST_CATEGORIES[0], amount: "" }])}>+ Add cost</Button>
-                      <p className="text-xs text-muted-foreground">&ldquo;{RECOVERY}&rdquo; is subtracted from the batch cost.</p>
+                      <Button type="button" variant="ghost" size="sm" onClick={() => setCosts([...costs, { key: k++, category: t(COST_CATEGORY_KEYS[0]), amount: "" }])}>{t("inv.c.sjAddCost")}</Button>
+                      <p className="text-xs text-muted-foreground">{t("inv.c.sjRecoveryNote", { category: t(RECOVERY_KEY) })}</p>
                     </div>
                   )}
-                  {!costed && <p className="border-t border-border px-3 py-2 text-xs text-muted-foreground">Costing is switched off, so this voucher records quantities only.</p>}
+                  {!costed && <p className="border-t border-border px-3 py-2 text-xs text-muted-foreground">{t("inv.c.sjCostingOff")}</p>}
                   {settings?.canQuality && (
                     <div className="grid grid-cols-2 gap-2 border-t border-border p-3">
-                      <div className="flex flex-col gap-1"><Label htmlFor="q-res">Quality result</Label><SearchSelect id="q-res" value={qResult} onChange={(v) => setQResult(v as QualityResult | "")} placeholder="Not recorded" options={[{ value: "", label: "Not recorded" }, { value: "PASS", label: "Passed" }, { value: "NEEDS_REVIEW", label: "Needs review" }, { value: "FAIL", label: "Failed" }]} /></div>
-                      <div className="flex flex-col gap-1"><Label htmlFor="q-grade">Grade</Label><Input id="q-grade" value={qGrade} onChange={(e) => setQGrade(e.target.value)} placeholder="e.g. A" disabled={!qResult} /></div>
-                      <div className="col-span-2 flex flex-col gap-1"><Label htmlFor="q-notes">Quality notes {qResult === "FAIL" && "(required)"}</Label><Input id="q-notes" value={qNotes} onChange={(e) => setQNotes(e.target.value)} disabled={!qResult} /></div>
+                      <div className="flex flex-col gap-1"><Label htmlFor="q-res">{t("inv.c.sjQualityResult")}</Label><SearchSelect id="q-res" value={qResult} onChange={(v) => setQResult(v as QualityResult | "")} placeholder={t("inv.c.mrNotRecorded")} options={[{ value: "", label: t("inv.c.mrNotRecorded") }, { value: "PASS", label: t("inv.c.sjQualityPassed") }, { value: "NEEDS_REVIEW", label: t("inv.c.qualityNeedsReview") }, { value: "FAIL", label: t("inv.c.sjQualityFailed") }]} /></div>
+                      <div className="flex flex-col gap-1"><Label htmlFor="q-grade">{t("inv.c.sjGrade")}</Label><Input id="q-grade" value={qGrade} onChange={(e) => setQGrade(e.target.value)} placeholder={t("inv.c.sjGradePlaceholder")} disabled={!qResult} /></div>
+                      <div className="col-span-2 flex flex-col gap-1"><Label htmlFor="q-notes">{qResult === "FAIL" ? t("inv.c.sjQualityNotesRequired") : t("inv.c.sjQualityNotes")}</Label><Input id="q-notes" value={qNotes} onChange={(e) => setQNotes(e.target.value)} disabled={!qResult} /></div>
                     </div>
                   )}
                 </section>
               </div>
-              <div className="flex flex-col gap-1.5"><Label htmlFor="v-narr">Narration</Label><Input id="v-narr" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Optional note for this voucher" /></div>
+              <div className="flex flex-col gap-1.5"><Label htmlFor="v-narr">{t("inv.c.sjNarration")}</Label><Input id="v-narr" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder={t("inv.c.sjNarrationPlaceholder")} /></div>
             </div>
           ) : (
             <ReviewBody review={review} recipe={recipe ? `${recipe.name} v${recipe.version}` : null} />
@@ -491,9 +493,9 @@ export function StockJournalVoucher({ branchId, open, onOpenChange, productId: p
 
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border bg-background px-4 py-3">
           {!review ? (
-            <><Button type="button" variant="outline" onClick={() => onOpenChange(false)}>{cancelText}</Button><div className="flex flex-wrap gap-2"><Button type="button" variant="outline" onClick={saveDraft} disabled={busy} title="Keeps the voucher for later. Stock is not changed.">{save.isPending ? "Saving…" : "Save draft (no stock change)"}</Button><Button type="button" onClick={goReview} disabled={busy} title="Shows what will change. Nothing is posted yet.">{busy ? "Checking…" : "Review before posting"}</Button></div></>
+            <><Button type="button" variant="outline" onClick={() => onOpenChange(false)}>{cancelText}</Button><div className="flex flex-wrap gap-2"><Button type="button" variant="outline" onClick={saveDraft} disabled={busy} title={t("inv.c.sjSaveDraftTitle")}>{save.isPending ? t("inv.c.saving") : t("inv.c.sjSaveDraftNoStock")}</Button><Button type="button" onClick={goReview} disabled={busy} title={t("inv.c.sjReviewTitle")}>{busy ? t("inv.c.peChecking") : t("inv.c.sjReviewBeforePosting")}</Button></div></>
           ) : (
-            <><Button type="button" variant="outline" onClick={() => { setReview(null); setError(null); }}>Back to edit</Button><div className="flex flex-wrap gap-2"><Button type="button" variant="outline" onClick={saveDraft} disabled={busy} title="Keeps the voucher for later. Stock is not changed.">Save draft (no stock change)</Button><Button type="button" onClick={submit} disabled={busy || !review.canPost || !canPost} title={canPost ? "Applies the stock movements now. This happens once." : "You can save a draft; someone with permission to post must post it."}>{busy ? "Posting…" : "Post voucher & update stock"}</Button></div></>
+            <><Button type="button" variant="outline" onClick={() => { setReview(null); setError(null); }}>{t("inv.c.jeBackToEdit")}</Button><div className="flex flex-wrap gap-2"><Button type="button" variant="outline" onClick={saveDraft} disabled={busy} title={t("inv.c.sjSaveDraftTitle")}>{t("inv.c.sjSaveDraftNoStock")}</Button><Button type="button" onClick={submit} disabled={busy || !review.canPost || !canPost} title={canPost ? t("inv.c.sjPostNowTitle") : t("inv.c.sjPostNeedPermissionTitle")}>{busy ? t("inv.c.posting") : t("inv.c.sjPostVoucher")}</Button></div></>
           )}
         </div>
     </>
@@ -503,14 +505,14 @@ export function StockJournalVoucher({ branchId, open, onOpenChange, productId: p
     return (
       <div className="tally-voucher flex min-h-[70vh] flex-col overflow-hidden rounded-md border border-[#7aa6cf] bg-[#e9f2fb] text-foreground dark:border-border dark:bg-card">
         <div className="flex items-center justify-between bg-[#8fb8de] px-3 py-1 text-sm font-semibold text-[#0b2a4a] dark:bg-muted dark:text-foreground">
-          <span>Inventory Voucher Creation</span>
-          <span>{context?.poNumber ? `From ${context.poNumber}` : "Manufacturing"}</span>
+          <span>{t("inv.c.sjInventoryVoucherCreation")}</span>
+          <span>{context?.poNumber ? t("inv.c.sjFromPo", { number: context.poNumber }) : t("inv.c.sjManufacturing")}</span>
         </div>
         <div className="flex flex-wrap items-center gap-3 px-3 py-2">
-          <span className="rounded-sm bg-[#2f5fa7] px-3 py-0.5 text-sm font-semibold text-white">Stock Journal</span>
-          <span className="text-sm">No. <b>given when saved</b></span>
-          <span className="mx-auto text-sm font-semibold underline underline-offset-4">Manufacturing: materials used, products made</span>
-          <span className="text-xs text-muted-foreground">Nothing changes in stock until you post</span>
+          <span className="rounded-sm bg-[#2f5fa7] px-3 py-0.5 text-sm font-semibold text-white">{t("inv.c.sjStockJournalBadge")}</span>
+          <span className="text-sm">{t("inv.c.sjNo")} <b>{t("inv.c.jeGivenWhenSaved")}</b></span>
+          <span className="mx-auto text-sm font-semibold underline underline-offset-4">{t("inv.c.sjManufacturingLine")}</span>
+          <span className="text-xs text-muted-foreground">{t("inv.c.sjNothingUntilPost")}</span>
         </div>
         <div className="flex min-h-0 flex-1 flex-col bg-background">{inner}</div>
       </div>
@@ -521,10 +523,10 @@ export function StockJournalVoucher({ branchId, open, onOpenChange, productId: p
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="flex h-[100dvh] max-h-[100dvh] w-screen max-w-none flex-col gap-0 overflow-hidden rounded-none p-0 sm:h-[94vh] sm:w-[96vw] sm:max-w-[96vw] sm:rounded-xl xl:max-w-[88rem]">
         <DialogHeader className="border-b border-border px-4 py-3">
-          <DialogTitle>Stock journal voucher <span className="ml-2 text-sm font-normal text-muted-foreground">Manufacturing · {review ? "ready to post" : "nothing posted yet"} · number given when saved</span></DialogTitle>
+          <DialogTitle>{t("inv.c.sjDialogTitle")} <span className="ml-2 text-sm font-normal text-muted-foreground">{t("inv.c.sjDialogTitleMeta", { state: review ? t("inv.c.sjReadyToPost") : t("inv.c.sjNothingPostedYet") })}</span></DialogTitle>
           <DialogDescription>
-            Materials consumed on the left, products made on the right. Nothing changes in stock until you post.
-            {context?.poNumber ? ` Started from ${context.poNumber}${context.supplier ? ` (${context.supplier})` : ""}; the purchase order is only a reference and never receives stock again.` : ""}
+            {t("inv.c.sjDialogDescription")}
+            {context?.poNumber ? t("inv.c.sjStartedFromPo", { number: context.poNumber, supplier: context.supplier ? ` (${context.supplier})` : "" }) : ""}
           </DialogDescription>
         </DialogHeader>
 
@@ -535,18 +537,19 @@ export function StockJournalVoucher({ branchId, open, onOpenChange, productId: p
 }
 
 function ReviewBody({ review, recipe }: { review: VoucherPreview; recipe: string | null }) {
+  const { t } = useI18n();
   return (
     <div className="flex flex-col gap-4">
-      <p className="text-sm font-medium">Check the voucher. Stock changes only when you press “Post voucher & update stock”.</p>
-      <p className="text-xs text-muted-foreground">{recipe ? `Recipe baseline: ${recipe}.` : "No recipe baseline: quantities were entered by hand."}</p>
+      <p className="text-sm font-medium">{t("inv.c.sjReviewCheck")}</p>
+      <p className="text-xs text-muted-foreground">{recipe ? t("inv.c.sjRecipeBaseline", { recipe }) : t("inv.c.sjNoRecipeBaseline")}</p>
       <div className="grid gap-4 lg:grid-cols-2">
         <section className="rounded-xl border border-border">
-          <h3 className="border-b border-border bg-muted/40 px-3 py-2 text-sm font-semibold">Source / Consumption</h3>
+          <h3 className="border-b border-border bg-muted/40 px-3 py-2 text-sm font-semibold">{t("inv.c.sourceConsumption")}</h3>
           <div className="overflow-x-auto"><table className="w-full text-sm">
-            <thead><tr><th className={head}>Item</th><th className={`${head} text-right`}>Used</th><th className={`${head} text-right`}>Expected</th>{review.costed && <><th className={`${head} text-right`}>Rate</th><th className={`${head} text-right`}>Amount</th></>}</tr></thead>
+            <thead><tr><th className={head}>{t("inv.c.item")}</th><th className={`${head} text-right`}>{t("inv.c.sjUsed")}</th><th className={`${head} text-right`}>{t("inv.c.sjExpected")}</th>{review.costed && <><th className={`${head} text-right`}>{t("inv.c.sjRate")}</th><th className={`${head} text-right`}>{t("inv.c.sjAmount")}</th></>}</tr></thead>
             <tbody>{review.inputs.map((l) => (
               <tr key={l.ingredientId} className="border-t border-border">
-                <td className="px-2 py-1.5">{l.name}{l.location ? <span className="block text-xs text-muted-foreground">from {l.location}{l.atLocation ? ` (has ${l.atLocation})` : ""}</span> : null}</td>
+                <td className="px-2 py-1.5">{l.name}{l.location ? <span className="block text-xs text-muted-foreground">{t("inv.c.sjFromWithStock", { place: l.location, stock: l.atLocation ? ` (${l.atLocation})` : "" })}</span> : null}</td>
                 <td className="px-2 text-right tabular-nums">−{l.quantity} {l.unit}</td>
                 <td className="px-2 text-right text-xs tabular-nums text-muted-foreground">{l.expected ?? "–"}{l.variance && Number(l.variance) !== 0 ? <span className="block">{Number(l.variance) > 0 ? "+" : ""}{l.variance} ({l.variancePercent}%)</span> : null}</td>
                 {review.costed && <><td className="px-2 text-right tabular-nums">{money(l.rate)}<span className="block text-xs text-muted-foreground">{l.rateSource}</span></td>
@@ -555,12 +558,12 @@ function ReviewBody({ review, recipe }: { review: VoucherPreview; recipe: string
           </table></div>
         </section>
         <section className="rounded-xl border border-border">
-          <h3 className="border-b border-border bg-muted/40 px-3 py-2 text-sm font-semibold">Destination / Production</h3>
+          <h3 className="border-b border-border bg-muted/40 px-3 py-2 text-sm font-semibold">{t("inv.c.destinationProduction")}</h3>
           <div className="overflow-x-auto"><table className="w-full text-sm">
-            <thead><tr><th className={head}>Item</th><th className={`${head} text-right`}>Good</th><th className={`${head} text-right`}>Rejected</th>{review.costed && <><th className={`${head} text-right`}>Share</th><th className={`${head} text-right`}>Allocated</th><th className={`${head} text-right`}>Per good unit</th></>}</tr></thead>
+            <thead><tr><th className={head}>{t("inv.c.item")}</th><th className={`${head} text-right`}>{t("inv.c.sjGood")}</th><th className={`${head} text-right`}>{t("inv.c.sjRejected")}</th>{review.costed && <><th className={`${head} text-right`}>{t("inv.c.sjShare")}</th><th className={`${head} text-right`}>{t("inv.c.sjAllocated")}</th><th className={`${head} text-right`}>{t("inv.c.sjPerGoodUnit")}</th></>}</tr></thead>
             <tbody>{review.outputs.map((o) => (
               <tr key={o.ingredientId} className="border-t border-border">
-                <td className="px-2 py-1.5">{o.name}{o.location ? <span className="block text-xs text-muted-foreground">into {o.location}</span> : null}{o.yieldPercent ? <span className="block text-xs text-muted-foreground">yield {o.yieldPercent}% of plan {o.expected}</span> : null}</td>
+                <td className="px-2 py-1.5">{o.name}{o.location ? <span className="block text-xs text-muted-foreground">{t("inv.c.jeIntoPlace", { place: o.location })}</span> : null}{o.yieldPercent ? <span className="block text-xs text-muted-foreground">{t("inv.c.sjYieldOfPlan", { percent: Number(o.yieldPercent), expected: Number(o.expected) })}</span> : null}</td>
                 <td className="px-2 text-right tabular-nums">+{o.good} {o.unit}</td>
                 <td className="px-2 text-right tabular-nums">{Number(o.rejected) > 0 ? `${o.rejected} (${o.rejectRate}%)` : "–"}</td>
                 {review.costed && <><td className="px-2 text-right tabular-nums">{o.percent ? `${Number(o.percent).toFixed(1)}%` : "–"}</td>
@@ -570,25 +573,25 @@ function ReviewBody({ review, recipe }: { review: VoucherPreview; recipe: string
           </table></div>
         </section>
       </div>
-      {!review.costed && <p className="text-xs text-muted-foreground">Costing is switched off: this voucher records quantities only. No costs were applied.</p>}
+      {!review.costed && <p className="text-xs text-muted-foreground">{t("inv.c.sjCostingOffReview")}</p>}
       {review.costed && (
         <>
           <dl className="grid grid-cols-2 gap-3 rounded-xl border border-border p-3 text-sm sm:grid-cols-4">
-            <div><dt className="text-xs text-muted-foreground">Material cost</dt><dd className="tabular-nums">{money(review.ingredientCost)}</dd></div>
-            <div><dt className="text-xs text-muted-foreground">Additional costs{Number(review.recovery) > 0 ? " (net of recovery)" : ""}</dt><dd className="tabular-nums">{money(review.additionalCost)}</dd></div>
-            <div><dt className="text-xs text-muted-foreground">Total batch cost</dt><dd className="font-semibold tabular-nums">{money(review.totalCost)}</dd></div>
-            <div><dt className="text-xs text-muted-foreground">Split method</dt><dd>{review.method === "QUANTITY" ? "By good quantity" : review.method === "MANUAL" ? "Manual percent" : "Single product"}</dd></div>
+            <div><dt className="text-xs text-muted-foreground">{t("inv.c.sjMaterialCost")}</dt><dd className="tabular-nums">{money(review.ingredientCost)}</dd></div>
+            <div><dt className="text-xs text-muted-foreground">{Number(review.recovery) > 0 ? t("inv.c.sjAdditionalCostsNet") : t("inv.c.sjAdditionalCosts")}</dt><dd className="tabular-nums">{money(review.additionalCost)}</dd></div>
+            <div><dt className="text-xs text-muted-foreground">{t("inv.c.sjTotalBatchCost")}</dt><dd className="font-semibold tabular-nums">{money(review.totalCost)}</dd></div>
+            <div><dt className="text-xs text-muted-foreground">{t("inv.c.sjSplitMethod")}</dt><dd>{review.method === "QUANTITY" ? t("inv.c.sjSplitByGoodQty") : review.method === "MANUAL" ? t("inv.c.sjManualPercent") : t("inv.c.sjSingleProduct")}</dd></div>
           </dl>
-          <p className="text-xs text-muted-foreground">Cost per good unit = (materials + additional costs − recovered scrap value) × share ÷ good quantity. {review.rateBasis} {review.wastageTreatment}</p>
+          <p className="text-xs text-muted-foreground">{t("inv.c.sjCostFormula")} {review.rateBasis} {review.wastageTreatment}</p>
         </>
       )}
       {review.costError && (
         <div role="alert" className="rounded-lg border border-destructive/40 p-3 text-sm text-destructive">
-          <p>{review.costError} Costing is on, so this voucher cannot be posted without a cost for every ingredient. Nothing has been guessed for you.</p>
-          <p className="mt-1 text-foreground">To fix it, either press <b>Back to edit</b> and type a <b>Rate</b> for that ingredient (used for this voucher), or receive the ingredient with a unit cost on a Purchase Order (Inventory &gt; Purchase Orders &gt; Receive) so it carries an average cost.</p>
+          <p>{t("inv.c.sjCostErrorA", { error: review.costError })}</p>
+          <p className="mt-1 text-foreground">{t("inv.c.sjCostErrorHowToFix")} <b>{t("inv.c.jeBackToEdit")}</b> {t("inv.c.sjCostErrorHowToFixB")} <b>{t("inv.c.sjRate")}</b> {t("inv.c.sjCostErrorHowToFixC")}</p>
         </div>
       )}
-      {review.shortages.length > 0 && <p role="alert" className="text-sm text-destructive">Not enough stock: {review.shortages.join("; ")}. Stock is never allowed to go below zero, so fix the count or the quantity first.</p>}
+      {review.shortages.length > 0 && <p role="alert" className="text-sm text-destructive">{t("inv.c.sjNotEnoughStock", { items: review.shortages.join("; ") })}</p>}
     </div>
   );
 }

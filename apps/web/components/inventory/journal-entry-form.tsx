@@ -5,7 +5,7 @@ import { ArrowRight, Minus, Plus, Trash2 } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 import { ItemCombobox } from "@/components/inventory/item-combobox";
 import { SearchSelect } from "@/components/ui/search-select";
-import { WASTE_REASONS } from "@/components/inventory/log-waste-dialog";
+import { WASTE_REASONS, wasteReasonKey } from "@/components/inventory/log-waste-dialog";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -13,23 +13,38 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { type JournalEntry, type StockItem, useJournalEntryActions, usePlaceMatrix, usePlaces, useStockItems } from "@/hooks/use-stock-journal";
 import { ApiError } from "@/lib/api";
+import { useI18n } from "@/lib/i18n/context";
 import { cn } from "@/lib/utils";
 
-export const JOURNAL_TYPES: Record<StockJournalType, { label: string; short: string; help: string }> = {
+/**
+ * Journal types with their labels, short names, help text and the i18n keys that translate them. `label`/`short`/`help`
+ * stay plain English strings because the journal page (owned by another agent) reads them directly; in-scope components
+ * translate via the matching `*Key`.
+ */
+export const JOURNAL_TYPES: Record<StockJournalType, { label: string; short: string; help: string; labelKey: string; shortKey: string; helpKey: string }> = {
   TRANSFER: {
     label: "Stock transfer",
     short: "Transfer",
     help: "Move stock from one place to another, e.g. dry store to kitchen. The total you own does not change.",
+    labelKey: "inv.c.jtTransferLabel",
+    shortKey: "inv.c.jtTransferShort",
+    helpKey: "inv.c.jtTransferHelp",
   },
   WASTE: {
     label: "Waste or spoilage",
     short: "Waste",
     help: "Stock that was thrown away: spoiled, expired, dropped. It leaves stock and shows in the Waste reports.",
+    labelKey: "inv.c.jtWasteLabel",
+    shortKey: "inv.c.jtWasteShort",
+    helpKey: "inv.c.jtWasteHelp",
   },
   CORRECTION: {
     label: "Stock correction",
     short: "Correction",
     help: "The count on the shelf differs from the system. Add or remove the difference and say why.",
+    labelKey: "inv.c.jtCorrectionLabel",
+    shortKey: "inv.c.jtCorrectionShort",
+    helpKey: "inv.c.jtCorrectionHelp",
   },
 };
 
@@ -76,6 +91,7 @@ export function JournalEntryForm({
   onDone: (e: JournalEntry, posted: boolean) => void;
   onCancel: () => void;
 }) {
+  const { t } = useI18n();
   const { data: items, isLoading: itemsLoading } = useStockItems(branchId);
   const { data: places } = usePlaces(branchId);
   const { data: matrix } = usePlaceMatrix(branchId);
@@ -119,27 +135,27 @@ export function JournalEntryForm({
   /** Field-level checks the server repeats. Returns errors keyed `<rowKey>.<field>` or a header field name. */
   const validate = (): FieldErrors => {
     const e: FieldErrors = {};
-    if (!when || Number.isNaN(new Date(when).getTime())) e.when = "Choose the date and time";
-    else if (when > maxWhen) e.when = "This is in the future";
-    if (type === "CORRECTION" && reason.trim().length < 3) e.reason = "Say why the stock was wrong";
-    if (!used.length) e[`${rows[0].key}.item`] = "Choose at least one item";
+    if (!when || Number.isNaN(new Date(when).getTime())) e.when = t("inv.c.jeErrChooseDateTime");
+    else if (when > maxWhen) e.when = t("inv.c.jeErrFuture");
+    if (type === "CORRECTION" && reason.trim().length < 3) e.reason = t("inv.c.jeErrSayWhy");
+    if (!used.length) e[`${rows[0].key}.item`] = t("inv.c.jeErrAtLeastOneItem");
     const seen = new Set<string>();
     for (const r of used) {
-      if (!r.ingredientId) e[`${r.key}.item`] = "Choose an item";
+      if (!r.ingredientId) e[`${r.key}.item`] = t("inv.c.jeErrChooseItem");
       const n = Number(r.quantity);
-      if (!r.quantity.trim()) e[`${r.key}.qty`] = "Enter a quantity";
-      else if (!Number.isFinite(n) || n <= 0) e[`${r.key}.qty`] = "Must be more than zero";
-      else if (!/^\d+(\.\d{1,3})?$/.test(r.quantity.trim())) e[`${r.key}.qty`] = "Up to 3 decimals";
+      if (!r.quantity.trim()) e[`${r.key}.qty`] = t("inv.c.jeErrEnterQty");
+      else if (!Number.isFinite(n) || n <= 0) e[`${r.key}.qty`] = t("inv.c.jeErrQtyPositive");
+      else if (!/^\d+(\.\d{1,3})?$/.test(r.quantity.trim())) e[`${r.key}.qty`] = t("inv.c.jeErrQtyDecimals");
       if (type === "TRANSFER") {
-        if (!r.to) e[`${r.key}.to`] = "Choose where it goes";
-        else if (r.to === r.from) e[`${r.key}.to`] = "Must differ from From";
+        if (!r.to) e[`${r.key}.to`] = t("inv.c.jeErrChooseWhere");
+        else if (r.to === r.from) e[`${r.key}.to`] = t("inv.c.jeErrToDiffers");
       }
       if (type === "WASTE") {
-        if (!r.wasteReason) e[`${r.key}.reason`] = "Choose a reason";
-        else if (r.wasteReason === "OTHER" && r.note.trim().length < 3) e[`${r.key}.note`] = "Say what happened";
+        if (!r.wasteReason) e[`${r.key}.reason`] = t("inv.c.jeErrChooseReason");
+        else if (r.wasteReason === "OTHER" && r.note.trim().length < 3) e[`${r.key}.note`] = t("inv.c.jeErrSayWhatHappened");
       }
       const k = `${r.ingredientId}:${type === "TRANSFER" ? `${r.from}>${r.to}` : ""}`;
-      if (r.ingredientId && seen.has(k)) e[`${r.key}.item`] = "Listed twice; combine into one row";
+      if (r.ingredientId && seen.has(k)) e[`${r.key}.item`] = t("inv.c.jeErrListedTwice");
       seen.add(k);
     }
     return e;
@@ -151,9 +167,9 @@ export function JournalEntryForm({
     const n = Number(r.quantity) || 0;
     const base = it ? inBase(n, r.unit, it.unit) : null;
     let available: number | null = null;
-    let where = "in stock";
-    if (it && type === "TRANSFER") { available = levelAt(it.id, r.from); where = r.from ? `in ${placeName(r.from)}` : "not yet placed"; }
-    else if (it && r.direction === "OUT" && r.from && matrix) { available = levelAt(it.id, r.from); where = `in ${placeName(r.from)}`; }
+    let where = t("inv.c.jeWhereInStock");
+    if (it && type === "TRANSFER") { available = levelAt(it.id, r.from); where = r.from ? t("inv.c.jeWhereInPlace", { place: placeName(r.from) ?? "" }) : t("inv.c.jeWhereNotYetPlaced"); }
+    else if (it && r.direction === "OUT" && r.from && matrix) { available = levelAt(it.id, r.from); where = t("inv.c.jeWhereInPlace", { place: placeName(r.from) ?? "" }); }
     else if (it && r.direction === "OUT") available = Number(it.currentStock);
     const short = base != null && available != null && base > available + 1e-9;
     // An item with no cost yet (average 0) has an unknown value, not a value of zero.
@@ -164,7 +180,7 @@ export function JournalEntryForm({
   const entering = effects.filter((x) => x.r.direction === "IN");
   const shortages = effects.filter((x) => x.short);
   const valueImpact = type === "TRANSFER" || !canCost || effects.some((x) => x.cost == null) ? null : effects.reduce((a, x) => a + (x.r.direction === "IN" ? 1 : -1) * (x.cost ?? 0), 0);
-  const placesTouched = [...new Set(effects.flatMap((x) => [x.r.from ? placeName(x.r.from) : type === "TRANSFER" ? "Not yet placed" : null, x.r.to ? placeName(x.r.to) : null]).filter((p): p is string => !!p))];
+  const placesTouched = [...new Set(effects.flatMap((x) => [x.r.from ? placeName(x.r.from) : type === "TRANSFER" ? t("inv.c.jeNotYetPlaced") : null, x.r.to ? placeName(x.r.to) : null]).filter((p): p is string => !!p))];
 
   const body = () => ({
     type,
@@ -194,7 +210,7 @@ export function JournalEntryForm({
     }
     return true;
   };
-  const fail = (e: unknown) => setServerError(e instanceof ApiError ? e.message : "Could not save. Nothing was changed. Check the connection and try again.");
+  const fail = (e: unknown) => setServerError(e instanceof ApiError ? e.message : t("inv.c.jeErrCouldNotSave"));
 
   const save = (post: boolean) => {
     if (!check()) { setStep("edit"); return; }
@@ -216,7 +232,7 @@ export function JournalEntryForm({
   const fieldError = (k: number, f: string) => (err(k, f) ? <p id={`err-${k}-${f}`} className="mt-1 text-xs text-destructive">{err(k, f)}</p> : null);
 
   const placeSelect = (id: string, value: string, onChange: (v: string) => void, empty: string, invalid?: boolean, describedBy?: string) => (
-    <SearchSelect id={id} value={value} onChange={onChange} invalid={invalid} aria-describedby={describedBy} placeholder={empty} emptyText="No place matches"
+    <SearchSelect id={id} value={value} onChange={onChange} invalid={invalid} aria-describedby={describedBy} placeholder={empty} emptyText={t("inv.c.jeNoPlaceMatches")}
       options={[{ value: "", label: empty }, ...activePlaces.map((p) => ({ value: p.id, label: p.name }))]} />
   );
 
@@ -224,42 +240,42 @@ export function JournalEntryForm({
     return (
       <section aria-labelledby="sj-review-title" className="flex flex-col gap-5">
         <div>
-          <h2 id="sj-review-title" className="text-lg font-semibold">Review {meta.label.toLowerCase()}</h2>
-          <p className="text-sm text-muted-foreground">Nothing has changed yet. <b className="text-foreground">Posting updates stock straight away</b>; a posted entry cannot be edited, only reversed.</p>
+          <h2 id="sj-review-title" className="text-lg font-semibold">{t("inv.c.jeReviewTitle", { type: t(meta.labelKey).toLowerCase() })}</h2>
+          <p className="text-sm text-muted-foreground">{t("inv.c.jeReviewIntroA")} <b className="text-foreground">{t("inv.c.jeReviewIntroB")}</b>{t("inv.c.jeReviewIntroC")}</p>
         </div>
         <dl className="grid grid-cols-2 gap-x-6 gap-y-3 rounded-xl border border-border p-4 text-sm sm:grid-cols-4">
-          <div><dt className="text-xs text-muted-foreground">Type</dt><dd className="font-medium">{meta.label}</dd></div>
-          <div><dt className="text-xs text-muted-foreground">Date and time</dt><dd>{new Date(when).toLocaleString()}</dd></div>
-          <div><dt className="text-xs text-muted-foreground">Reference</dt><dd>{draft?.entryNo ?? "Given when saved"}</dd></div>
-          <div><dt className="text-xs text-muted-foreground">Places affected</dt><dd>{placesTouched.length ? placesTouched.join(", ") : "None stated"}</dd></div>
-          {reason.trim() && <div className="col-span-2 sm:col-span-4"><dt className="text-xs text-muted-foreground">{type === "CORRECTION" ? "Reason" : "Purpose"}</dt><dd>{reason}</dd></div>}
+          <div><dt className="text-xs text-muted-foreground">{t("inv.c.type")}</dt><dd className="font-medium">{t(meta.labelKey)}</dd></div>
+          <div><dt className="text-xs text-muted-foreground">{t("inv.c.dateAndTime")}</dt><dd>{new Date(when).toLocaleString()}</dd></div>
+          <div><dt className="text-xs text-muted-foreground">{t("inv.c.jeReference")}</dt><dd>{draft?.entryNo ?? t("inv.c.jeGivenWhenSaved")}</dd></div>
+          <div><dt className="text-xs text-muted-foreground">{t("inv.c.jePlacesAffected")}</dt><dd>{placesTouched.length ? placesTouched.join(", ") : t("inv.c.jeNoneStated")}</dd></div>
+          {reason.trim() && <div className="col-span-2 sm:col-span-4"><dt className="text-xs text-muted-foreground">{type === "CORRECTION" ? t("inv.c.reason") : t("inv.c.jePurpose")}</dt><dd>{reason}</dd></div>}
         </dl>
 
         {type === "TRANSFER" ? (
-          <ReviewTable title="Moving" caption="The item's total does not change.">
+          <ReviewTable title={t("inv.c.jeMoving")} caption={t("inv.c.jeMovingCaption")}>
             {effects.map(({ r, it }) => (
               <li key={r.key} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5">
                 <span className="min-w-0 flex-1 font-medium">{it?.name}</span>
                 <span className="tabular-nums">{r.quantity} {r.unit}</span>
-                <span className="flex w-full items-center gap-1.5 text-xs text-muted-foreground sm:w-auto">{r.from ? placeName(r.from) : "Not yet placed"} <ArrowRight aria-label="to" className="size-3.5" /> <b className="text-foreground">{placeName(r.to)}</b></span>
+                <span className="flex w-full items-center gap-1.5 text-xs text-muted-foreground sm:w-auto">{r.from ? placeName(r.from) : t("inv.c.jeNotYetPlaced")} <ArrowRight aria-label={t("inv.c.jeToAria")} className="size-3.5" /> <b className="text-foreground">{placeName(r.to)}</b></span>
               </li>
             ))}
           </ReviewTable>
         ) : (
           <div className="grid gap-4 md:grid-cols-2">
-            <ReviewTable title="Leaving stock" tone="out" empty="Nothing leaves stock.">
+            <ReviewTable title={t("inv.c.jeLeavingStock")} tone="out" empty={t("inv.c.jeNothingLeaves")}>
               {leaving.map(({ r, it, cost }) => (
                 <li key={r.key} className="flex flex-wrap items-baseline gap-x-3 px-4 py-2.5">
-                  <span className="min-w-0 flex-1"><span className="font-medium">{it?.name}</span>{(r.from || r.wasteReason) && <span className="block text-xs text-muted-foreground">{[r.wasteReason && WASTE_REASONS.find((w) => w.value === r.wasteReason)?.label, r.from && `from ${placeName(r.from)}`].filter(Boolean).join(" · ")}</span>}</span>
+                  <span className="min-w-0 flex-1"><span className="font-medium">{it?.name}</span>{(r.from || r.wasteReason) && <span className="block text-xs text-muted-foreground">{[r.wasteReason && t(wasteReasonKey(r.wasteReason) ?? r.wasteReason), r.from && t("inv.c.jeFromPlace", { place: placeName(r.from) ?? "" })].filter(Boolean).join(" · ")}</span>}</span>
                   <span className="tabular-nums text-destructive">−{r.quantity} {r.unit}</span>
                   {cost != null && <span className="w-full text-right text-xs tabular-nums text-muted-foreground">{money(cost)}</span>}
                 </li>
               ))}
             </ReviewTable>
-            <ReviewTable title="Entering stock" tone="in" empty="Nothing enters stock.">
+            <ReviewTable title={t("inv.c.jeEnteringStock")} tone="in" empty={t("inv.c.jeNothingEnters")}>
               {entering.map(({ r, it, cost }) => (
                 <li key={r.key} className="flex flex-wrap items-baseline gap-x-3 px-4 py-2.5">
-                  <span className="min-w-0 flex-1"><span className="font-medium">{it?.name}</span>{r.to && <span className="block text-xs text-muted-foreground">into {placeName(r.to)}</span>}</span>
+                  <span className="min-w-0 flex-1"><span className="font-medium">{it?.name}</span>{r.to && <span className="block text-xs text-muted-foreground">{t("inv.c.jeIntoPlace", { place: placeName(r.to) ?? "" })}</span>}</span>
                   <span className="tabular-nums text-success">+{r.quantity} {r.unit}</span>
                   {cost != null && <span className="w-full text-right text-xs tabular-nums text-muted-foreground">{money(cost)}</span>}
                 </li>
@@ -269,37 +285,37 @@ export function JournalEntryForm({
         )}
 
         {valueImpact != null && (
-          <p className="text-sm">Value impact at average cost: <b className={cn("tabular-nums", valueImpact < 0 ? "text-destructive" : "text-success")}>{valueImpact > 0 ? "+" : ""}{money(valueImpact)}</b> <span className="text-muted-foreground">(estimate; the figure is fixed when posted)</span></p>
+          <p className="text-sm">{t("inv.c.jeValueImpact")} <b className={cn("tabular-nums", valueImpact < 0 ? "text-destructive" : "text-success")}>{valueImpact > 0 ? "+" : ""}{money(valueImpact)}</b> <span className="text-muted-foreground">{t("inv.c.jeValueImpactNote")}</span></p>
         )}
         {shortages.length > 0 && (
           <div role="alert" className="rounded-lg bg-destructive/10 px-4 py-3 text-sm text-destructive">
-            <p className="font-medium">Not enough stock to post:</p>
-            <ul className="mt-1 list-disc pl-5">{shortages.map(({ r, it, available, where }) => <li key={r.key}>{it?.name}: {r.quantity} {r.unit} needed, {q3(available ?? 0)} {it?.unit} {where}</li>)}</ul>
-            <p className="mt-1">Stock never goes below zero. Fix the quantity, choose another place, or save a draft and count first.</p>
+            <p className="font-medium">{t("inv.c.jeNotEnoughStock")}</p>
+            <ul className="mt-1 list-disc pl-5">{shortages.map(({ r, it, available, where }) => <li key={r.key}>{t("inv.c.jeShortageLine", { name: it?.name ?? "", qty: r.quantity, unit: r.unit, available: q3(available ?? 0), base: it?.unit ?? "", where })}</li>)}</ul>
+            <p className="mt-1">{t("inv.c.jeShortageHelp")}</p>
           </div>
         )}
         {serverError && <p role="alert" className="rounded-lg bg-destructive/10 px-4 py-3 text-sm text-destructive">{serverError}</p>}
 
         <div className="sticky bottom-0 max-lg:bottom-[calc(4rem+env(safe-area-inset-bottom))] z-20 -mx-4 flex flex-col-reverse gap-2 border-t border-border bg-background/95 px-4 py-3 backdrop-blur sm:flex-row sm:justify-between">
-          <Button variant="ghost" onClick={() => setStep("edit")} disabled={busy}>Back to edit</Button>
+          <Button variant="ghost" onClick={() => setStep("edit")} disabled={busy}>{t("inv.c.jeBackToEdit")}</Button>
           <div className="flex flex-col-reverse gap-2 sm:flex-row">
-            <Button variant="outline" onClick={() => save(false)} disabled={busy}>{act.create.isPending || act.update.isPending ? "Saving…" : "Save draft"}</Button>
-            <Button onClick={() => setConfirming(true)} disabled={busy || shortages.length > 0}>Post journal</Button>
+            <Button variant="outline" onClick={() => save(false)} disabled={busy}>{act.create.isPending || act.update.isPending ? t("inv.c.saving") : t("inv.c.saveDraft")}</Button>
+            <Button onClick={() => setConfirming(true)} disabled={busy || shortages.length > 0}>{t("inv.c.jePostJournal")}</Button>
           </div>
         </div>
 
         <Dialog open={confirming} onOpenChange={(o) => !busy && setConfirming(o)}>
           <DialogContent className="sm:max-w-md">
             <DialogHeader>
-              <DialogTitle>Post this {meta.short.toLowerCase()}?</DialogTitle>
+              <DialogTitle>{t("inv.c.jeConfirmPostTitle", { type: t(meta.shortKey).toLowerCase() })}</DialogTitle>
               <DialogDescription>
-                {type === "TRANSFER" ? `${effects.length} item${effects.length === 1 ? "" : "s"} will move between places now.` : `Stock changes now: ${leaving.length} leaving, ${entering.length} entering.`} You cannot edit it after posting; a manager can reverse it.
+                {type === "TRANSFER" ? t("inv.c.jeConfirmTransfer", { count: effects.length }) : t("inv.c.jeConfirmStock", { leaving: leaving.length, entering: entering.length })} {t("inv.c.jeConfirmTail")}
               </DialogDescription>
             </DialogHeader>
             {serverError && <p role="alert" className="text-sm text-destructive">{serverError}</p>}
             <DialogFooter>
-              <Button variant="outline" onClick={() => setConfirming(false)} disabled={busy}>Not yet</Button>
-              <Button onClick={() => save(true)} disabled={busy} autoFocus>{busy ? "Posting…" : "Post and update stock"}</Button>
+              <Button variant="outline" onClick={() => setConfirming(false)} disabled={busy}>{t("inv.c.notYet")}</Button>
+              <Button onClick={() => save(true)} disabled={busy} autoFocus>{busy ? t("inv.c.posting") : t("inv.c.jePostAndUpdate")}</Button>
             </DialogFooter>
           </DialogContent>
         </Dialog>
@@ -315,22 +331,22 @@ export function JournalEntryForm({
     >
       <section aria-labelledby="sj-details" className="flex flex-col gap-3">
         <div>
-          <h2 id="sj-details" className="text-base font-semibold">1. Journal details</h2>
-          <p className="text-sm text-muted-foreground">{meta.help}</p>
+          <h2 id="sj-details" className="text-base font-semibold">{t("inv.c.jeStepDetails")}</h2>
+          <p className="text-sm text-muted-foreground">{t(meta.helpKey)}</p>
         </div>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor="sj-when">Date and time</Label>
+            <Label htmlFor="sj-when">{t("inv.c.dateAndTime")}</Label>
             <Input id="sj-when" type="datetime-local" value={when} max={maxWhen} onChange={(e) => { setWhen(e.target.value); setErrors((x) => drop(x, "when")); }} aria-invalid={!!errors.when || undefined} aria-describedby={errors.when ? "err-when" : undefined} className="h-10" />
             {errors.when && <p id="err-when" className="text-xs text-destructive">{errors.when}</p>}
           </div>
           <div className="flex flex-col gap-1.5">
-            <span className="text-sm font-medium leading-none">Reference no.</span>
-            <p className="flex h-10 items-center rounded-lg border border-dashed border-border px-3 text-sm text-muted-foreground">{draft?.entryNo ?? "Given when saved"}</p>
+            <span className="text-sm font-medium leading-none">{t("inv.c.jeReferenceNo")}</span>
+            <p className="flex h-10 items-center rounded-lg border border-dashed border-border px-3 text-sm text-muted-foreground">{draft?.entryNo ?? t("inv.c.jeGivenWhenSaved")}</p>
           </div>
           <div className="flex flex-col gap-1.5 sm:col-span-2">
-            <Label htmlFor="sj-reason">{type === "CORRECTION" ? "Reason (required)" : type === "WASTE" ? "What happened (optional)" : "Purpose (optional)"}</Label>
-            <Input id="sj-reason" value={reason} maxLength={500} onChange={(e) => { setReason(e.target.value); setErrors((x) => drop(x, "reason")); }} placeholder={type === "CORRECTION" ? "e.g. Weekly count, found 2 kg less rice" : type === "WASTE" ? "e.g. Fridge 2 failed overnight" : "e.g. Issue for dinner service"} aria-invalid={!!errors.reason || undefined} aria-describedby={errors.reason ? "err-reason" : undefined} className="h-10" />
+            <Label htmlFor="sj-reason">{type === "CORRECTION" ? t("inv.c.jeReasonRequired") : type === "WASTE" ? t("inv.c.jeWhatHappenedOptional") : t("inv.c.jePurposeOptional")}</Label>
+            <Input id="sj-reason" value={reason} maxLength={500} onChange={(e) => { setReason(e.target.value); setErrors((x) => drop(x, "reason")); }} placeholder={type === "CORRECTION" ? t("inv.c.jeReasonPhCorrection") : type === "WASTE" ? t("inv.c.jeReasonPhWaste") : t("inv.c.jeReasonPhTransfer")} aria-invalid={!!errors.reason || undefined} aria-describedby={errors.reason ? "err-reason" : undefined} className="h-10" />
             {errors.reason && <p id="err-reason" className="text-xs text-destructive">{errors.reason}</p>}
           </div>
         </div>
@@ -339,16 +355,16 @@ export function JournalEntryForm({
       <section aria-labelledby="sj-items" className="flex flex-col gap-3">
         <div className="flex flex-wrap items-end justify-between gap-2">
           <div>
-            <h2 id="sj-items" className="text-base font-semibold">2. Items</h2>
+            <h2 id="sj-items" className="text-base font-semibold">{t("inv.c.jeStepItems")}</h2>
             <p className="text-sm text-muted-foreground">
-              {type === "TRANSFER" ? "For each item: how much, where it is now and where it goes." : type === "WASTE" ? "What was thrown away, how much, and why." : "Choose Remove when there is less on the shelf than the system says, Add when there is more."}
+              {type === "TRANSFER" ? t("inv.c.jeItemsHelpTransfer") : type === "WASTE" ? t("inv.c.jeItemsHelpWaste") : t("inv.c.jeItemsHelpCorrection")}
             </p>
           </div>
         </div>
         {itemsLoading ? (
-          <div className="h-28 animate-pulse rounded-xl bg-muted" aria-label="Loading items" />
+          <div className="h-28 animate-pulse rounded-xl bg-muted" aria-label={t("inv.c.jeLoadingItems")} />
         ) : (items ?? []).length === 0 ? (
-          <p className="rounded-xl border border-dashed border-border p-6 text-center text-sm text-muted-foreground">No stock items yet. Add them under <a className="font-medium text-foreground underline" href="/inventory">Stock items</a> first.</p>
+          <p className="rounded-xl border border-dashed border-border p-6 text-center text-sm text-muted-foreground">{t("inv.c.jeNoStockItemsA")} <a className="font-medium text-foreground underline" href="/inventory">{t("inv.c.tabStockItems")}</a> {t("inv.c.jeNoStockItemsB")}</p>
         ) : (
           <ol className="flex flex-col gap-3">
             {rows.map((r, idx) => {
@@ -357,23 +373,23 @@ export function JournalEntryForm({
               return (
                 <li key={r.key} className="rounded-xl border border-border bg-card p-3 sm:p-4">
                   <div className="mb-2 flex items-center justify-between">
-                    <span className="text-xs font-medium text-muted-foreground">Item {idx + 1}</span>
-                    <Button type="button" variant="ghost" size="icon-sm" aria-label={`Remove item ${idx + 1}`} disabled={rows.length === 1} onClick={() => setRows((rs) => rs.filter((x) => x.key !== r.key))}><Trash2 className="size-4" /></Button>
+                    <span className="text-xs font-medium text-muted-foreground">{t("inv.c.jeItemN", { n: idx + 1 })}</span>
+                    <Button type="button" variant="ghost" size="icon-sm" aria-label={t("inv.c.jeRemoveItemAria", { n: idx + 1 })} disabled={rows.length === 1} onClick={() => setRows((rs) => rs.filter((x) => x.key !== r.key))}><Trash2 className="size-4" /></Button>
                   </div>
                   <div className="grid gap-3 md:grid-cols-12">
                     <div className="md:col-span-5">
-                      <ItemCombobox items={items ?? []} value={r.ingredientId} onChange={(id) => pickItem(r.key, id)} label={`Item ${idx + 1}`} invalid={!!err(r.key, "item")} describedBy={errId(r.key, "item")} autoFocus={idx > 0 && !r.ingredientId} />
+                      <ItemCombobox items={items ?? []} value={r.ingredientId} onChange={(id) => pickItem(r.key, id)} label={t("inv.c.jeItemN", { n: idx + 1 })} invalid={!!err(r.key, "item")} describedBy={errId(r.key, "item")} autoFocus={idx > 0 && !r.ingredientId} />
                       {fieldError(r.key, "item")}
-                      {it && <p className="mt-1 text-xs text-muted-foreground">In stock: <span className="tabular-nums">{it.currentStock} {it.unit.toLowerCase()}</span>{eff?.available != null && (type === "TRANSFER" || r.from) ? <> · {eff.where}: <span className={cn("tabular-nums", eff.short && "font-semibold text-destructive")}>{q3(eff.available)} {it.unit.toLowerCase()}</span></> : null}</p>}
+                      {it && <p className="mt-1 text-xs text-muted-foreground">{t("inv.c.jeInStock")} <span className="tabular-nums">{it.currentStock} {it.unit.toLowerCase()}</span>{eff?.available != null && (type === "TRANSFER" || r.from) ? <> · {eff.where}: <span className={cn("tabular-nums", eff.short && "font-semibold text-destructive")}>{q3(eff.available)} {it.unit.toLowerCase()}</span></> : null}</p>}
                     </div>
                     {type === "CORRECTION" && (
                       <fieldset className="md:col-span-3">
-                        <legend className="sr-only">Direction for item {idx + 1}</legend>
+                        <legend className="sr-only">{t("inv.c.jeDirectionLegend", { n: idx + 1 })}</legend>
                         <div className="grid h-10 grid-cols-2 rounded-lg border border-input p-0.5 text-sm">
                           {(["OUT", "IN"] as const).map((d) => (
                             <label key={d} className={cn("flex cursor-pointer items-center justify-center gap-1 rounded-md font-medium transition-colors has-[:focus-visible]:ring-3 has-[:focus-visible]:ring-ring/50", r.direction === d ? (d === "OUT" ? "bg-destructive/10 text-destructive" : "bg-success/10 text-success") : "text-muted-foreground hover:text-foreground")}>
                               <input type="radio" className="sr-only" name={`dir-${r.key}`} checked={r.direction === d} onChange={() => patch(r.key, { direction: d, ...(d === "OUT" ? { to: "" } : { from: "" }) })} />
-                              {d === "OUT" ? <Minus aria-hidden className="size-3.5" /> : <Plus aria-hidden className="size-3.5" />}{d === "OUT" ? "Remove" : "Add"}
+                              {d === "OUT" ? <Minus aria-hidden className="size-3.5" /> : <Plus aria-hidden className="size-3.5" />}{d === "OUT" ? t("inv.c.jeRemove") : t("inv.c.jeAdd")}
                             </label>
                           ))}
                         </div>
@@ -381,13 +397,13 @@ export function JournalEntryForm({
                     )}
                     <div className={cn("grid grid-cols-[1fr_6.5rem] gap-2", type === "CORRECTION" ? "md:col-span-4" : "md:col-span-4")}>
                       <div>
-                        <Label htmlFor={`q-${r.key}`} className="sr-only">Quantity for item {idx + 1}</Label>
-                        <Input id={`q-${r.key}`} inputMode="decimal" placeholder={type === "TRANSFER" ? "Quantity to move" : type === "WASTE" ? "Quantity wasted" : "Difference"} value={r.quantity} onChange={(e) => patch(r.key, { quantity: e.target.value.replace(",", ".") })} aria-invalid={!!err(r.key, "qty") || undefined} aria-describedby={errId(r.key, "qty")} className="h-10 tabular-nums" />
+                        <Label htmlFor={`q-${r.key}`} className="sr-only">{t("inv.c.jeQuantityForItem", { n: idx + 1 })}</Label>
+                        <Input id={`q-${r.key}`} inputMode="decimal" placeholder={type === "TRANSFER" ? t("inv.c.jeQtyToMove") : type === "WASTE" ? t("inv.c.jeQtyWasted") : t("inv.c.jeQtyDifference")} value={r.quantity} onChange={(e) => patch(r.key, { quantity: e.target.value.replace(",", ".") })} aria-invalid={!!err(r.key, "qty") || undefined} aria-describedby={errId(r.key, "qty")} className="h-10 tabular-nums" />
                         {fieldError(r.key, "qty")}
                       </div>
                       <div>
-                        <Label htmlFor={`u-${r.key}`} className="sr-only">Unit for item {idx + 1}</Label>
-                        <SearchSelect id={`u-${r.key}`} value={r.unit} disabled={!it} placeholder="Unit" onChange={(v) => v && patch(r.key, { unit: v as IngredientUnit })}
+                        <Label htmlFor={`u-${r.key}`} className="sr-only">{t("inv.c.jeUnitForItem", { n: idx + 1 })}</Label>
+                        <SearchSelect id={`u-${r.key}`} value={r.unit} disabled={!it} placeholder={t("inv.c.unit")} onChange={(v) => v && patch(r.key, { unit: v as IngredientUnit })}
                           options={(it?.units ?? []).map((u) => ({ value: u, label: u.toLowerCase() }))} />
                       </div>
                     </div>
@@ -397,60 +413,60 @@ export function JournalEntryForm({
                   <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                     {type === "TRANSFER" && (
                       <>
-                        <div className="flex flex-col gap-1.5"><Label htmlFor={`f-${r.key}`}>From</Label>{placeSelect(`f-${r.key}`, r.from, (v) => patch(r.key, { from: v }), "Not yet placed anywhere")}</div>
-                        <div className="flex flex-col gap-1.5"><Label htmlFor={`t-${r.key}`}>To</Label>{placeSelect(`t-${r.key}`, r.to, (v) => patch(r.key, { to: v }), "Choose a place…", !!err(r.key, "to"), errId(r.key, "to"))}{fieldError(r.key, "to")}</div>
+                        <div className="flex flex-col gap-1.5"><Label htmlFor={`f-${r.key}`}>{t("inv.c.from")}</Label>{placeSelect(`f-${r.key}`, r.from, (v) => patch(r.key, { from: v }), t("inv.c.jeNotYetPlacedAnywhere"))}</div>
+                        <div className="flex flex-col gap-1.5"><Label htmlFor={`t-${r.key}`}>{t("inv.c.to")}</Label>{placeSelect(`t-${r.key}`, r.to, (v) => patch(r.key, { to: v }), t("inv.c.jeChoosePlace"), !!err(r.key, "to"), errId(r.key, "to"))}{fieldError(r.key, "to")}</div>
                       </>
                     )}
                     {type === "WASTE" && (
                       <>
                         <div className="flex flex-col gap-1.5">
-                          <Label htmlFor={`r-${r.key}`}>Reason</Label>
-                          <SearchSelect id={`r-${r.key}`} value={r.wasteReason} placeholder="Choose or type a reason…" onChange={(v) => patch(r.key, { wasteReason: v as WasteReason })} invalid={!!err(r.key, "reason")} aria-describedby={errId(r.key, "reason")}
-                            options={WASTE_REASONS.map((w) => ({ value: w.value, label: w.label }))} />
+                          <Label htmlFor={`r-${r.key}`}>{t("inv.c.reason")}</Label>
+                          <SearchSelect id={`r-${r.key}`} value={r.wasteReason} placeholder={t("inv.c.jeChooseOrTypeReason")} onChange={(v) => patch(r.key, { wasteReason: v as WasteReason })} invalid={!!err(r.key, "reason")} aria-describedby={errId(r.key, "reason")}
+                            options={WASTE_REASONS.map((w) => ({ value: w.value, label: t(w.labelKey) }))} />
                           {fieldError(r.key, "reason")}
                         </div>
-                        {activePlaces.length > 0 && <div className="flex flex-col gap-1.5"><Label htmlFor={`f-${r.key}`}>Taken from (optional)</Label>{placeSelect(`f-${r.key}`, r.from, (v) => patch(r.key, { from: v }), "Not stated")}</div>}
+                        {activePlaces.length > 0 && <div className="flex flex-col gap-1.5"><Label htmlFor={`f-${r.key}`}>{t("inv.c.jeTakenFromOptional")}</Label>{placeSelect(`f-${r.key}`, r.from, (v) => patch(r.key, { from: v }), t("inv.c.jeNotStated"))}</div>}
                       </>
                     )}
                     {type === "CORRECTION" && activePlaces.length > 0 && (
                       r.direction === "OUT"
-                        ? <div className="flex flex-col gap-1.5"><Label htmlFor={`f-${r.key}`}>Place (optional)</Label>{placeSelect(`f-${r.key}`, r.from, (v) => patch(r.key, { from: v }), "Not stated")}</div>
-                        : <div className="flex flex-col gap-1.5"><Label htmlFor={`t-${r.key}`}>Place (optional)</Label>{placeSelect(`t-${r.key}`, r.to, (v) => patch(r.key, { to: v }), "Not stated")}</div>
+                        ? <div className="flex flex-col gap-1.5"><Label htmlFor={`f-${r.key}`}>{t("inv.c.jePlaceOptional")}</Label>{placeSelect(`f-${r.key}`, r.from, (v) => patch(r.key, { from: v }), t("inv.c.jeNotStated"))}</div>
+                        : <div className="flex flex-col gap-1.5"><Label htmlFor={`t-${r.key}`}>{t("inv.c.jePlaceOptional")}</Label>{placeSelect(`t-${r.key}`, r.to, (v) => patch(r.key, { to: v }), t("inv.c.jeNotStated"))}</div>
                     )}
                     <div className="flex flex-col gap-1.5 sm:col-span-2 lg:col-span-1">
-                      <Label htmlFor={`n-${r.key}`}>Note {type === "WASTE" && r.wasteReason === "OTHER" ? "(required)" : "(optional)"}</Label>
+                      <Label htmlFor={`n-${r.key}`}>{type === "WASTE" && r.wasteReason === "OTHER" ? t("inv.c.jeNoteRequired") : t("inv.c.jeNoteOptional")}</Label>
                       <Input id={`n-${r.key}`} value={r.note} maxLength={300} onChange={(e) => patch(r.key, { note: e.target.value })} aria-invalid={!!err(r.key, "note") || undefined} aria-describedby={errId(r.key, "note")} className="h-10" />
                       {fieldError(r.key, "note")}
                     </div>
                   </div>
-                  {eff?.cost != null && type !== "TRANSFER" && <p className="mt-2 text-right text-xs text-muted-foreground">≈ {money(eff.cost)} at average cost</p>}
+                  {eff?.cost != null && type !== "TRANSFER" && <p className="mt-2 text-right text-xs text-muted-foreground">{t("inv.c.jeApproxAtAverage", { amount: money(eff.cost) })}</p>}
                 </li>
               );
             })}
           </ol>
         )}
                 <Button type="button" variant="outline" className="self-start" onClick={() => setRows((rs) => [...rs, blank(type === "TRANSFER" && rs.length ? { from: rs[rs.length - 1].from, to: rs[rs.length - 1].to } : type === "WASTE" && rs.length ? { wasteReason: rs[rs.length - 1].wasteReason } : {})])}>
-          <Plus aria-hidden className="size-4" /> Add another item
+          <Plus aria-hidden className="size-4" /> {t("inv.c.jeAddAnotherItem")}
         </Button>
         {type === "TRANSFER" && activePlaces.length < 2 && (
-          <p className="rounded-lg bg-warning/10 px-3 py-2 text-sm text-warning">You need at least two places to transfer between. Set them up under <a className="font-medium underline" href="/inventory/areas">Areas</a>.</p>
+          <p className="rounded-lg bg-warning/10 px-3 py-2 text-sm text-warning">{t("inv.c.jeNeedTwoPlacesA")} <a className="font-medium underline" href="/inventory/areas">{t("inv.c.tabAreas")}</a>.</p>
         )}
       </section>
 
       <section aria-labelledby="sj-notes" className="flex flex-col gap-1.5">
-        <h2 id="sj-notes" className="sr-only">Notes</h2>
-        <Label htmlFor="sj-notes-input">Notes (optional)</Label>
-        <Textarea id="sj-notes-input" value={notes} maxLength={1000} rows={2} onChange={(e) => setNotes(e.target.value)} placeholder="Anything a manager should know when checking this entry" />
+        <h2 id="sj-notes" className="sr-only">{t("inv.c.notes")}</h2>
+        <Label htmlFor="sj-notes-input">{t("inv.c.notesOptional")}</Label>
+        <Textarea id="sj-notes-input" value={notes} maxLength={1000} rows={2} onChange={(e) => setNotes(e.target.value)} placeholder={t("inv.c.jeNotesPlaceholder")} />
       </section>
 
       {serverError && <p role="alert" className="rounded-lg bg-destructive/10 px-4 py-3 text-sm text-destructive">{serverError}</p>}
 
       <div className="sticky bottom-0 max-lg:bottom-[calc(4rem+env(safe-area-inset-bottom))] z-20 -mx-4 flex flex-col-reverse gap-2 border-t border-border bg-background/95 px-4 py-3 backdrop-blur sm:flex-row sm:items-center sm:justify-between">
-        <Button type="button" variant="ghost" onClick={onCancel} disabled={busy}>Cancel</Button>
+        <Button type="button" variant="ghost" onClick={onCancel} disabled={busy}>{t("inv.c.cancel")}</Button>
         <div className="flex flex-col-reverse gap-2 sm:flex-row sm:items-center">
-          <span className="hidden text-xs text-muted-foreground lg:inline">A draft changes no stock.</span>
-          <Button type="button" variant="outline" onClick={() => save(false)} disabled={busy}>{act.create.isPending || act.update.isPending ? "Saving…" : "Save draft"}</Button>
-          <Button type="submit" disabled={busy}>Review and post</Button>
+          <span className="hidden text-xs text-muted-foreground lg:inline">{t("inv.c.jeDraftNoStock")}</span>
+          <Button type="button" variant="outline" onClick={() => save(false)} disabled={busy}>{act.create.isPending || act.update.isPending ? t("inv.c.saving") : t("inv.c.saveDraft")}</Button>
+          <Button type="submit" disabled={busy}>{t("inv.c.jeReviewAndPost")}</Button>
         </div>
       </div>
     </form>

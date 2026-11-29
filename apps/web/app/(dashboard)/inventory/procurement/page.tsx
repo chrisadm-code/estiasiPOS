@@ -35,6 +35,7 @@ import {
   type SupplierInvoice,
   type SupplierQuotation,
 } from "@/hooks/use-inventory";
+import { useI18n } from "@/lib/i18n/context";
 import { formatCurrency } from "@/lib/format";
 
 const REQUEST_NEXT: Record<PurchaseRequest["status"], PurchaseRequest["status"][]> = {
@@ -59,6 +60,20 @@ const INVOICE_BADGE: Record<SupplierInvoice["status"], "default" | "secondary" |
   CANCELLED: "destructive",
 };
 
+const STATUS_KEY: Record<string, string> = {
+  DRAFT: "inv.pg.procurement.status.draft",
+  PENDING_APPROVAL: "inv.pg.procurement.status.pendingApproval",
+  APPROVED: "inv.pg.procurement.status.approved",
+  REJECTED: "inv.pg.procurement.status.rejected",
+  CONVERTED: "inv.pg.procurement.status.converted",
+  RECEIVED: "inv.pg.procurement.status.received",
+  ACCEPTED: "inv.pg.procurement.status.accepted",
+  UNPAID: "inv.pg.procurement.status.unpaid",
+  PARTIALLY_PAID: "inv.pg.procurement.status.partiallyPaid",
+  PAID: "inv.pg.procurement.status.paid",
+  CANCELLED: "inv.pg.procurement.status.cancelled",
+} as const;
+
 function EmptyState({ title, description }: { title: string; description: string }) {
   return (
     <div className="flex flex-col items-center gap-2 py-12 text-center">
@@ -69,6 +84,7 @@ function EmptyState({ title, description }: { title: string; description: string
 }
 
 function PurchaseRequestsSection({ branchId }: { branchId: string | null }) {
+  const { t } = useI18n();
   const { data: requests, isLoading } = usePurchaseRequests(branchId);
   const updateStatus = useUpdatePurchaseRequestStatus(branchId);
 
@@ -76,8 +92,8 @@ function PurchaseRequestsSection({ branchId }: { branchId: string | null }) {
     <Card className="overflow-hidden p-0">
       <div className="flex items-center justify-between border-b border-border p-4">
         <div>
-          <h2 className="text-sm font-semibold text-foreground">Purchase requests</h2>
-          <p className="text-xs text-muted-foreground">Staff-raised requests, awaiting approval before a PO is cut</p>
+          <h2 className="text-sm font-semibold text-foreground">{t("inv.pg.procurement.requestsTitle")}</h2>
+          <p className="text-xs text-muted-foreground">{t("inv.pg.procurement.requestsSubtitle")}</p>
         </div>
         <CreatePurchaseRequestDialog branchId={branchId} />
       </div>
@@ -91,10 +107,10 @@ function PurchaseRequestsSection({ branchId }: { branchId: string | null }) {
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>Request #</TableHead>
-              <TableHead>Requested by</TableHead>
-              <TableHead>Status</TableHead>
-              <TableHead className="text-right">Items</TableHead>
+              <TableHead>{t("inv.pg.procurement.col.requestNo")}</TableHead>
+              <TableHead>{t("inv.pg.procurement.col.requestedBy")}</TableHead>
+              <TableHead>{t("inv.pg.procurement.col.status")}</TableHead>
+              <TableHead className="text-right">{t("inv.pg.procurement.col.items")}</TableHead>
               <TableHead />
             </TableRow>
           </TableHeader>
@@ -106,7 +122,7 @@ function PurchaseRequestsSection({ branchId }: { branchId: string | null }) {
                   <TableCell className="font-medium text-foreground">{r.requestNumber}</TableCell>
                   <TableCell className="text-muted-foreground">{r.requestedBy.name}</TableCell>
                   <TableCell>
-                    <Badge variant="secondary">{r.status.replace("_", " ")}</Badge>
+                    <Badge variant="secondary">{t(STATUS_KEY[r.status])}</Badge>
                   </TableCell>
                   <TableCell className="text-right tabular-nums">{r.items.length}</TableCell>
                   <TableCell className="w-10">
@@ -125,7 +141,7 @@ function PurchaseRequestsSection({ branchId }: { branchId: string | null }) {
                               key={status}
                               onClick={() => updateStatus.mutate({ id: r.id, status })}
                             >
-                              Move to {status.replace("_", " ").toLowerCase()}
+                              {t("inv.pg.procurement.moveTo", { status: t(STATUS_KEY[status]) })}
                             </DropdownMenuItem>
                           ))}
                         </DropdownMenuContent>
@@ -139,8 +155,8 @@ function PurchaseRequestsSection({ branchId }: { branchId: string | null }) {
         </Table>
       ) : (
         <EmptyState
-          title="No purchase requests yet"
-          description="Staff can raise a request here before a purchase order is cut."
+          title={t("inv.pg.procurement.emptyRequests")}
+          description={t("inv.pg.procurement.emptyRequestsHint")}
         />
       )}
     </Card>
@@ -148,6 +164,7 @@ function PurchaseRequestsSection({ branchId }: { branchId: string | null }) {
 }
 
 function QuotationsSection({ branchId }: { branchId: string | null }) {
+  const { t } = useI18n();
   const { data: quotations, isLoading } = useQuotations(branchId);
   const updateStatus = useUpdateQuotationStatus(branchId);
 
@@ -155,8 +172,8 @@ function QuotationsSection({ branchId }: { branchId: string | null }) {
     <Card className="overflow-hidden p-0">
       <div className="flex items-center justify-between border-b border-border p-4">
         <div>
-          <h2 className="text-sm font-semibold text-foreground">Supplier quotations</h2>
-          <p className="text-xs text-muted-foreground">Compare prices across suppliers before ordering</p>
+          <h2 className="text-sm font-semibold text-foreground">{t("inv.pg.procurement.quotationsTitle")}</h2>
+          <p className="text-xs text-muted-foreground">{t("inv.pg.procurement.quotationsSubtitle")}</p>
         </div>
         <CreateQuotationDialog branchId={branchId} />
       </div>
@@ -170,10 +187,10 @@ function QuotationsSection({ branchId }: { branchId: string | null }) {
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>Quote #</TableHead>
-              <TableHead>Supplier</TableHead>
-              <TableHead>Status</TableHead>
-              <TableHead className="text-right">Items</TableHead>
+              <TableHead>{t("inv.pg.procurement.col.quoteNo")}</TableHead>
+              <TableHead>{t("inv.pg.procurement.col.supplier")}</TableHead>
+              <TableHead>{t("inv.pg.procurement.col.status")}</TableHead>
+              <TableHead className="text-right">{t("inv.pg.procurement.col.items")}</TableHead>
               <TableHead />
             </TableRow>
           </TableHeader>
@@ -185,7 +202,7 @@ function QuotationsSection({ branchId }: { branchId: string | null }) {
                   <TableCell className="font-medium text-foreground">{q.quotationNumber}</TableCell>
                   <TableCell className="text-muted-foreground">{q.supplier.name}</TableCell>
                   <TableCell>
-                    <Badge variant="secondary">{q.status}</Badge>
+                    <Badge variant="secondary">{t(STATUS_KEY[q.status])}</Badge>
                   </TableCell>
                   <TableCell className="text-right tabular-nums">{q.items.length}</TableCell>
                   <TableCell className="w-10">
@@ -204,7 +221,7 @@ function QuotationsSection({ branchId }: { branchId: string | null }) {
                               key={status}
                               onClick={() => updateStatus.mutate({ id: q.id, status })}
                             >
-                              Mark {status.toLowerCase()}
+                              {t("inv.pg.procurement.markAs", { status: t(STATUS_KEY[status]) })}
                             </DropdownMenuItem>
                           ))}
                         </DropdownMenuContent>
@@ -218,8 +235,8 @@ function QuotationsSection({ branchId }: { branchId: string | null }) {
         </Table>
       ) : (
         <EmptyState
-          title="No quotations recorded yet"
-          description="Log a supplier's quoted price to compare it against others for the same ingredient."
+          title={t("inv.pg.procurement.emptyQuotations")}
+          description={t("inv.pg.procurement.emptyQuotationsHint")}
         />
       )}
     </Card>
@@ -227,14 +244,15 @@ function QuotationsSection({ branchId }: { branchId: string | null }) {
 }
 
 function SupplierInvoicesSection({ branchId }: { branchId: string | null }) {
+  const { t } = useI18n();
   const { data: invoices, isLoading } = useSupplierInvoices(branchId);
 
   return (
     <Card className="overflow-hidden p-0">
       <div className="flex items-center justify-between border-b border-border p-4">
         <div>
-          <h2 className="text-sm font-semibold text-foreground">Vendor invoices</h2>
-          <p className="text-xs text-muted-foreground">Track what suppliers have billed and what&apos;s been paid</p>
+          <h2 className="text-sm font-semibold text-foreground">{t("inv.pg.procurement.invoicesTitle")}</h2>
+          <p className="text-xs text-muted-foreground">{t("inv.pg.procurement.invoicesSubtitle")}</p>
         </div>
         <CreateInvoiceDialog branchId={branchId} />
       </div>
@@ -248,11 +266,11 @@ function SupplierInvoicesSection({ branchId }: { branchId: string | null }) {
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>Invoice #</TableHead>
-              <TableHead>Supplier</TableHead>
-              <TableHead>Status</TableHead>
-              <TableHead className="text-right">Total</TableHead>
-              <TableHead className="text-right">Paid</TableHead>
+              <TableHead>{t("inv.pg.procurement.col.invoiceNo")}</TableHead>
+              <TableHead>{t("inv.pg.procurement.col.supplier")}</TableHead>
+              <TableHead>{t("inv.pg.procurement.col.status")}</TableHead>
+              <TableHead className="text-right">{t("inv.pg.procurement.col.total")}</TableHead>
+              <TableHead className="text-right">{t("inv.pg.procurement.col.paid")}</TableHead>
               <TableHead />
             </TableRow>
           </TableHeader>
@@ -262,7 +280,7 @@ function SupplierInvoicesSection({ branchId }: { branchId: string | null }) {
                 <TableCell className="font-medium text-foreground">{inv.invoiceNumber}</TableCell>
                 <TableCell className="text-muted-foreground">{inv.supplier.name}</TableCell>
                 <TableCell>
-                  <Badge variant={INVOICE_BADGE[inv.status]}>{inv.status.replace("_", " ")}</Badge>
+                  <Badge variant={INVOICE_BADGE[inv.status]}>{t(STATUS_KEY[inv.status])}</Badge>
                 </TableCell>
                 <TableCell className="text-right tabular-nums">
                   {formatCurrency(Number(inv.totalAmount))}
@@ -281,8 +299,8 @@ function SupplierInvoicesSection({ branchId }: { branchId: string | null }) {
         </Table>
       ) : (
         <EmptyState
-          title="No vendor invoices yet"
-          description="Add an invoice a supplier has billed you to start tracking payments against it."
+          title={t("inv.pg.procurement.emptyInvoices")}
+          description={t("inv.pg.procurement.emptyInvoicesHint")}
         />
       )}
     </Card>
@@ -290,14 +308,15 @@ function SupplierInvoicesSection({ branchId }: { branchId: string | null }) {
 }
 
 export default function ProcurementPage() {
+  const { t } = useI18n();
   const { branchId } = useBranch();
 
   return (
     <div className="flex flex-col gap-6">
       <div>
-        <h1 className="text-[32px] font-semibold tracking-tight text-foreground">Inventory</h1>
+        <h1 className="text-[32px] font-semibold tracking-tight text-foreground">{t("inv.pg.title")}</h1>
         <p className="text-sm text-muted-foreground">
-          Stock, daily production, purchasing, and food waste
+          {t("inv.pg.subtitle")}
         </p>
       </div>
 

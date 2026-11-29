@@ -16,6 +16,18 @@ export function recipeState(q: { hasProduct: boolean; isError: boolean; isSucces
   return q.count === 0 ? "empty" : "ready";
 }
 
+/**
+ * The same rule as `unitProblem`, returned as an i18n key plus the values it needs, so a caller that has a translator
+ * can render it in the chosen language. Returns null when the unit can be used for the item.
+ */
+export function unitProblemKey(
+  item: { name: string; unit: string; units: readonly string[] } | undefined,
+  unit: string,
+): { key: string; vars: Record<string, string> } | null {
+  if (!item || !unit || item.units.includes(unit)) return null;
+  return { key: "inv.c.sjErrUnitNotAllowed", vars: { name: item.name, stocked: item.unit, entered: unit, units: item.units.join(", ") } };
+}
+
 /** A readable message when a unit cannot be used for an item, or null when it can. */
 export function unitProblem(item: { name: string; unit: string; units: readonly string[] } | undefined, unit: string): string | null {
   if (!item || !unit || item.units.includes(unit)) return null;

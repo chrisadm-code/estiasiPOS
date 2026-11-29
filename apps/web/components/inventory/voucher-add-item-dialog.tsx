@@ -11,6 +11,7 @@ import { SearchSelect } from "@/components/ui/search-select";
 import { useCategories } from "@/hooks/use-menu";
 import { api, ApiError } from "@/lib/api";
 import { toast } from "@/lib/toast";
+import { useI18n } from "@/lib/i18n/context";
 
 const UNITS: IngredientUnit[] = ["KG", "G", "L", "ML", "PIECE", "DOZEN", "PACK", "BOX"];
 
@@ -28,6 +29,7 @@ export function VoucherAddItemDialog({ branchId, kind, existing, open, onOpenCha
   onOpenChange: (o: boolean) => void;
   onCreated: (id: string) => void;
 }) {
+  const { t } = useI18n();
   const qc = useQueryClient();
   const { data: categories } = useCategories(branchId);
   const finished = kind === "PREPARED";
@@ -44,11 +46,11 @@ export function VoucherAddItemDialog({ branchId, kind, existing, open, onOpenCha
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
-    if (!name.trim()) return setError("Type the item name.");
+    if (!name.trim()) return setError(t("inv.c.typeItemName"));
     if (finished && onMenu) {
-      if (!categoryId) return setError("Choose the menu category this item will appear under.");
-      if (price.trim() === "" || !(Number(price) >= 0)) return setError("Type the selling price (tax included). It is not filled in for you.");
-      if (tax.trim() === "" || !(Number(tax) >= 0) || Number(tax) > 100) return setError("Type the tax rate in percent (0 if none). It is not filled in for you.");
+      if (!categoryId) return setError(t("inv.c.chooseMenuCategory"));
+      if (price.trim() === "" || !(Number(price) >= 0)) return setError(t("inv.c.typeSellingPrice"));
+      if (tax.trim() === "" || !(Number(tax) >= 0) || Number(tax) > 100) return setError(t("inv.c.typeTaxRate"));
     }
     setBusy(true);
     let id = existing?.id ?? "";
@@ -58,7 +60,7 @@ export function VoucherAddItemDialog({ branchId, kind, existing, open, onOpenCha
         id = ing.id;
       } catch (err) {
         setBusy(false);
-        return setError(err instanceof ApiError ? err.message : "Could not add the item. Nothing was saved.");
+        return setError(err instanceof ApiError ? err.message : t("inv.c.couldNotAddItemNothingSaved"));
       }
     }
     if (finished && onMenu) {
@@ -71,7 +73,7 @@ export function VoucherAddItemDialog({ branchId, kind, existing, open, onOpenCha
         setBusy(false);
         onCreated(id);
         onOpenChange(false);
-        toast.error(`${name.trim()} was added to stock, but not to the menu${err instanceof ApiError ? `: ${err.message}` : ""}. Add it under Menu.`);
+        toast.error(t("inv.c.addedToStockNotMenu", { name: name.trim(), error: err instanceof ApiError ? `: ${err.message}` : "" }));
         return;
       }
     }
@@ -87,35 +89,35 @@ export function VoucherAddItemDialog({ branchId, kind, existing, open, onOpenCha
       <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-md">
         <form onSubmit={submit} className="flex flex-col gap-4">
           <DialogHeader>
-            <DialogTitle>{existing ? `Put ${existing.name} on the POS menu` : finished ? "Add menu item" : "Add inventory item"}</DialogTitle>
-            <DialogDescription>{existing ? "Adds a menu item that sells this stock item. Type the category, selling price and tax; nothing is filled in for you." : finished ? "Creates a finished product you can produce in this voucher, and by default puts it on the POS menu. Stock starts at zero." : "Creates a raw material (inventory item) for this voucher. It is not added to the menu. Stock starts at zero; receive it through a purchase first."}</DialogDescription>
+            <DialogTitle>{existing ? t("inv.c.putOnMenuTitle", { name: existing.name }) : finished ? t("inv.c.addMenuItem") : t("inv.c.addInventoryItem")}</DialogTitle>
+            <DialogDescription>{existing ? t("inv.c.putOnMenuDescription") : finished ? t("inv.c.addMenuItemDescription") : t("inv.c.addInventoryItemDescription")}</DialogDescription>
           </DialogHeader>
-          <div className="flex flex-col gap-1.5"><Label htmlFor="va-name">Name</Label><Input id="va-name" value={name} onChange={(e) => setName(e.target.value)} autoFocus required readOnly={!!existing} /></div>
-          <div className="flex flex-col gap-1.5"><Label htmlFor="va-unit">Stock unit</Label>
+          <div className="flex flex-col gap-1.5"><Label htmlFor="va-name">{t("inv.c.name")}</Label><Input id="va-name" value={name} onChange={(e) => setName(e.target.value)} autoFocus required readOnly={!!existing} /></div>
+          <div className="flex flex-col gap-1.5"><Label htmlFor="va-unit">{t("inv.c.stockUnit")}</Label>
             <SearchSelect id="va-unit" value={unit} disabled={!!existing} onChange={(v) => v && setUnit(v as IngredientUnit)} options={UNITS.map((u) => ({ value: u, label: u }))} />
           </div>
           {finished && (
             <div className="flex flex-col gap-3 rounded-lg border border-border p-3">
-              {!existing && <label className="flex items-center gap-2 text-sm font-medium"><input type="checkbox" checked={onMenu} onChange={(e) => setOnMenu(e.target.checked)} /> Also sell this on the POS menu</label>}
+              {!existing && <label className="flex items-center gap-2 text-sm font-medium"><input type="checkbox" checked={onMenu} onChange={(e) => setOnMenu(e.target.checked)} /> {t("inv.c.alsoSellOnMenu")}</label>}
               {onMenu && (
                 <>
-                  <div className="flex flex-col gap-1.5"><Label htmlFor="va-cat">Menu category</Label>
-                    <SearchSelect id="va-cat" value={categoryId} onChange={setCategoryId} placeholder="Choose a category" emptyText="No category matches" options={(categories ?? []).map((c) => ({ value: c.id, label: c.name }))} />
-                    {categories?.length === 0 && <p className="text-xs text-destructive">There are no menu categories yet. Add one under Menu first.</p>}
+                  <div className="flex flex-col gap-1.5"><Label htmlFor="va-cat">{t("inv.c.menuCategory")}</Label>
+                    <SearchSelect id="va-cat" value={categoryId} onChange={setCategoryId} placeholder={t("inv.c.chooseCategory")} emptyText={t("inv.c.noCategoryMatches")} options={(categories ?? []).map((c) => ({ value: c.id, label: c.name }))} />
+                    {categories?.length === 0 && <p className="text-xs text-destructive">{t("inv.c.noMenuCategories")}</p>}
                   </div>
                   <div className="grid grid-cols-2 gap-3">
-                    <div className="flex flex-col gap-1.5"><Label htmlFor="va-price">Selling price (tax included)</Label><Input id="va-price" inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} required /></div>
-                    <div className="flex flex-col gap-1.5"><Label htmlFor="va-tax">Tax rate %</Label><Input id="va-tax" inputMode="decimal" value={tax} onChange={(e) => setTax(e.target.value)} placeholder="e.g. 5" required /></div>
+                    <div className="flex flex-col gap-1.5"><Label htmlFor="va-price">{t("inv.c.sellingPriceTaxIncluded")}</Label><Input id="va-price" inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} required /></div>
+                    <div className="flex flex-col gap-1.5"><Label htmlFor="va-tax">{t("inv.c.taxRatePercent")}</Label><Input id="va-tax" inputMode="decimal" value={tax} onChange={(e) => setTax(e.target.value)} placeholder={t("inv.c.taxRatePlaceholder")} required /></div>
                   </div>
-                  <p className="text-xs text-muted-foreground">Each sale takes one {unit.toLowerCase()} out of this item&apos;s stock.</p>
+                  <p className="text-xs text-muted-foreground">{t("inv.c.eachSaleTakesOne", { unit: unit.toLowerCase() })}</p>
                 </>
               )}
             </div>
           )}
           {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
           <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={busy}>Cancel</Button>
-            <Button type="submit" disabled={busy}>{busy ? "Adding…" : existing ? "Put on POS menu" : finished ? "Add menu item" : "Add inventory item"}</Button>
+            <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={busy}>{t("inv.c.cancel")}</Button>
+            <Button type="submit" disabled={busy}>{busy ? t("inv.c.adding") : existing ? t("inv.c.putOnPosMenu") : finished ? t("inv.c.addMenuItem") : t("inv.c.addInventoryItem")}</Button>
           </DialogFooter>
         </form>
       </DialogContent>

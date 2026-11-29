@@ -16,25 +16,26 @@ import { hasPermission, useCurrentUser } from "@/hooks/use-auth";
 import { useBranch } from "@/hooks/use-branch";
 import { Skeleton } from "@/components/ui/skeleton";
 import { type JournalEntry, useProductionEntry } from "@/hooks/use-stock-journal";
+import { useI18n } from "@/lib/i18n/context";
 import { cn } from "@/lib/utils";
 
-const VIEWS = [
-  { id: "journal", label: "Journal" },
-  { id: "new", label: "New entry" },
-  { id: "report", label: "Production report" },
-  { id: "movements", label: "Stock movements" },
-] as const;
-type View = (typeof VIEWS)[number]["id"];
+type View = "journal" | "new" | "report" | "movements";
 type NewType = "PRODUCTION" | StockJournalType;
 
-const PICK: { type: NewType; label: string; help: string; Icon: typeof ChefHat; needsManage: boolean }[] = [
-  { type: "TRANSFER", label: JOURNAL_TYPES.TRANSFER.label, help: JOURNAL_TYPES.TRANSFER.help, Icon: ArrowLeftRight, needsManage: true },
-  { type: "PRODUCTION", label: "Production or preparation", help: "Ingredients used up and the dish, sauce or batch they made. Stock of each moves together.", Icon: ChefHat, needsManage: false },
-  { type: "WASTE", label: JOURNAL_TYPES.WASTE.label, help: JOURNAL_TYPES.WASTE.help, Icon: Trash2, needsManage: false },
-  { type: "CORRECTION", label: JOURNAL_TYPES.CORRECTION.label, help: JOURNAL_TYPES.CORRECTION.help, Icon: ClipboardCheck, needsManage: true },
-];
-
 function JournalShell() {
+  const { t } = useI18n();
+  const VIEWS: { id: View; label: string }[] = [
+    { id: "journal", label: t("inv.pg.journal.tab.journal") },
+    { id: "new", label: t("inv.pg.journal.tab.new") },
+    { id: "report", label: t("inv.pg.journal.tab.report") },
+    { id: "movements", label: t("inv.pg.journal.tab.movements") },
+  ];
+  const PICK: { type: NewType; label: string; help: string; Icon: typeof ChefHat; needsManage: boolean }[] = [
+    { type: "TRANSFER", label: JOURNAL_TYPES.TRANSFER.label, help: JOURNAL_TYPES.TRANSFER.help, Icon: ArrowLeftRight, needsManage: true },
+    { type: "PRODUCTION", label: t("inv.pg.journal.type.production"), help: t("inv.pg.journal.type.productionHelp"), Icon: ChefHat, needsManage: false },
+    { type: "WASTE", label: JOURNAL_TYPES.WASTE.label, help: JOURNAL_TYPES.WASTE.help, Icon: Trash2, needsManage: false },
+    { type: "CORRECTION", label: JOURNAL_TYPES.CORRECTION.label, help: JOURNAL_TYPES.CORRECTION.help, Icon: ClipboardCheck, needsManage: true },
+  ];
   const { branchId } = useBranch();
   const { data: me } = useCurrentUser();
   const canManage = hasPermission(me?.user, "journal.manage");
@@ -63,7 +64,7 @@ function JournalShell() {
     setEditing(null);
     setEditingProd(null);
     setFormKey((n) => n + 1);
-    show("success", posted ? `${entryNo} posted. Stock is updated.` : `${entryNo} saved as a draft. Stock has not changed; post it from the journal when ready.`);
+    show("success", posted ? t("inv.pg.journal.postedToast", { entryNo }) : t("inv.pg.journal.draftToast", { entryNo }));
     go("journal");
   };
   const formType: NewType | null = editing ? editing.type : newType;
@@ -72,13 +73,13 @@ function JournalShell() {
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-[32px] font-semibold tracking-tight text-foreground">Inventory</h1>
-          <p className="text-sm text-muted-foreground">Stock, daily production, purchasing, and food waste</p>
+          <h1 className="text-[32px] font-semibold tracking-tight text-foreground">{t("inv.pg.title")}</h1>
+          <p className="text-sm text-muted-foreground">{t("inv.pg.subtitle")}</p>
         </div>
-        {view !== "new" && <Button onClick={() => { setEditing(null); setEditingProd(null); go("new"); }}>New stock journal</Button>}
+        {view !== "new" && <Button onClick={() => { setEditing(null); setEditingProd(null); go("new"); }}>{t("inv.pg.journal.new")}</Button>}
       </div>
       <InventoryTabs />
-      <div role="tablist" aria-label="Stock journal views" className="flex w-full gap-1 overflow-x-auto rounded-lg bg-muted p-1 sm:w-fit">
+      <div role="tablist" aria-label={t("inv.pg.journal.viewsAria")} className="flex w-full gap-1 overflow-x-auto rounded-lg bg-muted p-1 sm:w-fit">
         {VIEWS.map((v) => (
           <button
             key={v.id}
@@ -106,8 +107,8 @@ function JournalShell() {
       {view === "new" && !formType && (
         <section aria-labelledby="pick-title" className="flex flex-col gap-3">
           <div>
-            <h2 id="pick-title" className="text-lg font-semibold">What do you want to record?</h2>
-            <p className="text-sm text-muted-foreground">Each kind moves stock differently, so pick the one that matches what happened. Nothing changes until you post.</p>
+            <h2 id="pick-title" className="text-lg font-semibold">{t("inv.pg.journal.pickTitle")}</h2>
+            <p className="text-sm text-muted-foreground">{t("inv.pg.journal.pickHelp")}</p>
           </div>
           <ul className="grid gap-3 sm:grid-cols-2">
             {PICK.filter((p) => canManage || !p.needsManage).map((p) => (
@@ -125,11 +126,11 @@ function JournalShell() {
       {view === "new" && formType && (
         <div className="flex flex-col gap-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-lg font-semibold">{editing || prodDraft ? `Edit draft ${(editing ?? prodDraft)!.entryNo}` : `New ${formType === "PRODUCTION" ? "production entry" : JOURNAL_TYPES[formType].label.toLowerCase()}`}</h2>
-            {!editing && !editingProd && <Button variant="ghost" size="sm" onClick={() => go("new")}>Change type</Button>}
+            <h2 className="text-lg font-semibold">{editing || prodDraft ? t("inv.pg.journal.editDraft", { entryNo: (editing ?? prodDraft)!.entryNo }) : formType === "PRODUCTION" ? t("inv.pg.journal.newProduction") : t("inv.pg.journal.newType", { type: JOURNAL_TYPES[formType].label.toLowerCase() })}</h2>
+            {!editing && !editingProd && <Button variant="ghost" size="sm" onClick={() => go("new")}>{t("inv.pg.journal.changeType")}</Button>}
           </div>
           {formType === "PRODUCTION" && editingProd && (prodLoading || prodError || !prodDraft) ? (
-            prodError ? <p role="alert" className="text-sm text-destructive">Could not load that draft. Nothing was changed.</p> : <Skeleton className="h-64 rounded-xl" />
+            prodError ? <p role="alert" className="text-sm text-destructive">{t("inv.pg.journal.draftLoadError")}</p> : <Skeleton className="h-64 rounded-xl" />
           ) : formType === "PRODUCTION" ? (
             <StockJournalVoucher
               key={`p-${formKey}-${prodDraft?.id ?? "new"}`}

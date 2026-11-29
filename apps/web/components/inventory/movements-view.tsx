@@ -13,17 +13,25 @@ import { useBranch } from "@/hooks/use-branch";
 import { csvUrl, usePlaces, useJournal, useJournalAdjust, useReceiveStock, useStockItems } from "@/hooks/use-stock-journal";
 import { ApiError } from "@/lib/api";
 import { toast } from "@/lib/toast";
+import { useI18n } from "@/lib/i18n/context";
 import { SearchSelect } from "@/components/ui/search-select";
 import { stockItemOptions } from "@/components/inventory/item-combobox";
 
-const TYPES: Record<string, string> = {
-  OPENING: "Opening balance", RECEIPT: "Received", PRODUCTION_USE: "Used in production", PRODUCTION: "Produced",
-  CONSUMPTION: "Sold", WASTE: "Waste", ADJUSTMENT: "Adjustment", REVERSAL: "Reversal",
-};
+const TYPES = {
+  OPENING: "inv.c.moveTypeOpening",
+  RECEIPT: "inv.c.moveTypeReceipt",
+  PRODUCTION_USE: "inv.c.moveTypeProductionUse",
+  PRODUCTION: "inv.c.moveTypeProduction",
+  CONSUMPTION: "inv.c.moveTypeConsumption",
+  WASTE: "inv.c.moveTypeWaste",
+  ADJUSTMENT: "inv.c.moveTypeAdjustment",
+  REVERSAL: "inv.c.moveTypeReversal",
+} as const;
 
 type Mode = "receive" | "adjust" | null;
 
 export function MovementsView() {
+  const { t } = useI18n();
   const { branchId } = useBranch();
   const [ingredientId, setIngredientId] = useState("");
   const [type, setType] = useState("");
@@ -54,58 +62,58 @@ export function MovementsView() {
   const close = () => { setExpiry(""); setMode(null); setItem(""); setQty(""); setUnit(""); setText(""); setErr(null); };
   const submit = () => {
     const u = (unit || chosen?.unit) as never;
-    const onError = (e: unknown) => setErr(e instanceof ApiError ? e.message : "Could not save");
+    const onError = (e: unknown) => setErr(e instanceof ApiError ? e.message : t("inv.c.couldNotSave"));
     if (mode === "receive") {
-      receive.mutate({ ingredientId: item, quantity: qty, unit: u, reference: text || undefined, expiryDate: expiry ? new Date(`${expiry}T00:00:00`).toISOString() : undefined }, { onSuccess: () => { toast.success("Stock received"); close(); }, onError });
+      receive.mutate({ ingredientId: item, quantity: qty, unit: u, reference: text || undefined, expiryDate: expiry ? new Date(`${expiry}T00:00:00`).toISOString() : undefined }, { onSuccess: () => { toast.success(t("inv.c.stockReceived")); close(); }, onError });
     } else {
-      adjust.mutate({ ingredientId: item, direction: dir, quantity: qty, unit: u, reason: text }, { onSuccess: () => { toast.success("Adjustment recorded"); close(); }, onError });
+      adjust.mutate({ ingredientId: item, direction: dir, quantity: qty, unit: u, reason: text }, { onSuccess: () => { toast.success(t("inv.c.adjustmentRecorded")); close(); }, onError });
     }
   };
 
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-center justify-end gap-2">
-        <Button variant="outline" onClick={() => setMode("adjust")}>Adjust stock</Button>
-        <Button onClick={() => setMode("receive")}>Receive stock</Button>
+        <Button variant="outline" onClick={() => setMode("adjust")}>{t("inv.c.adjustStock")}</Button>
+        <Button onClick={() => setMode("receive")}>{t("inv.c.receiveStock")}</Button>
       </div>
 
       <Card className="grid grid-cols-2 gap-3 p-4 sm:grid-cols-3 lg:grid-cols-6">
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor="j-item">Item</Label>
-          <SearchSelect id="j-item" value={ingredientId} onChange={setIngredientId} placeholder="All items"
-            options={[{ value: "", label: "All items" }, ...stockItemOptions(items ?? [])]} />
+          <Label htmlFor="j-item">{t("inv.c.item")}</Label>
+          <SearchSelect id="j-item" value={ingredientId} onChange={setIngredientId} placeholder={t("inv.c.allItems")}
+            options={[{ value: "", label: t("inv.c.allItems") }, ...stockItemOptions(items ?? [], t)]} />
         </div>
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor="j-type">Type</Label>
-          <SearchSelect id="j-type" value={type} onChange={setType} placeholder="All"
-            options={[{ value: "", label: "All" }, ...Object.entries(TYPES).map(([k, v]) => ({ value: k, label: v }))]} />
+          <Label htmlFor="j-type">{t("inv.c.type")}</Label>
+          <SearchSelect id="j-type" value={type} onChange={setType} placeholder={t("inv.c.all")}
+            options={[{ value: "", label: t("inv.c.all") }, ...Object.entries(TYPES).map(([k, v]) => ({ value: k, label: t(v) }))]} />
         </div>
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor="j-place">Place</Label>
-          <SearchSelect id="j-place" value={locationId} onChange={setLocationId} placeholder="All places"
-            options={[{ value: "", label: "All places" }, ...(places ?? []).map((p) => ({ value: p.id, label: p.name }))]} />
+          <Label htmlFor="j-place">{t("inv.c.place")}</Label>
+          <SearchSelect id="j-place" value={locationId} onChange={setLocationId} placeholder={t("inv.c.allPlaces")}
+            options={[{ value: "", label: t("inv.c.allPlaces") }, ...(places ?? []).map((p) => ({ value: p.id, label: p.name }))]} />
         </div>
-        <div className="flex flex-col gap-1.5"><Label htmlFor="j-from">From</Label><Input id="j-from" type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></div>
-        <div className="flex flex-col gap-1.5"><Label htmlFor="j-to">To</Label><Input id="j-to" type="date" value={to} onChange={(e) => setTo(e.target.value)} /></div>
-        <div className="flex items-end"><a className="inline-flex h-8 items-center rounded-lg border border-border px-3 text-sm hover:bg-muted" href={csvUrl("journal/export.csv", branchId, filters)}>Export CSV</a></div>
+        <div className="flex flex-col gap-1.5"><Label htmlFor="j-from">{t("inv.c.from")}</Label><Input id="j-from" type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></div>
+        <div className="flex flex-col gap-1.5"><Label htmlFor="j-to">{t("inv.c.to")}</Label><Input id="j-to" type="date" value={to} onChange={(e) => setTo(e.target.value)} /></div>
+        <div className="flex items-end"><a className="inline-flex h-8 items-center rounded-lg border border-border px-3 text-sm hover:bg-muted" href={csvUrl("journal/export.csv", branchId, filters)}>{t("inv.c.exportCsv")}</a></div>
       </Card>
 
       <Card className="overflow-x-auto p-0">
         {isLoading ? (
           <div className="flex flex-col gap-2 p-4">{Array.from({ length: 5 }).map((_, i) => <Skeleton key={i} className="h-10 rounded-lg" />)}</div>
         ) : isError ? (
-          <p className="p-6 text-sm text-destructive">Could not load the journal.</p>
+          <p className="p-6 text-sm text-destructive">{t("inv.c.couldNotLoadJournal")}</p>
         ) : data && data.items.length > 0 ? (
           <Table>
-            <TableHeader><TableRow><TableHead>When</TableHead><TableHead>Item</TableHead><TableHead>Type</TableHead><TableHead className="text-right">Quantity</TableHead><TableHead>Place</TableHead><TableHead>By</TableHead><TableHead>Note</TableHead></TableRow></TableHeader>
+            <TableHeader><TableRow><TableHead>{t("inv.c.mvWhen")}</TableHead><TableHead>{t("inv.c.item")}</TableHead><TableHead>{t("inv.c.type")}</TableHead><TableHead className="text-right">{t("inv.c.quantity")}</TableHead><TableHead>{t("inv.c.place")}</TableHead><TableHead>{t("inv.c.by")}</TableHead><TableHead>{t("inv.c.note")}</TableHead></TableRow></TableHeader>
             <TableBody>
               {data.items.map((m) => (
                 <TableRow key={m.id}>
                   <TableCell className="whitespace-nowrap text-muted-foreground">{new Date(m.createdAt).toLocaleString()}</TableCell>
                   <TableCell className="font-medium">{m.ingredient.name}</TableCell>
-                  <TableCell><Badge variant="outline">{TYPES[m.type] ?? m.type}</Badge></TableCell>
+                  <TableCell><Badge variant="outline">{TYPES[m.type as keyof typeof TYPES] ? t(TYPES[m.type as keyof typeof TYPES]) : m.type}</Badge></TableCell>
                   <TableCell className={`text-right tabular-nums ${Number(m.quantity) < 0 ? "text-destructive" : ""}`}>{Number(m.quantity) > 0 ? "+" : ""}{m.quantity} {m.ingredient.unit}</TableCell>
-                  <TableCell className="text-muted-foreground">{m.locationId ? (placeName.get(m.locationId) ?? "Place removed") : "–"}</TableCell>
+                  <TableCell className="text-muted-foreground">{m.locationId ? (placeName.get(m.locationId) ?? t("inv.c.placeRemoved")) : "–"}</TableCell>
                   <TableCell className="text-muted-foreground">{m.createdBy.name}{m.deviceId ? ` (${m.deviceId})` : ""}</TableCell>
                   <TableCell className="max-w-64 truncate text-muted-foreground" title={m.note ?? ""}>{m.note}</TableCell>
                 </TableRow>
@@ -113,35 +121,35 @@ export function MovementsView() {
             </TableBody>
           </Table>
         ) : (
-          <p className="py-14 text-center text-sm text-muted-foreground">No stock movements match these filters.</p>
+          <p className="py-14 text-center text-sm text-muted-foreground">{t("inv.c.noMovements")}</p>
         )}
       </Card>
-      <p className="text-xs text-muted-foreground">Every movement is kept. A mistake is fixed by a reversal or an adjustment, never by editing or deleting a line.</p>
+      <p className="text-xs text-muted-foreground">{t("inv.c.movementsFooter")}</p>
 
       <Dialog open={!!mode} onOpenChange={(o) => !o && close()}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>{mode === "receive" ? "Receive stock" : "Adjust stock"}</DialogTitle>
-            <DialogDescription>{mode === "receive" ? "Record raw material that arrived." : "Correct a count. A reason is required and stock cannot go below zero."}</DialogDescription>
+            <DialogTitle>{mode === "receive" ? t("inv.c.receiveStock") : t("inv.c.adjustStock")}</DialogTitle>
+            <DialogDescription>{mode === "receive" ? t("inv.c.receiveStockDescription") : t("inv.c.adjustStockDescription")}</DialogDescription>
           </DialogHeader>
           <div className="flex flex-col gap-3">
-            <SearchSelect aria-label="Item" value={item} onChange={(v) => { setItem(v); setUnit(""); }} placeholder="Search items…" emptyText="No item matches" options={stockItemOptions(items ?? [])} />
+            <SearchSelect aria-label={t("inv.c.item")} value={item} onChange={(v) => { setItem(v); setUnit(""); }} placeholder={t("inv.c.searchItems")} emptyText={t("inv.c.noItemMatches")} options={stockItemOptions(items ?? [], t)} />
             {mode === "adjust" && (
-              <SearchSelect aria-label="Direction" value={dir} onChange={(v) => v && setDir(v as "ADD" | "REMOVE")} options={[{ value: "REMOVE", label: "Remove from stock" }, { value: "ADD", label: "Add to stock" }]} />
+              <SearchSelect aria-label={t("inv.c.direction")} value={dir} onChange={(v) => v && setDir(v as "ADD" | "REMOVE")} options={[{ value: "REMOVE", label: t("inv.c.removeFromStock") }, { value: "ADD", label: t("inv.c.addToStock") }]} />
             )}
             <div className="grid grid-cols-[1fr_6rem] gap-2">
-              <Input aria-label="Quantity" inputMode="decimal" placeholder="Quantity" value={qty} onChange={(e) => setQty(e.target.value)} />
-              <SearchSelect aria-label="Unit" value={unit || chosen?.unit || ""} onChange={(v) => v && setUnit(v)} placeholder="Unit" disabled={!chosen} options={(chosen?.units ?? []).map((u) => ({ value: u, label: u }))} />
+              <Input aria-label={t("inv.c.quantity")} inputMode="decimal" placeholder={t("inv.c.quantity")} value={qty} onChange={(e) => setQty(e.target.value)} />
+              <SearchSelect aria-label={t("inv.c.unit")} value={unit || chosen?.unit || ""} onChange={(v) => v && setUnit(v)} placeholder={t("inv.c.unit")} disabled={!chosen} options={(chosen?.units ?? []).map((u) => ({ value: u, label: u }))} />
             </div>
-            <Input aria-label={mode === "receive" ? "Supplier or invoice reference" : "Reason"} placeholder={mode === "receive" ? "Supplier / invoice reference (optional)" : "Reason (required)"} value={text} onChange={(e) => setText(e.target.value)} />
+            <Input aria-label={mode === "receive" ? t("inv.c.supplierOrInvoiceRef") : t("inv.c.reason")} placeholder={mode === "receive" ? t("inv.c.supplierOrInvoiceRefPlaceholder") : t("inv.c.reasonRequiredPlaceholder")} value={text} onChange={(e) => setText(e.target.value)} />
             {mode === "receive" && (
-              <label className="flex flex-col gap-1.5 text-sm">Use by / expiry date (optional)<Input type="date" value={expiry} onChange={(e) => setExpiry(e.target.value)} /></label>
+              <label className="flex flex-col gap-1.5 text-sm">{t("inv.c.useByOptional")}<Input type="date" value={expiry} onChange={(e) => setExpiry(e.target.value)} /></label>
             )}
             {err && <p role="alert" className="text-sm text-destructive">{err}</p>}
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={close}>Cancel</Button>
-            <Button disabled={!item || !qty || (mode === "adjust" && text.trim().length < 3) || receive.isPending || adjust.isPending} onClick={submit}>Save</Button>
+            <Button variant="outline" onClick={close}>{t("inv.c.cancel")}</Button>
+            <Button disabled={!item || !qty || (mode === "adjust" && text.trim().length < 3) || receive.isPending || adjust.isPending} onClick={submit}>{t("inv.c.save")}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

@@ -19,6 +19,7 @@ import {
 } from "@/components/ui/table";
 import { useBranch } from "@/hooks/use-branch";
 import { usePurchaseOrders, type PurchaseOrder } from "@/hooks/use-inventory";
+import { useI18n } from "@/lib/i18n/context";
 import { formatCurrency } from "@/lib/format";
 
 const STATUS_VARIANT: Record<PurchaseOrder["status"], "default" | "secondary" | "outline" | "destructive"> = {
@@ -29,7 +30,16 @@ const STATUS_VARIANT: Record<PurchaseOrder["status"], "default" | "secondary" | 
   CANCELLED: "destructive",
 };
 
+const STATUS_KEY: Record<string, string> = {
+  DRAFT: "inv.pg.po.status.draft",
+  SENT: "inv.pg.po.status.sent",
+  PARTIALLY_RECEIVED: "inv.pg.po.status.partiallyReceived",
+  RECEIVED: "inv.pg.po.status.received",
+  CANCELLED: "inv.pg.po.status.cancelled",
+} as const;
+
 export default function PurchaseOrdersPage() {
+  const { t } = useI18n();
   const { branchId } = useBranch();
   const { data: orders, isLoading } = usePurchaseOrders(branchId);
   const [making, setMaking] = useState(false);
@@ -38,13 +48,13 @@ export default function PurchaseOrdersPage() {
     <div className="flex flex-col gap-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-[32px] font-semibold tracking-tight text-foreground">Inventory</h1>
+          <h1 className="text-[32px] font-semibold tracking-tight text-foreground">{t("inv.pg.title")}</h1>
           <p className="text-sm text-muted-foreground">
-            Stock, daily production, purchasing, and food waste
+            {t("inv.pg.subtitle")}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Button variant="outline" onClick={() => setMaking(true)}>Manufacturing</Button>
+          <Button variant="outline" onClick={() => setMaking(true)}>{t("inv.pg.po.manufacturing")}</Button>
           <CreatePoDialog branchId={branchId} />
         </div>
       </div>
@@ -62,12 +72,12 @@ export default function PurchaseOrdersPage() {
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>PO #</TableHead>
-                <TableHead>Supplier</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead className="text-right">Items</TableHead>
-                <TableHead className="text-right">Total</TableHead>
-                <TableHead>Created</TableHead>
+                <TableHead>{t("inv.pg.po.col.poNo")}</TableHead>
+                <TableHead>{t("inv.pg.po.col.supplier")}</TableHead>
+                <TableHead>{t("inv.pg.po.col.status")}</TableHead>
+                <TableHead className="text-right">{t("inv.pg.po.col.items")}</TableHead>
+                <TableHead className="text-right">{t("inv.pg.po.col.total")}</TableHead>
+                <TableHead>{t("inv.pg.po.col.created")}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -83,7 +93,7 @@ export default function PurchaseOrdersPage() {
                   </TableCell>
                   <TableCell className="text-muted-foreground">{po.supplier.name}</TableCell>
                   <TableCell>
-                    <Badge variant={STATUS_VARIANT[po.status]}>{po.status.replace("_", " ")}</Badge>
+                    <Badge variant={STATUS_VARIANT[po.status]}>{t(STATUS_KEY[po.status])}</Badge>
                   </TableCell>
                   <TableCell className="text-right tabular-nums">{po.items.length}</TableCell>
                   <TableCell className="text-right tabular-nums">{formatCurrency(po.totalAmount)}</TableCell>
@@ -96,9 +106,9 @@ export default function PurchaseOrdersPage() {
           </Table>
         ) : (
           <div className="flex flex-col items-center gap-2 py-16 text-center">
-            <p className="text-sm font-medium text-foreground">No purchase orders yet</p>
+            <p className="text-sm font-medium text-foreground">{t("inv.pg.po.empty")}</p>
             <p className="text-sm text-muted-foreground">
-              Create one to start tracking what you&apos;ve ordered from suppliers.
+              {t("inv.pg.po.emptyHint")}
             </p>
           </div>
         )}

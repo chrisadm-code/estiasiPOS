@@ -25,15 +25,18 @@ import {
 } from "@/hooks/use-stock-journal";
 import { ApiError } from "@/lib/api";
 import { toast } from "@/lib/toast";
+import { useI18n } from "@/lib/i18n/context";
 import { SearchSelect } from "@/components/ui/search-select";
 
 const today = () => new Date().toISOString().slice(0, 10);
 const startOf = (d: string) => (d ? new Date(`${d}T00:00:00`).toISOString() : undefined);
 const endOf = (d: string) => (d ? new Date(`${d}T23:59:59.999`).toISOString() : undefined);
 
-const STATUS_LABEL = { DRAFT: "Draft", POSTED: "Posted", VOIDED: "Reversed" } as const;
+const STATUS_LABEL = { DRAFT: "inv.c.statusDraft", POSTED: "inv.c.statusPosted", VOIDED: "inv.c.statusReversed" } as const;
+const SHIFTS = ["Morning", "Afternoon", "Evening", "Night"];
 
 export function ProductionView({ embedded = false }: { embedded?: boolean }) {
+  const { t } = useI18n();
   const { branchId } = useBranch();
   const { data: me } = useCurrentUser();
   const canReverse = hasPermission(me?.user, "production.void");
@@ -64,8 +67,8 @@ export function ProductionView({ embedded = false }: { embedded?: boolean }) {
     act.mutate(
       { id: voiding.id, action: "void", body: { reason } },
       {
-        onSuccess: () => { toast.success("Entry reversed. Stock was put back."); setVoiding(null); setReason(""); },
-        onError: (e) => setVoidError(e instanceof ApiError ? e.message : "Could not reverse"),
+        onSuccess: () => { toast.success(t("inv.c.pvEntryReversed")); setVoiding(null); setReason(""); },
+        onError: (e) => setVoidError(e instanceof ApiError ? e.message : t("inv.c.pvCouldNotReverse")),
       },
     );
   };
@@ -74,20 +77,20 @@ export function ProductionView({ embedded = false }: { embedded?: boolean }) {
     <div className="flex flex-col gap-6">
       {embedded ? (
       <div className="flex flex-wrap items-center justify-end gap-2">
-        {mfg?.enabled && <Button variant="outline" onClick={() => setCosted(true)}>Guided costed batch</Button>}
-        <Button variant="outline" onClick={() => setCreating(true)}>{mfg?.enabled ? "Quantity-only entry" : "New production entry"}</Button>
+        {mfg?.enabled && <Button variant="outline" onClick={() => setCosted(true)}>{t("inv.c.pvGuidedCostedBatch")}</Button>}
+        <Button variant="outline" onClick={() => setCreating(true)}>{mfg?.enabled ? t("inv.c.pvQuantityOnlyEntry") : t("inv.c.peNewTitle")}</Button>
       </div>
       ) : (
         <>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-[32px] font-semibold tracking-tight text-foreground">Inventory</h1>
-          <p className="text-sm text-muted-foreground">Stock, daily production, purchasing, and food waste</p>
+          <h1 className="text-[32px] font-semibold tracking-tight text-foreground">{t("inv.c.pvTitle")}</h1>
+          <p className="text-sm text-muted-foreground">{t("inv.c.pvSubtitle")}</p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Button onClick={() => setVoucher(true)}>Stock journal voucher</Button>
-          {mfg?.enabled && <Button variant="outline" onClick={() => setCosted(true)}>Guided costed batch</Button>}
-          <Button variant={mfg?.enabled ? "outline" : "default"} onClick={() => setCreating(true)}>{mfg?.enabled ? "Quantity-only entry" : "New production entry"}</Button>
+          <Button onClick={() => setVoucher(true)}>{t("inv.c.pvStockJournalVoucher")}</Button>
+          {mfg?.enabled && <Button variant="outline" onClick={() => setCosted(true)}>{t("inv.c.pvGuidedCostedBatch")}</Button>}
+          <Button variant={mfg?.enabled ? "outline" : "default"} onClick={() => setCreating(true)}>{mfg?.enabled ? t("inv.c.pvQuantityOnlyEntry") : t("inv.c.peNewTitle")}</Button>
         </div>
       </div>
 
@@ -97,57 +100,57 @@ export function ProductionView({ embedded = false }: { embedded?: boolean }) {
 
       {canAdmin && mfg && (
         <Card className="flex flex-col gap-2 p-4 text-sm sm:flex-row sm:items-center sm:justify-between">
-          <p><b>Manufacturing costing is {mfg.enabled ? "on" : "off"}.</b> {mfg.enabled ? "Batches can record costs, cost per unit and a menu price change; the POS shows the Food Manufacturing Costs card." : "Turn it on to cost batches, see cost per unit and use the POS card. Turning it off later keeps every past batch and report."}</p>
-          <Button variant="outline" disabled={setMfg.isPending} onClick={() => { if (!mfg.enabled || window.confirm("Turn off manufacturing costing? Past batches and reports are kept; new costed batches and the POS card are hidden.")) setMfg.mutate(!mfg.enabled, { onError: (e) => toast.error(e instanceof ApiError ? e.message : "Could not change that") }); }}>{mfg.enabled ? "Turn off" : "Turn on"}</Button>
+          <p><b>{t("inv.c.pvMfgCostingHeading", { state: mfg.enabled ? t("inv.c.pvOn") : t("inv.c.pvOff") })}</b> {mfg.enabled ? t("inv.c.pvMfgOnHelp") : t("inv.c.pvMfgOffHelp")}</p>
+          <Button variant="outline" disabled={setMfg.isPending} onClick={() => { if (!mfg.enabled || window.confirm(t("inv.c.pvConfirmTurnOff"))) setMfg.mutate(!mfg.enabled, { onError: (e) => toast.error(e instanceof ApiError ? e.message : t("inv.c.pvCouldNotChange")) }); }}>{mfg.enabled ? t("inv.c.pvTurnOff") : t("inv.c.pvTurnOn")}</Button>
         </Card>
       )}
 
       <Card className="grid grid-cols-2 gap-3 p-4 sm:grid-cols-3 lg:grid-cols-6">
-        <div className="flex flex-col gap-1.5"><Label htmlFor="f-from">From</Label><Input id="f-from" type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></div>
-        <div className="flex flex-col gap-1.5"><Label htmlFor="f-to">To</Label><Input id="f-to" type="date" value={to} onChange={(e) => setTo(e.target.value)} /></div>
+        <div className="flex flex-col gap-1.5"><Label htmlFor="f-from">{t("inv.c.from")}</Label><Input id="f-from" type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></div>
+        <div className="flex flex-col gap-1.5"><Label htmlFor="f-to">{t("inv.c.to")}</Label><Input id="f-to" type="date" value={to} onChange={(e) => setTo(e.target.value)} /></div>
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor="f-prod">Product</Label>
-          <SearchSelect id="f-prod" value={productId} onChange={setProductId} placeholder="All"
-            options={[{ value: "", label: "All" }, ...(items ?? []).filter((i) => i.kind === "PREPARED").map((i) => ({ value: i.id, label: i.name, hint: i.category ?? undefined }))]} />
+          <Label htmlFor="f-prod">{t("inv.c.product")}</Label>
+          <SearchSelect id="f-prod" value={productId} onChange={setProductId} placeholder={t("inv.c.all")}
+            options={[{ value: "", label: t("inv.c.all") }, ...(items ?? []).filter((i) => i.kind === "PREPARED").map((i) => ({ value: i.id, label: i.name, hint: i.category ?? undefined }))]} />
         </div>
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor="f-shift">Shift</Label>
-          <SearchSelect id="f-shift" value={shift} onChange={setShift} placeholder="All"
-            options={[{ value: "", label: "All" }, ...["Morning", "Afternoon", "Evening", "Night"].map((s) => ({ value: s, label: s }))]} />
+          <Label htmlFor="f-shift">{t("inv.c.shift")}</Label>
+          <SearchSelect id="f-shift" value={shift} onChange={setShift} placeholder={t("inv.c.all")}
+            options={[{ value: "", label: t("inv.c.all") }, ...SHIFTS.map((s) => ({ value: s, label: s }))]} />
         </div>
-        <div className="flex flex-col gap-1.5"><Label htmlFor="f-loc">Location</Label><Input id="f-loc" value={location} onChange={(e) => setLocation(e.target.value)} placeholder="Any" /></div>
-        <div className="flex items-end"><a className="inline-flex h-8 items-center rounded-lg border border-border px-3 text-sm hover:bg-muted" href={csvUrl("production/export.csv", branchId, filters)}>Export CSV</a></div>
+        <div className="flex flex-col gap-1.5"><Label htmlFor="f-loc">{t("inv.c.location")}</Label><Input id="f-loc" value={location} onChange={(e) => setLocation(e.target.value)} placeholder={t("inv.c.any")} /></div>
+        <div className="flex items-end"><a className="inline-flex h-8 items-center rounded-lg border border-border px-3 text-sm hover:bg-muted" href={csvUrl("production/export.csv", branchId, filters)}>{t("inv.c.exportCsv")}</a></div>
       </Card>
 
       {report && report.entryCount > 0 && (
-        <section aria-label="Daily summary" className="grid gap-4 md:grid-cols-2">
+        <section aria-label={t("inv.c.pvDailySummary")} className="grid gap-4 md:grid-cols-2">
           <Card className="p-4">
-            <h2 className="mb-2 text-sm font-semibold">Produced</h2>
+            <h2 className="mb-2 text-sm font-semibold">{t("inv.c.pvProduced")}</h2>
             <ul className="flex flex-col gap-1 text-sm">
               {report.produced.map((p) => (<li key={p.ingredientId} className="flex justify-between"><span>{p.name}</span><span className="tabular-nums">{p.quantity} {p.unit}</span></li>))}
             </ul>
           </Card>
           <Card className="p-4">
-            <h2 className="mb-2 text-sm font-semibold">Ingredients used</h2>
+            <h2 className="mb-2 text-sm font-semibold">{t("inv.c.pvIngredientsUsed")}</h2>
             <ul className="flex flex-col gap-1 text-sm">
               {report.consumed.map((p) => (<li key={p.ingredientId} className="flex justify-between"><span>{p.name}</span><span className="tabular-nums">{p.quantity} {p.unit}</span></li>))}
             </ul>
           </Card>
-          <p className="text-xs text-muted-foreground md:col-span-2">Posted entries in this period only. Quantities, no costs.</p>
+          <p className="text-xs text-muted-foreground md:col-span-2">{t("inv.c.pvSummaryNote")}</p>
         </section>
       )}
 
-      <section aria-label="Entries" className="flex flex-col gap-3">
+      <section aria-label={t("inv.c.pvEntries")} className="flex flex-col gap-3">
         {isLoading ? (
           Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} className="h-24 rounded-xl" />)
         ) : isError ? (
-          <Card className="p-6 text-sm text-destructive">Could not load production entries. Check the connection and try again.</Card>
+          <Card className="p-6 text-sm text-destructive">{t("inv.c.pvCouldNotLoadEntries")}</Card>
         ) : entries && entries.length > 0 ? (
           entries.map((e) => (
             <Card key={e.id} className="flex flex-col gap-3 p-4">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="font-semibold">{e.entryNo}</span>
-                <Badge variant={e.status === "POSTED" ? "default" : "outline"}>{STATUS_LABEL[e.status]}</Badge>
+                <Badge variant={e.status === "POSTED" ? "default" : "outline"}>{t(STATUS_LABEL[e.status])}</Badge>
                 <span className="text-sm text-muted-foreground">{new Date(e.producedAt).toLocaleString()}</span>
                 {e.shift && <span className="text-sm text-muted-foreground">· {e.shift}</span>}
                 {e.location && <span className="text-sm text-muted-foreground">· {e.location}</span>}
@@ -155,31 +158,31 @@ export function ProductionView({ embedded = false }: { embedded?: boolean }) {
               </div>
               <div className="grid gap-3 text-sm md:grid-cols-2">
                 <div>
-                  <p className="text-xs font-medium text-muted-foreground">Made</p>
+                  <p className="text-xs font-medium text-muted-foreground">{t("inv.c.pvMade")}</p>
                   {e.lines.filter((l) => l.role === "OUTPUT").map((l) => (<p key={l.id} className="tabular-nums">{l.enteredQuantity} {l.enteredUnit} {l.ingredient.name}</p>))}
                 </div>
                 <div>
-                  <p className="text-xs font-medium text-muted-foreground">Used</p>
+                  <p className="text-xs font-medium text-muted-foreground">{t("inv.c.pvUsed")}</p>
                   {e.lines.filter((l) => l.role === "INPUT").map((l) => (<p key={l.id} className="tabular-nums">{l.enteredQuantity} {l.enteredUnit} {l.ingredient.name}</p>))}
                 </div>
               </div>
-              {e.voidReason && <p className="text-sm text-muted-foreground">Reversed: {e.voidReason}</p>}
-              {e.correctsEntry && <p className="text-sm text-muted-foreground">Corrects {e.correctsEntry.entryNo}</p>}
-              {e.correctedBy.length > 0 && <p className="text-sm text-muted-foreground">Replaced by {e.correctedBy.map((c) => c.entryNo).join(", ")}</p>}
+              {e.voidReason && <p className="text-sm text-muted-foreground">{t("inv.c.pvReversed", { reason: e.voidReason })}</p>}
+              {e.correctsEntry && <p className="text-sm text-muted-foreground">{t("inv.c.pvCorrects", { number: e.correctsEntry.entryNo })}</p>}
+              {e.correctedBy.length > 0 && <p className="text-sm text-muted-foreground">{t("inv.c.pvReplacedBy", { numbers: e.correctedBy.map((c) => c.entryNo).join(", ") })}</p>}
               <div className="flex flex-wrap gap-2">
-                {e.status === "DRAFT" && (<Button size="sm" onClick={() => act.mutate({ id: e.id, action: "post" }, { onSuccess: () => toast.success("Posted"), onError: (er) => toast.error(er instanceof ApiError ? er.message : "Could not post") })}>Post</Button>)}
+                {e.status === "DRAFT" && (<Button size="sm" onClick={() => act.mutate({ id: e.id, action: "post" }, { onSuccess: () => toast.success(t("inv.c.pvPosted")), onError: (er) => toast.error(er instanceof ApiError ? er.message : t("inv.c.pvCouldNotPost")) })}>{t("inv.c.post")}</Button>)}
                 {e.status === "POSTED" && canReverse && (<>
-                  <Button size="sm" variant="outline" onClick={() => setCorrecting(e)}>Correct</Button>
-                  <Button size="sm" variant="destructive" onClick={() => { setVoiding(e); setVoidError(null); }}>Reverse</Button>
+                  <Button size="sm" variant="outline" onClick={() => setCorrecting(e)}>{t("inv.c.pvCorrect")}</Button>
+                  <Button size="sm" variant="destructive" onClick={() => { setVoiding(e); setVoidError(null); }}>{t("inv.c.pvReverse")}</Button>
                 </>)}
               </div>
             </Card>
           ))
         ) : (
           <Card className="flex flex-col items-center gap-2 py-14 text-center">
-            <p className="text-sm font-medium">No production recorded for this period</p>
-            <p className="text-sm text-muted-foreground">Record a batch to see what was made and what it used.</p>
-            <Button size="sm" onClick={() => setCreating(true)}>New production entry</Button>
+            <p className="text-sm font-medium">{t("inv.c.pvNoProduction")}</p>
+            <p className="text-sm text-muted-foreground">{t("inv.c.pvNoProductionHelp")}</p>
+            <Button size="sm" onClick={() => setCreating(true)}>{t("inv.c.peNewTitle")}</Button>
           </Card>
         )}
       </section>
@@ -192,17 +195,17 @@ export function ProductionView({ embedded = false }: { embedded?: boolean }) {
       <Dialog open={!!voiding} onOpenChange={(o) => !o && setVoiding(null)}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Reverse {voiding?.entryNo}?</DialogTitle>
-            <DialogDescription>The ingredients go back into stock and the finished quantity comes out. The original entry stays on record as reversed.</DialogDescription>
+            <DialogTitle>{t("inv.c.pvReverseTitle", { number: voiding?.entryNo ?? "" })}</DialogTitle>
+            <DialogDescription>{t("inv.c.pvReverseDescription")}</DialogDescription>
           </DialogHeader>
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor="v-reason">Reason</Label>
+            <Label htmlFor="v-reason">{t("inv.c.reason")}</Label>
             <Input id="v-reason" value={reason} onChange={(e) => setReason(e.target.value)} autoFocus />
           </div>
           {voidError && <p role="alert" className="text-sm text-destructive">{voidError}</p>}
           <DialogFooter>
-            <Button variant="outline" onClick={() => setVoiding(null)}>Keep it</Button>
-            <Button variant="destructive" disabled={reason.trim().length < 3 || act.isPending} onClick={doVoid}>Reverse entry</Button>
+            <Button variant="outline" onClick={() => setVoiding(null)}>{t("inv.c.keepIt")}</Button>
+            <Button variant="destructive" disabled={reason.trim().length < 3 || act.isPending} onClick={doVoid}>{t("inv.c.pvReverseEntry")}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
