@@ -13,6 +13,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useOpenOrdersForTable } from "@/hooks/use-orders";
 import type { RestaurantTable } from "@/hooks/use-tables";
 import { formatCurrency } from "@/lib/format";
+import { useI18n } from "@/lib/i18n/context";
 
 export function BillTableDialog({
   branchId,
@@ -25,6 +26,7 @@ export function BillTableDialog({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
+  const { t } = useI18n();
   const { data: orders, isLoading } = useOpenOrdersForTable(branchId, open ? table.id : null);
   // A table can hold several open bills (split guests, separate rounds). Never pick one silently: with more
   // than one open, the cashier chooses which bill this payment settles.
@@ -45,7 +47,7 @@ export function BillTableDialog({
     >
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>Bill {table.name ?? `Table ${table.number}`}</DialogTitle>
+          <DialogTitle>{t("tables.billTitle", { table: table.name ?? t("tables.tableNumberLabel", { number: table.number }) })}</DialogTitle>
         </DialogHeader>
 
         {isLoading ? (
@@ -53,7 +55,7 @@ export function BillTableDialog({
         ) : mustChoose ? (
           <div className="flex flex-col gap-2">
             <p className="text-sm text-muted-foreground">
-              This table has {orders?.length} open bills. Choose the one to settle.
+              {t("tables.thisTableHasOpenBills", { count: orders?.length ?? 0 })}
             </p>
             {orders?.map((o) => (
               <Button
@@ -64,8 +66,8 @@ export function BillTableDialog({
                 onClick={() => setChosenId(o.id)}
               >
                 <span className="flex flex-col">
-                  <span className="font-medium">Order #{o.orderNumber}</span>
-                  <span className="text-xs text-muted-foreground">{o.customer?.name ?? "No customer"}</span>
+                  <span className="font-medium">{t("tables.orderNumber", { number: o.orderNumber })}</span>
+                  <span className="text-xs text-muted-foreground">{o.customer?.name ?? t("tables.noCustomer")}</span>
                 </span>
                 <span className="font-semibold">{formatCurrency(o.totalAmount)}</span>
               </Button>
@@ -73,7 +75,7 @@ export function BillTableDialog({
           </div>
         ) : !order ? (
           <p className="py-6 text-center text-sm text-muted-foreground">
-            No open order found for this table.
+            {t("tables.noOpenOrderForTable")}
           </p>
         ) : (
           <CheckoutPanel

@@ -9,6 +9,7 @@ import { useMenuCosts, useMfgSettings } from "@/hooks/use-manufacturing";
 import { useCategories, useMenuItems, type MenuItem } from "@/hooks/use-menu";
 import { formatCurrency } from "@/lib/format";
 import { findItemByCode } from "@/lib/pos-scan";
+import { useI18n } from "@/lib/i18n/context";
 
 export function ProductGrid({
   branchId,
@@ -17,6 +18,7 @@ export function ProductGrid({
   branchId: string | null;
   onSelect: (item: MenuItem) => void;
 }) {
+  const { t } = useI18n();
   const { data: categories } = useCategories(branchId);
   const [activeCategoryId, setActiveCategoryId] = useState<string | undefined>(undefined);
   const [search, setSearch] = useState("");
@@ -48,8 +50,8 @@ export function ProductGrid({
     <div className="flex h-full flex-col gap-4">
       <div className="flex flex-col gap-2 sm:flex-row">
         <Input
-          placeholder="Search menu…"
-          aria-label="Search menu"
+          placeholder={t("pos.product.search")}
+          aria-label={t("pos.product.searchLabel")}
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           onKeyDown={(e) => {
@@ -68,16 +70,16 @@ export function ProductGrid({
             value={activeCategoryId ?? "all"}
             onValueChange={(v) => setActiveCategoryId(!v || v === "all" ? undefined : v)}
           >
-            <SelectTrigger aria-label="Category" className="h-11 w-full sm:w-56">
+            <SelectTrigger aria-label={t("pos.product.category")} className="h-11 w-full sm:w-56">
               <SelectValue>
                 {(value: string | null) => {
                   const c = categories.find((x) => x.id === value);
-                  return c ? `${c.name} (${c._count.items})` : "All categories";
+                  return c ? `${c.name} (${c._count.items})` : t("pos.product.allCategories");
                 }}
               </SelectValue>
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">All categories</SelectItem>
+              <SelectItem value="all">{t("pos.product.allCategories")}</SelectItem>
               {categories.map((c) => (
                 <SelectItem key={c.id} value={c.id}>
                   {c.name} ({c._count.items})
@@ -97,7 +99,7 @@ export function ProductGrid({
             <span aria-hidden className={`relative inline-block h-5 w-9 rounded-full transition-colors ${showCost ? "bg-primary" : "bg-muted-foreground/40"}`}>
               <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-all ${showCost ? "left-[1.125rem]" : "left-0.5"}`} />
             </span>
-            Show cost today
+            {t("pos.product.showCost")}
           </button>
         )}
       </div>
@@ -129,7 +131,7 @@ export function ProductGrid({
               </span>
               {item.halfPrice != null && (
                 <span className="hidden text-[11px] tabular-nums text-muted-foreground lg:inline">
-                  Half {formatCurrency(item.halfPrice)}
+                  {t("pos.product.half")} {formatCurrency(item.halfPrice)}
                 </span>
               )}
             </span>
@@ -137,9 +139,18 @@ export function ProductGrid({
               const c = costOf.get(item.id)!;
               return (
                 <span className="w-full border-t border-border/70 pt-1 text-[11px] leading-snug text-muted-foreground" data-testid="pos-production-cost">
-                  {c.isToday ? "Today\u2019s production cost" : `Production cost (${new Date(`${c.costDate}T12:00:00`).toLocaleDateString(undefined, { day: "numeric", month: "short" })}, not today)`}{" "}
+                  {c.isToday
+                    ? t("pos.product.costToday")
+                    : t("pos.product.costNotToday", {
+                        date: new Date(`${c.costDate}T12:00:00`).toLocaleDateString(undefined, {
+                          day: "numeric",
+                          month: "short",
+                        }),
+                      })}{" "}
                   <b className="tabular-nums text-foreground">{formatCurrency(c.costPerPortion)}</b>
-                  <span className="hidden lg:block">Difference {formatCurrency(c.indicativeDifference)} before expenses, discounts and tax</span>
+                  <span className="hidden lg:block">
+                    {t("pos.product.costDifference", { amount: formatCurrency(c.indicativeDifference) })}
+                  </span>
                 </span>
               );
             })()}
@@ -147,7 +158,7 @@ export function ProductGrid({
         ))}
         {filtered?.length === 0 && !isLoading && (
           <p className="col-span-full py-10 text-center text-sm text-muted-foreground">
-            {search ? <>No items match &quot;{search}&quot;</> : "No items in this category yet"}
+            {search ? t("pos.product.noMatch", { query: search }) : t("pos.product.noItems")}
           </p>
         )}
       </div>

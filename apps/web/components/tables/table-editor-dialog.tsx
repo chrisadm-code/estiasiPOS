@@ -27,6 +27,7 @@ import {
   type RestaurantTable,
 } from "@/hooks/use-tables";
 import { ApiError } from "@/lib/api";
+import { useI18n } from "@/lib/i18n/context";
 
 export function TableEditorDialog({
   branchId,
@@ -41,6 +42,7 @@ export function TableEditorDialog({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
+  const { t } = useI18n();
   const isEdit = !!table;
   const [number, setNumber] = useState(table?.number ?? "");
   const [name, setName] = useState(table?.name ?? "");
@@ -76,18 +78,18 @@ export function TableEditorDialog({
 
     if (!isEdit && bulkMode) {
       if (bulkNumbers.length === 0) {
-        toast.error("Enter a valid starting number and count");
+        toast.error(t("tables.enterValidStartAndCount"));
         return;
       }
       bulkCreateTables.mutate(
         { floorId, numbers: bulkNumbers, capacity: Number(capacity) || 1, shape },
         {
           onSuccess: () => {
-            toast.success(`${bulkNumbers.length} tables added`);
+            toast.success(t("tables.tablesAddedToast", { count: bulkNumbers.length }));
             onOpenChange(false);
           },
           onError: (err) =>
-            toast.error(err instanceof ApiError ? err.message : "Could not add tables"),
+            toast.error(err instanceof ApiError ? err.message : t("tables.couldNotAddTables")),
         },
       );
       return;
@@ -105,10 +107,10 @@ export function TableEditorDialog({
         { id: table.id, dto },
         {
           onSuccess: () => {
-            toast.success("Table updated");
+            toast.success(t("tables.tableUpdatedToast"));
             onOpenChange(false);
           },
-          onError: (err) => toast.error(err instanceof ApiError ? err.message : "Could not update table"),
+          onError: (err) => toast.error(err instanceof ApiError ? err.message : t("tables.couldNotUpdateTable")),
         },
       );
       return;
@@ -118,10 +120,10 @@ export function TableEditorDialog({
       { floorId, ...dto, posX: 20, posY: 20, width: 80, height: 80, rotation: 0 },
       {
         onSuccess: () => {
-          toast.success(`Table ${number} added`);
+          toast.success(t("tables.tableAddedToast", { number }));
           onOpenChange(false);
         },
-        onError: (err) => toast.error(err instanceof ApiError ? err.message : "Could not add table"),
+        onError: (err) => toast.error(err instanceof ApiError ? err.message : t("tables.couldNotAddTable")),
       },
     );
   };
@@ -137,13 +139,13 @@ export function TableEditorDialog({
       <DialogContent>
         <form onSubmit={onSubmit}>
           <DialogHeader>
-            <DialogTitle>{isEdit ? "Edit table" : bulkMode ? "Add multiple tables" : "New table"}</DialogTitle>
+            <DialogTitle>{isEdit ? t("tables.editTable") : bulkMode ? t("tables.addMultipleTables") : t("tables.newTable")}</DialogTitle>
           </DialogHeader>
           <div className="flex flex-col gap-4 py-4">
             {!isEdit && (
               <div className="flex items-center justify-between rounded-lg border border-border px-3 py-2">
                 <Label htmlFor="bulk-mode" className="text-sm font-normal">
-                  Add multiple tables at once
+                  {t("tables.bulkMode")}
                 </Label>
                 <Switch id="bulk-mode" checked={bulkMode} onCheckedChange={setBulkMode} />
               </div>
@@ -152,7 +154,7 @@ export function TableEditorDialog({
             {!isEdit && bulkMode ? (
               <div className="grid grid-cols-2 gap-4">
                 <div className="flex flex-col gap-2">
-                  <Label htmlFor="bulk-start">Starting number</Label>
+                  <Label htmlFor="bulk-start">{t("tables.startingNumber")}</Label>
                   <Input
                     id="bulk-start"
                     type="number"
@@ -164,7 +166,7 @@ export function TableEditorDialog({
                   />
                 </div>
                 <div className="flex flex-col gap-2">
-                  <Label htmlFor="bulk-count">How many</Label>
+                  <Label htmlFor="bulk-count">{t("tables.howMany")}</Label>
                   <Input
                     id="bulk-count"
                     type="number"
@@ -177,25 +179,25 @@ export function TableEditorDialog({
                 </div>
                 <p className="col-span-2 text-xs text-muted-foreground">
                   {bulkNumbers.length > 0
-                    ? `Will create tables numbered ${bulkNumbers[0]}–${bulkNumbers[bulkNumbers.length - 1]} (${bulkNumbers.length} tables).`
-                    : "Enter a starting number and count."}
+                    ? t("tables.bulkWillCreate", { from: bulkNumbers[0], to: bulkNumbers[bulkNumbers.length - 1], count: bulkNumbers.length })
+                    : t("tables.bulkEnterStartAndCount")}
                 </p>
               </div>
             ) : (
               <div className="grid grid-cols-2 gap-4">
                 <div className="flex flex-col gap-2">
-                  <Label htmlFor="table-number">Number</Label>
+                  <Label htmlFor="table-number">{t("tables.tableNumber")}</Label>
                   <Input
                     id="table-number"
                     value={number}
                     onChange={(e) => setNumber(e.target.value)}
-                    placeholder="e.g. 9"
+                    placeholder={t("tables.numberPlaceholder")}
                     required
                     autoFocus
                   />
                 </div>
                 <div className="flex flex-col gap-2">
-                  <Label htmlFor="table-capacity">Capacity</Label>
+                  <Label htmlFor="table-capacity">{t("tables.capacity")}</Label>
                   <Input
                     id="table-capacity"
                     type="number"
@@ -210,7 +212,7 @@ export function TableEditorDialog({
 
             {bulkMode && !isEdit && (
               <div className="flex flex-col gap-2">
-                <Label htmlFor="table-capacity-bulk">Capacity (each table)</Label>
+                <Label htmlFor="table-capacity-bulk">{t("tables.capacityEach")}</Label>
                 <Input
                   id="table-capacity-bulk"
                   type="number"
@@ -224,28 +226,28 @@ export function TableEditorDialog({
 
             {(!bulkMode || isEdit) && (
               <div className="flex flex-col gap-2">
-                <Label htmlFor="table-name">Label (optional)</Label>
+                <Label htmlFor="table-name">{t("tables.labelOptional")}</Label>
                 <Input
                   id="table-name"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  placeholder="e.g. Window booth"
+                  placeholder={t("tables.labelPlaceholder")}
                 />
               </div>
             )}
             <div className="flex flex-col gap-2">
-              <Label>Shape</Label>
+              <Label>{t("tables.shape")}</Label>
               <Select value={shape} onValueChange={(v) => setShape(v as typeof shape)}>
                 <SelectTrigger>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="square">Square</SelectItem>
-                  <SelectItem value="round">Round</SelectItem>
-                  <SelectItem value="rect">Rectangle</SelectItem>
-                  <SelectItem value="booth">Booth</SelectItem>
-                  <SelectItem value="counter">Counter / bar seat</SelectItem>
-                  <SelectItem value="other">Other</SelectItem>
+                  <SelectItem value="square">{t("tables.shapeSquare")}</SelectItem>
+                  <SelectItem value="round">{t("tables.shapeRound")}</SelectItem>
+                  <SelectItem value="rect">{t("tables.shapeRect")}</SelectItem>
+                  <SelectItem value="booth">{t("tables.shapeBooth")}</SelectItem>
+                  <SelectItem value="counter">{t("tables.shapeCounter")}</SelectItem>
+                  <SelectItem value="other">{t("tables.shapeOther")}</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -253,12 +255,12 @@ export function TableEditorDialog({
           <DialogFooter>
             <Button type="submit" disabled={isPending}>
               {isPending
-                ? "Saving…"
+                ? t("tables.saving")
                 : isEdit
-                  ? "Save changes"
+                  ? t("tables.saveChanges")
                   : bulkMode
-                    ? `Add ${bulkNumbers.length || ""} tables`
-                    : "Add table"}
+                    ? t("tables.addNTables", { count: bulkNumbers.length || "" })
+                    : t("tables.addTable")}
             </Button>
           </DialogFooter>
         </form>

@@ -14,6 +14,7 @@ import { formatCurrency } from "@/lib/format";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import type { Portion, PortionKind } from "@/components/pos/cart-line";
+import { useI18n } from "@/lib/i18n/context";
 
 // Structural subset of an item, so both the staff POS menu and the public
 // QR menu can use this picker.
@@ -58,6 +59,7 @@ function ModifierPickerBody({
   allowCustom: boolean;
   onConfirm: (modifierIds: string[], modifierLabel: string, portion?: Portion) => void;
 }) {
+  const { t } = useI18n();
   const hasPortions = item.halfPrice != null;
   const [portionKind, setPortionKind] = useState<PortionKind>("FULL");
   const [customLabel, setCustomLabel] = useState("");
@@ -91,7 +93,9 @@ function ModifierPickerBody({
     if (hasPortions) {
       const price = Number(customPrice);
       if (customPrice.trim() === "" || !Number.isFinite(price) || price < 0) {
-        toast.error(`Enter a price for the ${portionKind.toLowerCase()} portion`);
+        toast.error(
+          t("pos.modifier.portionPriceError", { portion: t(`pos.modifier.${portionKind.toLowerCase()}`) }),
+        );
         return;
       }
       portion =
@@ -103,7 +107,7 @@ function ModifierPickerBody({
       const count = selected[group.id]?.size ?? 0;
       const min = Math.max(group.minSelect, group.isRequired ? 1 : 0);
       if (count < min) {
-        toast.error(`Choose at least ${min} option(s) for ${group.name}`);
+        toast.error(t("pos.modifier.minOptions", { min, group: group.name }));
         return;
       }
     }
@@ -124,13 +128,13 @@ function ModifierPickerBody({
       <div className="flex flex-col gap-5 py-2">
         {hasPortions && (
           <div className="flex flex-col gap-2">
-            <h3 className="text-sm font-medium text-foreground">Portion</h3>
+            <h3 className="text-sm font-medium text-foreground">{t("pos.modifier.portion")}</h3>
             <div className={cn("grid gap-2", allowCustom ? "grid-cols-3" : "grid-cols-2")}>
               {(
                 [
-                  { kind: "HALF", label: "Half", price: item.halfPrice },
-                  { kind: "FULL", label: "Full", price: item.price },
-                  ...(allowCustom ? [{ kind: "CUSTOM", label: "Custom", price: null }] : []),
+                  { kind: "HALF", label: t("pos.modifier.half"), price: item.halfPrice },
+                  { kind: "FULL", label: t("pos.modifier.full"), price: item.price },
+                  ...(allowCustom ? [{ kind: "CUSTOM", label: t("pos.modifier.custom"), price: null }] : []),
                 ] as { kind: PortionKind; label: string; price?: string | null }[]
               ).map((opt) => (
                 <button
@@ -157,11 +161,11 @@ function ModifierPickerBody({
             <div className={cn("grid gap-2", portionKind === "CUSTOM" ? "grid-cols-[1fr_7rem]" : "grid-cols-1")}>
               {portionKind === "CUSTOM" && (
                 <Input
-                  placeholder="Label, e.g. Quarter"
+                  placeholder={t("pos.modifier.labelPlaceholder")}
                   maxLength={40}
                   value={customLabel}
                   onChange={(e) => setCustomLabel(e.target.value)}
-                  aria-label="Custom portion label"
+                  aria-label={t("pos.modifier.customLabel")}
                 />
               )}
               <Input
@@ -169,10 +173,10 @@ function ModifierPickerBody({
                 inputMode="decimal"
                 min="0"
                 step="0.01"
-                placeholder="Price"
+                placeholder={t("pos.modifier.price")}
                 value={customPrice}
                 onChange={(e) => setPrices((p) => ({ ...p, [portionKind]: e.target.value }))}
-                aria-label={`${portionKind.toLowerCase()} portion price`}
+                aria-label={t("pos.modifier.portionPrice", { portion: t(`pos.modifier.${portionKind.toLowerCase()}`) })}
               />
             </div>
           </div>
@@ -182,7 +186,7 @@ function ModifierPickerBody({
             <div className="flex items-center justify-between">
               <h3 className="text-sm font-medium text-foreground">{group.name}</h3>
               <span className="text-xs text-muted-foreground">
-                {group.maxSelect === 1 ? "Choose 1" : `Choose up to ${group.maxSelect}`}
+                {group.maxSelect === 1 ? t("pos.modifier.chooseOne") : t("pos.modifier.chooseUpTo", { max: group.maxSelect })}
               </span>
             </div>
             <div className="flex flex-col gap-1.5">
@@ -215,7 +219,7 @@ function ModifierPickerBody({
       </div>
 
       <DialogFooter>
-        <Button onClick={handleConfirm}>Add to cart</Button>
+        <Button onClick={handleConfirm}>{t("pos.modifier.addToCart")}</Button>
       </DialogFooter>
     </>
   );

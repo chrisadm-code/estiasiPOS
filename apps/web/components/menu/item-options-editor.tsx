@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { type MenuItem, type ModifierGroup, useModifierGroups } from "@/hooks/use-menu";
 import { api } from "@/lib/api";
+import { useI18n } from "@/lib/i18n/context";
 
 // Options of one menu item: "Size: Regular / Large (+100)", "Extras: Extra cheese (+40)", "Large Coca-Cola".
 // A group says HOW customers choose (one required, one optional, or several) and lists the options with their extra price.
@@ -58,16 +59,16 @@ export function draftFromGroup(g: ModifierGroup, thisItemId?: string, sharedCoun
 }
 export const draftsFromItem = (item: MenuItem): GroupDraft[] => item.modifierGroups.map((l) => draftFromGroup(l.modifierGroup, item.id));
 
-export function problemWithDrafts(drafts: GroupDraft[]): string | null {
+export function problemWithDrafts(drafts: GroupDraft[], t: (key: string, vars?: Record<string, string | number>) => string): string | null {
   for (const g of drafts) {
-    const label = g.name.trim() ? `"${g.name.trim()}"` : "An option group";
-    if (!g.name.trim()) return "Give every option group a name, for example Size or Extras.";
+    const label = g.name.trim() ? `"${g.name.trim()}"` : t("menu.optGroupDefaultName");
+    if (!g.name.trim()) return t("menu.optGroupNeedsName");
     const opts = g.options.filter((o) => o.name.trim());
-    if (opts.length === 0) return `${label} needs at least one option.`;
-    if (g.options.some((o) => !o.name.trim())) return `${label} has an empty option. Fill it in or remove it.`;
-    for (const o of g.options) if (o.price.trim() !== "" && (!Number.isFinite(Number(o.price)) || Number(o.price) < 0)) return `${label}: the extra price of "${o.name}" must be 0 or more.`;
-    if (g.choose === "ONE_REQUIRED" && opts.filter((o) => o.isDefault).length > 1) return `${label}: only one option can be pre-selected.`;
-    if (g.choose === "MANY" && g.maxSelect < 2) return `${label}: "pick up to" must be at least 2.`;
+    if (opts.length === 0) return t("menu.optGroupNeedsOption", { label });
+    if (g.options.some((o) => !o.name.trim())) return t("menu.optGroupEmptyOption", { label });
+    for (const o of g.options) if (o.price.trim() !== "" && (!Number.isFinite(Number(o.price)) || Number(o.price) < 0)) return t("menu.optGroupBadPrice", { label, option: o.name });
+    if (g.choose === "ONE_REQUIRED" && opts.filter((o) => o.isDefault).length > 1) return t("menu.optGroupOneDefault", { label });
+    if (g.choose === "MANY" && g.maxSelect < 2) return t("menu.optGroupMaxSelect", { label });
   }
   return null;
 }
@@ -92,13 +93,14 @@ export async function saveOptionDrafts(branchId: string | null, drafts: GroupDra
   return ids;
 }
 
-const CHOOSE_LABEL: Record<Choose, string> = {
-  ONE_REQUIRED: "Pick one (must choose)",
-  ONE_OPTIONAL: "Pick one (optional)",
-  MANY: "Pick several (extras)",
+const CHOOSE_KEY: Record<Choose, string> = {
+  ONE_REQUIRED: "menu.chooseOneRequired",
+  ONE_OPTIONAL: "menu.chooseOneOptional",
+  MANY: "menu.chooseMany",
 };
 
 export function ItemOptionsEditor({ branchId, drafts, setDrafts }: { branchId: string | null; drafts: GroupDraft[]; setDrafts: (d: GroupDraft[]) => void }) {
+  const { t } = useI18n();
   const { data: allGroups } = useModifierGroups(branchId);
   const attached = new Set(drafts.flatMap((d) => (d.id ? [d.id] : [])));
   const reusable = (allGroups ?? []).filter((g) => !attached.has(g.id));
@@ -108,36 +110,36 @@ export function ItemOptionsEditor({ branchId, drafts, setDrafts }: { branchId: s
     setDrafts([
       ...drafts,
       kind === "size"
-        ? { key: key(), name: "Size", choose: "ONE_REQUIRED", maxSelect: 2, options: [blankOption("Regular", true), blankOption("Large")], sharedWith: 0, dirty: true }
+        ? { key: key(), name: t("menu.presetSize"), choose: "ONE_REQUIRED", maxSelect: 2, options: [blankOption(t("menu.presetRegular"), true), blankOption(t("menu.presetLarge"))], sharedWith: 0, dirty: true }
         : kind === "extras"
-          ? { key: key(), name: "Extras", choose: "MANY", maxSelect: 3, options: [blankOption("Extra cheese")], sharedWith: 0, dirty: true }
+          ? { key: key(), name: t("menu.presetExtras"), choose: "MANY", maxSelect: 3, options: [blankOption(t("menu.presetExtraCheese"))], sharedWith: 0, dirty: true }
           : { key: key(), name: "", choose: "ONE_OPTIONAL", maxSelect: 2, options: [blankOption()], sharedWith: 0, dirty: true },
     ]);
 
   return (
-    <section aria-label="Options" className="flex flex-col gap-3 rounded-lg border border-border p-3">
+    <section aria-label={t("menu.options")} className="flex flex-col gap-3 rounded-lg border border-border p-3">
       <div>
-        <h3 className="text-sm font-semibold text-foreground">Options</h3>
-        <p className="text-xs text-muted-foreground">Sizes and extras customers can choose for this item, each with an extra price. Example: Size (Regular, Large +100), Extras (Extra cheese +40).</p>
+        <h3 className="text-sm font-semibold text-foreground">{t("menu.options")}</h3>
+        <p className="text-xs text-muted-foreground">{t("menu.optionsIntro")}</p>
       </div>
 
       {drafts.map((g, gi) => (
         <fieldset key={g.key} className="flex flex-col gap-3 rounded-lg border border-border bg-muted/30 p-3">
-          <legend className="px-1 text-xs text-muted-foreground">Group {gi + 1}</legend>
+          <legend className="px-1 text-xs text-muted-foreground">{t("menu.groupNumber", { n: gi + 1 })}</legend>
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor={`og-name-${g.key}`}>Group name</Label>
-            <Input id={`og-name-${g.key}`} className="h-11" value={g.name} maxLength={80} placeholder="Size, Extras, Cheese…" onChange={(e) => patch(g.key, (x) => ({ ...x, name: e.target.value }))} />
+            <Label htmlFor={`og-name-${g.key}`}>{t("menu.groupName")}</Label>
+            <Input id={`og-name-${g.key}`} className="h-11" value={g.name} maxLength={80} placeholder={t("menu.groupNamePlaceholder")} onChange={(e) => patch(g.key, (x) => ({ ...x, name: e.target.value }))} />
           </div>
           <div className={`grid items-end gap-2 ${g.choose === "MANY" ? "grid-cols-[1fr_5rem]" : "grid-cols-1"}`}>
             <div className="flex flex-col gap-1.5">
-              <Label htmlFor={`og-choose-${g.key}`}>How customers choose</Label>
+              <Label htmlFor={`og-choose-${g.key}`}>{t("menu.howCustomersChoose")}</Label>
               <select id={`og-choose-${g.key}`} className="h-11 w-full rounded-lg border border-input bg-background px-2 text-sm" value={g.choose} onChange={(e) => patch(g.key, (x) => ({ ...x, choose: e.target.value as Choose }))}>
-                {(Object.keys(CHOOSE_LABEL) as Choose[]).map((c) => <option key={c} value={c}>{CHOOSE_LABEL[c]}</option>)}
+                {(Object.keys(CHOOSE_KEY) as Choose[]).map((c) => <option key={c} value={c}>{t(CHOOSE_KEY[c])}</option>)}
               </select>
             </div>
             {g.choose === "MANY" && (
               <div className="flex flex-col gap-1.5">
-                <Label htmlFor={`og-max-${g.key}`}>Up to</Label>
+                <Label htmlFor={`og-max-${g.key}`}>{t("menu.upTo")}</Label>
                 <Input id={`og-max-${g.key}`} className="h-11" inputMode="numeric" value={String(g.maxSelect)} onChange={(e) => patch(g.key, (x) => ({ ...x, maxSelect: Math.min(20, Math.max(0, Number(e.target.value.replace(/\D/g, "")) || 0)) }))} />
               </div>
             )}
@@ -147,45 +149,45 @@ export function ItemOptionsEditor({ branchId, drafts, setDrafts }: { branchId: s
             {g.options.map((o) => (
               <li key={o.key} className="grid grid-cols-[1fr_4.75rem_2.5rem] items-end gap-2">
                 <div className="flex flex-col gap-1">
-                  <Label htmlFor={`oo-name-${o.key}`} className="text-xs">Option</Label>
-                  <Input id={`oo-name-${o.key}`} className="h-11" value={o.name} maxLength={80} placeholder="Large" onChange={(e) => patch(g.key, (x) => ({ ...x, options: x.options.map((y) => (y.key === o.key ? { ...y, name: e.target.value } : y)) }))} />
+                  <Label htmlFor={`oo-name-${o.key}`} className="text-xs">{t("menu.option")}</Label>
+                  <Input id={`oo-name-${o.key}`} className="h-11" value={o.name} maxLength={80} placeholder={t("menu.optionPlaceholder")} onChange={(e) => patch(g.key, (x) => ({ ...x, options: x.options.map((y) => (y.key === o.key ? { ...y, name: e.target.value } : y)) }))} />
                 </div>
                 <div className="flex flex-col gap-1">
-                  <Label htmlFor={`oo-price-${o.key}`} className="text-xs">Extra price</Label>
+                  <Label htmlFor={`oo-price-${o.key}`} className="text-xs">{t("menu.extraPrice")}</Label>
                   <Input id={`oo-price-${o.key}`} className="h-11" inputMode="decimal" value={o.price} placeholder="0" onChange={(e) => patch(g.key, (x) => ({ ...x, options: x.options.map((y) => (y.key === o.key ? { ...y, price: e.target.value } : y)) }))} />
                 </div>
-                <Button type="button" variant="ghost" className="h-11 w-10 p-0" aria-label={`Remove option ${o.name || ""}`} disabled={g.options.length <= 1} onClick={() => patch(g.key, (x) => ({ ...x, options: x.options.filter((y) => y.key !== o.key) }))}>
+                <Button type="button" variant="ghost" className="h-11 w-10 p-0" aria-label={t("menu.removeOption", { name: o.name || "" })} disabled={g.options.length <= 1} onClick={() => patch(g.key, (x) => ({ ...x, options: x.options.filter((y) => y.key !== o.key) }))}>
                   <Trash2 className="size-4" aria-hidden />
                 </Button>
                 <label className="col-span-3 -mt-1 flex min-h-8 items-center gap-2 text-xs text-muted-foreground">
                   <input type="checkbox" className="size-4" checked={o.isDefault} onChange={(e) => patch(g.key, (x) => ({ ...x, options: x.options.map((y) => (y.key === o.key ? { ...y, isDefault: e.target.checked } : g.choose === "MANY" ? y : { ...y, isDefault: false })) }))} />
-                  Pre-selected
+                  {t("menu.preSelected")}
                 </label>
               </li>
             ))}
           </ul>
           <Button type="button" variant="outline" className="h-11" onClick={() => patch(g.key, (x) => ({ ...x, options: [...x.options, blankOption()] }))}>
-            <Plus className="size-4" aria-hidden /> Add an option
+            <Plus className="size-4" aria-hidden /> {t("menu.addAnOption")}
           </Button>
 
-          {g.sharedWith > 0 && <p role="note" className="text-xs text-amber-700 dark:text-amber-400">Shared with {g.sharedWith} other item{g.sharedWith === 1 ? "" : "s"}: changing these options changes them too.</p>}
+          {g.sharedWith > 0 && <p role="note" className="text-xs text-amber-700 dark:text-amber-400">{g.sharedWith === 1 ? t("menu.sharedWith", { count: g.sharedWith }) : t("menu.sharedWithPlural", { count: g.sharedWith })}</p>}
           <div className="flex justify-end">
-            <Button type="button" variant="ghost" className="h-10 text-destructive" onClick={() => setDrafts(drafts.filter((x) => x.key !== g.key))}>Remove this group from the item</Button>
+            <Button type="button" variant="ghost" className="h-10 text-destructive" onClick={() => setDrafts(drafts.filter((x) => x.key !== g.key))}>{t("menu.removeGroup")}</Button>
           </div>
         </fieldset>
       ))}
 
       <div className="flex flex-wrap gap-2">
-        <Button type="button" variant="outline" className="h-11" onClick={() => addPreset("size")}>+ Size</Button>
-        <Button type="button" variant="outline" className="h-11" onClick={() => addPreset("extras")}>+ Extras</Button>
-        <Button type="button" variant="outline" className="h-11" onClick={() => addPreset("blank")}>+ Other group</Button>
+        <Button type="button" variant="outline" className="h-11" onClick={() => addPreset("size")}>{t("menu.addSizePreset")}</Button>
+        <Button type="button" variant="outline" className="h-11" onClick={() => addPreset("extras")}>{t("menu.addExtrasPreset")}</Button>
+        <Button type="button" variant="outline" className="h-11" onClick={() => addPreset("blank")}>{t("menu.addOtherGroupPreset")}</Button>
       </div>
       {reusable.length > 0 && (
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor="og-reuse">Use a group from another item</Label>
+          <Label htmlFor="og-reuse">{t("menu.useGroupFromOtherItem")}</Label>
           <select id="og-reuse" className="h-11 w-full rounded-lg border border-input bg-background px-2 text-sm" value="" onChange={(e) => { const g = reusable.find((x) => x.id === e.target.value); if (g) setDrafts([...drafts, draftFromGroup(g, undefined)]); }}>
-            <option value="">Choose a group…</option>
-            {reusable.map((g) => <option key={g.id} value={g.id}>{g.name} ({g.modifiers.length} option{g.modifiers.length === 1 ? "" : "s"}, {g._count?.menuItems ?? 0} item{(g._count?.menuItems ?? 0) === 1 ? "" : "s"})</option>)}
+            <option value="">{t("menu.chooseGroup")}</option>
+            {reusable.map((g) => <option key={g.id} value={g.id}>{t("menu.reusableGroupOption", { name: g.name, options: g.modifiers.length === 1 ? t("menu.reusableOptionCount", { count: g.modifiers.length }) : t("menu.reusableOptionCountPlural", { count: g.modifiers.length }), items: (g._count?.menuItems ?? 0) === 1 ? t("menu.reusableItemCount", { count: g._count?.menuItems ?? 0 }) : t("menu.reusableItemCountPlural", { count: g._count?.menuItems ?? 0 }) })}</option>)}
           </select>
         </div>
       )}

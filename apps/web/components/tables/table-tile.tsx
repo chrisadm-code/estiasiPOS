@@ -12,6 +12,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useUpdateTableStatus, type RestaurantTable } from "@/hooks/use-tables";
+import { useI18n } from "@/lib/i18n/context";
 import { cn } from "@/lib/utils";
 import { BillTableDialog } from "./bill-table-dialog";
 import { ElapsedTimer } from "./elapsed-timer";
@@ -27,12 +28,12 @@ const STATUS_STYLES: Record<TableStatusDto, string> = {
   OUT_OF_SERVICE: "bg-muted border-border text-muted-foreground opacity-60",
 };
 
-const STATUS_LABEL: Record<TableStatusDto, string> = {
-  AVAILABLE: "Available",
-  OCCUPIED: "Occupied",
-  RESERVED: "Reserved",
-  CLEANING: "Cleaning",
-  OUT_OF_SERVICE: "Out of service",
+const STATUS_LABEL_KEY: Record<TableStatusDto, string> = {
+  AVAILABLE: "tables.statusAvailable",
+  OCCUPIED: "tables.statusOccupied",
+  RESERVED: "tables.statusReserved",
+  CLEANING: "tables.statusCleaning",
+  OUT_OF_SERVICE: "tables.statusOutOfService",
 };
 
 export function TableTile({
@@ -46,6 +47,7 @@ export function TableTile({
   branchId: string | null;
   style?: React.CSSProperties;
 }) {
+  const { t } = useI18n();
   const router = useRouter();
   const updateStatus = useUpdateTableStatus(branchId);
   const [qrOpen, setQrOpen] = useState(false);
@@ -74,41 +76,41 @@ export function TableTile({
         </DropdownMenuTrigger>
         <DropdownMenuContent>
           <div className="px-2 py-1.5 text-xs font-medium text-muted-foreground">
-            {STATUS_LABEL[table.status]} · {table.capacity} guests
+            {t(STATUS_LABEL_KEY[table.status])} · {t("tables.guestsCount", { count: table.capacity })}
           </div>
-          {(Object.keys(STATUS_LABEL) as TableStatusDto[]).map((status) => (
+          {(Object.keys(STATUS_LABEL_KEY) as TableStatusDto[]).map((status) => (
             <DropdownMenuItem
               key={status}
               disabled={status === table.status}
               onClick={() => updateStatus.mutate({ id: table.id, status })}
             >
-              {STATUS_LABEL[status]}
+              {t(STATUS_LABEL_KEY[status])}
             </DropdownMenuItem>
           ))}
           <DropdownMenuSeparator />
           <DropdownMenuItem onClick={() => setQrOpen(true)}>
             <QrCode className="h-4 w-4" />
-            View QR code
+            {t("tables.viewQrCode")}
           </DropdownMenuItem>
           {(table.status === "AVAILABLE" || table.status === "RESERVED") && (
             <DropdownMenuItem onClick={() => router.push(`/pos?tableId=${table.id}`)}>
               <Plus className="h-4 w-4" />
-              New order
+              {t("tables.newOrder")}
             </DropdownMenuItem>
           )}
           {table.status === "OCCUPIED" && (
             <>
               <DropdownMenuItem onClick={() => router.push(`/pos?tableId=${table.id}`)}>
                 <Plus className="h-4 w-4" />
-                Add another round
+                {t("tables.addAnotherRound")}
               </DropdownMenuItem>
               <DropdownMenuItem onClick={() => setBillOpen(true)}>
                 <ClipboardList className="h-4 w-4" />
-                Bill this table
+                {t("tables.billThisTable")}
               </DropdownMenuItem>
               <DropdownMenuItem onClick={() => setMergeOpen(true)}>
                 <Merge className="h-4 w-4" />
-                Merge another table&apos;s bill here
+                {t("tables.mergeOtherBillHere")}
               </DropdownMenuItem>
             </>
           )}

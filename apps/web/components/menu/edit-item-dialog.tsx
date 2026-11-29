@@ -34,6 +34,7 @@ import { ItemOptionsEditor, draftsFromItem, problemWithDrafts, saveOptionDrafts,
 import { useQueryClient } from "@tanstack/react-query";
 import { useDisplaySettings } from "@/hooks/use-settings";
 import { ApiError } from "@/lib/api";
+import { useI18n } from "@/lib/i18n/context";
 
 // Mounted only while a specific item is being edited (see MenuPage), keyed
 // by item.id — same pattern as EditRoleDialog/EditCategoryDialog.
@@ -48,6 +49,7 @@ export function EditItemDialog({
   categories: MenuCategory[];
   onClose: () => void;
 }) {
+  const { t } = useI18n();
   const [name, setName] = useState(item.name);
   const [categoryId, setCategoryId] = useState(item.categoryId);
   const [stationId, setStationId] = useState(item.stationId ?? "");
@@ -70,7 +72,7 @@ export function EditItemDialog({
   const updateItem = useUpdateMenuItem(branchId);
   const uploadImage = useUploadItemImage();
   const priceLabel =
-    settings?.branch.taxMode === "EXCLUSIVE" ? "Price (excl. tax)" : "Price (incl. tax)";
+    settings?.branch.taxMode === "EXCLUSIVE" ? t("menu.priceExclTax") : t("menu.priceInclTax");
 
   const onFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -79,7 +81,7 @@ export function EditItemDialog({
     uploadImage.mutate(file, {
       onSuccess: (res) => setImageUrl(res.url),
       onError: (err) => {
-        toast.error(err instanceof ApiError ? err.message : "Could not upload image");
+        toast.error(err instanceof ApiError ? err.message : t("menu.couldNotUploadImage"));
         setImagePreview(item.imageUrl ?? undefined);
       },
     });
@@ -88,10 +90,10 @@ export function EditItemDialog({
   const onSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!categoryId) {
-      toast.error("Choose a category");
+      toast.error(t("menu.chooseCategory"));
       return;
     }
-    const problem = problemWithDrafts(optionDrafts);
+    const problem = problemWithDrafts(optionDrafts, t);
     if (problem) {
       toast.error(problem);
       return;
@@ -107,7 +109,7 @@ export function EditItemDialog({
     } catch (err) {
       setSavingOptions(false);
       setIsSubmitting(false);
-      toast.error(err instanceof ApiError ? err.message : "Could not save the options");
+      toast.error(err instanceof ApiError ? err.message : t("menu.couldNotSaveOptions"));
       return;
     }
     setSavingOptions(false);
@@ -139,12 +141,12 @@ export function EditItemDialog({
       {
         onSuccess: () => {
           setIsSubmitting(false);
-          toast.success(`"${name}" updated and stock tracking saved`);
+          toast.success(t("menu.itemUpdatedAndStockSaved", { name }));
           onClose();
         },
         onError: (err) => {
           setIsSubmitting(false);
-          toast.error(err instanceof ApiError ? err.message : "Could not update item");
+          toast.error(err instanceof ApiError ? err.message : t("menu.couldNotUpdateItem"));
         },
       },
     );
@@ -155,12 +157,12 @@ export function EditItemDialog({
       <DialogContent className="max-h-[92dvh] flex flex-col p-0 overflow-hidden sm:max-w-xl md:max-w-2xl rounded-2xl border-border/80 shadow-2xl">
         <form onSubmit={onSubmit} className="flex flex-col flex-1 min-h-0">
           <DialogHeader className="p-4 sm:p-5 pb-3 shrink-0 border-b border-border/50">
-            <DialogTitle>Edit menu item</DialogTitle>
+            <DialogTitle>{t("menu.editMenuItemTitle")}</DialogTitle>
           </DialogHeader>
 
           <div className="flex-1 overflow-y-auto p-4 sm:p-5 flex flex-col gap-4">
             <div className="flex flex-col gap-2">
-              <Label>Photo</Label>
+              <Label>{t("menu.photo")}</Label>
               <input
                 ref={fileInputRef}
                 type="file"
@@ -180,13 +182,13 @@ export function EditItemDialog({
                       if (fileInputRef.current) fileInputRef.current.value = "";
                     }}
                     className="absolute right-1.5 top-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-background/80 backdrop-blur-xs text-foreground shadow-xs hover:bg-background"
-                    aria-label="Remove photo"
+                    aria-label={t("menu.removePhoto")}
                   >
                     <X className="h-3.5 w-3.5" />
                   </button>
                   {uploadImage.isPending && (
                     <div className="absolute inset-0 flex items-center justify-center bg-background/60 text-xs">
-                      Uploading…
+                      {t("menu.uploading")}
                     </div>
                   )}
                 </div>
@@ -197,18 +199,18 @@ export function EditItemDialog({
                   className="flex h-24 w-24 flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed border-border/80 text-muted-foreground hover:border-primary/60 hover:text-primary hover:bg-primary/5 active:scale-95 transition-all"
                 >
                   <ImagePlus className="h-5 w-5" />
-                  <span className="text-xs font-medium">Add photo</span>
+                  <span className="text-xs font-medium">{t("menu.addPhoto")}</span>
                 </button>
               )}
             </div>
 
             <div className="flex flex-col gap-2">
-              <Label htmlFor="item-edit-name">Name</Label>
+              <Label htmlFor="item-edit-name">{t("menu.itemName")}</Label>
               <Input
                 id="item-edit-name"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                placeholder="e.g. Margherita Pizza"
+                placeholder={t("menu.itemNamePlaceholder")}
                 required
                 autoFocus
                 className="rounded-xl"
@@ -216,10 +218,10 @@ export function EditItemDialog({
             </div>
 
             <div className="flex flex-col gap-2">
-              <Label>Category</Label>
+              <Label>{t("menu.category")}</Label>
               <Select value={categoryId} onValueChange={(v) => setCategoryId(v ?? "")}>
                 <SelectTrigger className="rounded-xl">
-                  <SelectValue placeholder="Select category" />
+                  <SelectValue placeholder={t("menu.selectCategory")} />
                 </SelectTrigger>
                 <SelectContent>
                   {categories.map((c) => (
@@ -246,7 +248,7 @@ export function EditItemDialog({
                 />
               </div>
               <div className="flex flex-col gap-2">
-                <Label htmlFor="edit-tax">Tax rate %</Label>
+                <Label htmlFor="edit-tax">{t("menu.taxRate")}</Label>
                 <Input
                   id="edit-tax"
                   type="number"
@@ -262,7 +264,7 @@ export function EditItemDialog({
             </div>
 
             <div className="flex flex-col gap-2">
-              <Label htmlFor="edit-half">Half portion price (optional)</Label>
+              <Label htmlFor="edit-half">{t("menu.halfPortionPrice")}</Label>
               <Input
                 id="edit-half"
                 type="number"
@@ -270,19 +272,19 @@ export function EditItemDialog({
                 step="0.01"
                 value={halfPrice}
                 onChange={(e) => setHalfPrice(e.target.value)}
-                placeholder="Leave empty if there is no half/full choice"
+                placeholder={t("menu.halfPortionPlaceholder")}
                 className="rounded-xl"
               />
               <p className="text-xs text-muted-foreground">
-                When set, the POS asks Half / Full / Custom. The price above is the Full portion.
+                {t("menu.halfPortionHint")}
               </p>
             </div>
 
             <div className="flex flex-col gap-2">
-              <Label>Kitchen station</Label>
+              <Label>{t("menu.kitchenStation")}</Label>
               <Select value={stationId} onValueChange={(v) => setStationId(v ?? "")}>
                 <SelectTrigger className="rounded-xl">
-                  <SelectValue placeholder="None" />
+                  <SelectValue placeholder={t("menu.none")} />
                 </SelectTrigger>
                 <SelectContent>
                   {stations?.map((s) => (
@@ -296,7 +298,7 @@ export function EditItemDialog({
 
             <div className="flex items-center justify-between rounded-xl border border-border/70 px-3.5 py-2.5">
               <Label htmlFor="edit-is-veg" className="cursor-pointer font-medium">
-                Vegetarian
+                {t("menu.vegetarian")}
               </Label>
               <Switch id="edit-is-veg" checked={isVeg} onCheckedChange={setIsVeg} />
             </div>
@@ -324,14 +326,14 @@ export function EditItemDialog({
               disabled={isSubmitting}
               className="h-10 px-4 rounded-xl text-xs font-medium cursor-pointer"
             >
-              Cancel
+              {t("menu.cancelButton")}
             </Button>
             <Button
               type="submit"
               className="w-full sm:w-auto h-10 px-6 rounded-xl font-semibold active:scale-95 transition-transform shadow-xs cursor-pointer bg-primary text-primary-foreground hover:bg-primary/90"
               disabled={isSubmitting || updateItem.isPending || uploadImage.isPending || savingOptions}
             >
-              {isSubmitting || updateItem.isPending || savingOptions ? "Saving…" : "Save changes"}
+              {isSubmitting || updateItem.isPending || savingOptions ? t("menu.saving") : t("menu.saveChanges")}
             </Button>
           </DialogFooter>
         </form>

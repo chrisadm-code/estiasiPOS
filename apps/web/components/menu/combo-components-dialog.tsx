@@ -22,6 +22,7 @@ import { useComboComponents, useSetComboComponents, type ComboComponent } from "
 import type { MenuItem } from "@/hooks/use-menu";
 import { ApiError } from "@/lib/api";
 import { formatCurrency } from "@/lib/format";
+import { useI18n } from "@/lib/i18n/context";
 
 interface Row {
   componentItemId: string;
@@ -45,6 +46,7 @@ function ComboRowsEditor({
   branchId: string | null;
   onSaved: () => void;
 }) {
+  const { t } = useI18n();
   const [rows, setRows] = useState<Row[]>(() =>
     existing.map((c) => ({ componentItemId: c.componentItemId, quantity: c.quantity })),
   );
@@ -69,11 +71,11 @@ function ComboRowsEditor({
       { components: rows },
       {
         onSuccess: () => {
-          toast.success(`Combo components saved for ${item.name}`);
+          toast.success(t("menu.comboSaved", { name: item.name }));
           onSaved();
         },
         onError: (err) =>
-          toast.error(err instanceof ApiError ? err.message : "Could not save combo components"),
+          toast.error(err instanceof ApiError ? err.message : t("menu.couldNotSaveCombo")),
       },
     );
   };
@@ -83,8 +85,7 @@ function ComboRowsEditor({
       <div className="flex flex-col gap-3 py-2">
         {rows.length === 0 && (
           <p className="text-sm text-muted-foreground">
-            No components yet — this item sells as a regular menu item. Add components to make it
-            a combo.
+            {t("menu.noComponentsYet")}
           </p>
         )}
         {rows.map((row, index) => (
@@ -140,13 +141,13 @@ function ComboRowsEditor({
           disabled={rows.length >= candidates.length}
           onClick={addRow}
         >
-          Add component
+          {t("menu.addComponent")}
         </Button>
       </div>
 
       <DialogFooter>
         <Button disabled={setComponents.isPending} onClick={handleSave}>
-          {setComponents.isPending ? "Saving…" : "Save combo"}
+          {setComponents.isPending ? t("menu.saving") : t("menu.saveCombo")}
         </Button>
       </DialogFooter>
     </>
@@ -167,12 +168,13 @@ export function ComboComponentsDialog({
   onOpenChange: (open: boolean) => void;
 }) {
   const { data: existing } = useComboComponents(branchId, item?.id ?? null);
+  const { t } = useI18n();
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>{item?.name} — combo components</DialogTitle>
+          <DialogTitle>{t("menu.comboComponentsTitle", { name: item?.name ?? "" })}</DialogTitle>
         </DialogHeader>
 
         {item && existing ? (
@@ -185,7 +187,7 @@ export function ComboComponentsDialog({
             onSaved={() => onOpenChange(false)}
           />
         ) : (
-          <p className="py-8 text-center text-sm text-muted-foreground">Loading…</p>
+          <p className="py-8 text-center text-sm text-muted-foreground">{t("menu.loading")}</p>
         )}
       </DialogContent>
     </Dialog>

@@ -10,6 +10,7 @@ import {
   type RestaurantTable,
 } from "@/hooks/use-tables";
 import { ApiError } from "@/lib/api";
+import { useI18n } from "@/lib/i18n/context";
 import { cn } from "@/lib/utils";
 import { TableShapeIcon } from "./table-shape-icon";
 
@@ -22,6 +23,7 @@ export function EditableTableTile({
   branchId: string | null;
   onEdit: () => void;
 }) {
+  const { t } = useI18n();
   const updateLayout = useUpdateTableLayout(branchId);
   const deleteTable = useDeleteTable(branchId);
   const [dragPos, setDragPos] = useState<{ x: number; y: number } | null>(null);
@@ -64,16 +66,16 @@ export function EditableTableTile({
           rotation: table.rotation,
         },
       ],
-      { onError: (err) => toast.error(err instanceof ApiError ? err.message : "Could not save position") },
+      { onError: (err) => toast.error(err instanceof ApiError ? err.message : t("tables.couldNotSavePosition")) },
     );
     setDragPos(null);
   };
 
   const handleDelete = (e: React.MouseEvent) => {
     e.stopPropagation();
-    if (!confirm(`Delete ${table.name ?? `Table ${table.number}`}?`)) return;
+    if (!confirm(t("tables.confirmDeleteTable", { table: table.name ?? t("tables.tableNumberLabel", { number: table.number }) }))) return;
     deleteTable.mutate(table.id, {
-      onError: (err) => toast.error(err instanceof ApiError ? err.message : "Could not delete table"),
+      onError: (err) => toast.error(err instanceof ApiError ? err.message : t("tables.couldNotDeleteTable")),
     });
   };
 
