@@ -235,19 +235,19 @@ function CashClose({ branchId }: { branchId: string | null }) {
                 </tr>
               </thead>
               <tbody>
-                {phoneTills.map((t) => (
-                  <tr key={t.id} className="border-t border-border">
-                    <td className="px-3 py-2 tabular-nums">{t.businessDate}</td>
-                    <td className="px-3 py-2">{t.deviceName}</td>
-                    <td className="px-3 py-2">{t.closedByName ?? "—"}</td>
-                    <td className="px-3 py-2 text-right tabular-nums">{formatCurrency(t.expectedCash)}</td>
-                    <td className="px-3 py-2 text-right tabular-nums">{formatCurrency(t.countedCash)}</td>
-                    <td className={cn("px-3 py-2 text-right tabular-nums", t.variance === 0 ? "text-success" : "text-destructive")}>
-                      {t.variance === 0
+                                {phoneTills.map((row) => (
+                  <tr key={row.id} className="border-t border-border">
+                    <td className="px-3 py-2 tabular-nums">{row.businessDate}</td>
+                    <td className="px-3 py-2">{row.deviceName}</td>
+                    <td className="px-3 py-2">{row.closedByName ?? "—"}</td>
+                    <td className="px-3 py-2 text-right tabular-nums">{formatCurrency(row.expectedCash)}</td>
+                    <td className="px-3 py-2 text-right tabular-nums">{formatCurrency(row.countedCash)}</td>
+                    <td className={cn("px-3 py-2 text-right tabular-nums", row.variance === 0 ? "text-success" : "text-destructive")}>
+                      {row.variance === 0
                         ? t("crm.accounting.close.matches")
-                        : t.variance > 0
-                          ? t("crm.accounting.close.overAmount", { amount: formatCurrency(Math.abs(t.variance)) })
-                          : t("crm.accounting.close.shortAmount", { amount: formatCurrency(Math.abs(t.variance)) })}
+                        : row.variance > 0
+                          ? t("crm.accounting.close.overAmount", { amount: formatCurrency(Math.abs(row.variance)) })
+                          : t("crm.accounting.close.shortAmount", { amount: formatCurrency(Math.abs(row.variance)) })}
                     </td>
                   </tr>
                 ))}

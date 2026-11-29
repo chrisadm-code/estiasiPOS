@@ -137,7 +137,7 @@ export function ManufacturingReportsView({ embedded = false }: { embedded?: bool
           </Section>
 
           <Section title={t("inv.c.mrPriceChanges")} csv={mfgCsvUrl(branchId, "prices", filters)}>
-            {data.priceChanges.length ? <Card className="p-0"><ul className="divide-y divide-border text-sm">{data.priceChanges.map((p) => (<li key={p.id} className="grid gap-1 px-4 py-2 sm:grid-cols-[1fr_auto]"><span className="font-medium">{p.item}<span className="block text-xs font-normal text-muted-foreground">{t("inv.c.mrPriceChangeMeta", { by: p.by, at: new Date(p.changedAt).toLocaleString(), batch: p.entryNo ?? "–" })}</span></span><span className="tabular-nums">{num(p.oldPrice)} → <b>{num(p.newPrice)}</b><span className="block text-xs text-muted-foreground">{t("inv.c.mrUnitCostThen", { cost: num(p.unitCost, 4) })}</span></span></li>))}</ul></Card> : <Empty text={t("inv.c.mrNoPriceChanges")} />}
+            {data.priceChanges.length ? <Card className="p-0"><ul className="divide-y divide-border text-sm">{data.priceChanges.map((p) => (<li key={p.id} className="grid gap-1 px-4 py-2 sm:grid-cols-[1fr_auto]"><span className="font-medium">{p.item}<span className="block text-xs font-normal text-muted-foreground">{t("inv.c.mrPriceChangeMeta", { by: p.by ?? "–", at: new Date(p.changedAt).toLocaleString(), batch: p.entryNo ?? "–" })}</span></span><span className="tabular-nums">{num(p.oldPrice)} → <b>{num(p.newPrice)}</b><span className="block text-xs text-muted-foreground">{t("inv.c.mrUnitCostThen", { cost: num(p.unitCost ?? undefined, 4) })}</span></span></li>))}</ul></Card> : <Empty text={t("inv.c.mrNoPriceChanges")} />}
           </Section>
         </>
       ) : null}

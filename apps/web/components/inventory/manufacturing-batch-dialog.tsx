@@ -105,7 +105,7 @@ export function ManufacturingBatchDialog({ branchId, open, onOpenChange }: { bra
       onSuccess: (r) => {
         if (!r.lines.length) return toast.error(t("inv.c.mbNoRecipeToFill"));
         setRows(r.lines.map((l) => blankRow({ ingredientId: l.ingredientId, quantity: l.quantity, unit: (byId.get(l.ingredientId)?.unit ?? "") as IngredientUnit })));
-        toast.success(t("inv.c.mbFilledFromRecipe", { source: r.source }));
+        toast.success(t("inv.c.mbFilledFromRecipe", { source: r.source ?? "" }));
       },
     });
 

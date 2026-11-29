@@ -1,3 +1,5 @@
+"use client";
+
 import { FileCheck2, Lock, ScanEye, ServerCog } from "lucide-react";
 import Link from "next/link";
 import { Reveal, RevealGroup, RevealItem } from "@/components/marketing/reveal";

@@ -83,7 +83,7 @@ export function GuestCodesPanel({ branchId, floors }: { branchId: string | null;
       </Card>
       <Dialog open={!!shown} onOpenChange={(o) => !o && setShown(null)}>
         <DialogContent className="sm:max-w-sm">
-          <DialogHeader><DialogTitle>{t("tables.tableIsOpen", { table: shown?.table })}</DialogTitle><DialogDescription>{t("tables.letGuestsScanQr")}</DialogDescription></DialogHeader>
+          <DialogHeader><DialogTitle>{t("tables.tableIsOpen", { table: shown?.table ?? "" })}</DialogTitle><DialogDescription>{t("tables.letGuestsScanQr")}</DialogDescription></DialogHeader>
           {shown && <JoinQr branchId={branchId} tableId={shown.tableId} />}
           <p className="text-center text-xs text-muted-foreground">{t("tables.openUntilClosing", { time: shown ? new Date(shown.expiresAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "" })}</p>
           {shown?.code && <p className="text-center text-xs text-muted-foreground">{t("tables.fallbackCode", { code: shown.code })}<b className="sr-only" aria-label={t("tables.codeAria", { code: shown.code.split("").join(" ") })} /></p>}

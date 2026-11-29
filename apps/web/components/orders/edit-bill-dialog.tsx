@@ -243,9 +243,9 @@ export function EditBillDialog({
                             : t("orders.edit.noTable"),
                         })}
                   </option>
-                  {freeTables.map((t) => (
-                    <option key={t.id} value={t.id}>
-                      {t.name ?? t("orders.edit.tableNumber", { number: t.number })}
+                  {freeTables.map((tb) => (
+                    <option key={tb.id} value={tb.id}>
+                      {tb.name ?? t("orders.edit.tableNumber", { number: tb.number })}
                     </option>
                   ))}
                 </select>

@@ -454,7 +454,7 @@ function PosPageInner() {
               ? t("pos.payOrder", { number: activeOrder.orderNumber })
               : lines.length > 0
                 ? t("pos.viewCart", { count: lines.reduce((n, l) => n + l.quantity, 0) })
-                : t("pos.openBillView", { number: existingOrder?.orderNumber })}
+                : t("pos.openBillView", { number: existingOrder?.orderNumber ?? "" })}
           </span>
           {!activeOrder && lines.length > 0 && (
             <span className="text-sm font-semibold tabular-nums">

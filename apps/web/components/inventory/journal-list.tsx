@@ -335,7 +335,7 @@ function JournalDetails({ branchId, id, onClose, onEdit }: { branchId: string | 
                     </div>
                     <div className="flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
                       {e.type === "TRANSFER" && <span className="flex items-center gap-1">{l.fromLocationName ?? t("inv.c.jeNotYetPlaced")} <ArrowRight aria-label={t("inv.c.jeToAria")} className="size-3" /> {l.toLocationName}</span>}
-                      {e.type !== "TRANSFER" && (l.fromLocationName || l.toLocationName) && <span>{l.direction === "OUT" ? t("inv.c.jlFromPlace", { place: l.fromLocationName }) : t("inv.c.jlIntoPlace", { place: l.toLocationName })}</span>}
+                      {e.type !== "TRANSFER" && (l.fromLocationName || l.toLocationName) && <span>{l.direction === "OUT" ? t("inv.c.jlFromPlace", { place: l.fromLocationName ?? "" }) : t("inv.c.jlIntoPlace", { place: l.toLocationName ?? "" })}</span>}
                       {l.wasteReason && <span>{t(wasteReasonKey(l.wasteReason) ?? l.wasteReason)}</span>}
                       {l.enteredUnit !== l.ingredient.unit && <span>= {l.quantity} {l.ingredient.unit.toLowerCase()}</span>}
                       {l.value && <span className="tabular-nums">{money(l.value)}</span>}
