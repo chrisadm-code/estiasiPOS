@@ -6,14 +6,16 @@ import { useState } from "react";
 import { Logo } from "@/components/layout/logo";
 import { Button } from "@/components/ui/button";
 import { downloadHref } from "@/lib/downloads";
+import { useI18n } from "@/lib/i18n/context";
 
 const links = [
-  { href: "#features", label: "Features" },
-  { href: "#security", label: "Security" },
-  { href: "#get-started", label: "Get started" },
+  { href: "#features", labelKey: "crm.mk.nav.features" },
+  { href: "#security", labelKey: "crm.mk.nav.security" },
+  { href: "#get-started", labelKey: "crm.mk.nav.getStarted" },
 ];
 
 export function MarketingNav() {
+  const { t } = useI18n();
   const [open, setOpen] = useState(false);
 
   return (
@@ -33,7 +35,7 @@ export function MarketingNav() {
               href={l.href}
               className="text-sm text-muted-foreground transition-colors hover:text-foreground"
             >
-              {l.label}
+              {t(l.labelKey)}
             </a>
           ))}
         </nav>
@@ -47,16 +49,16 @@ export function MarketingNav() {
             GitHub
           </a>
           <Button variant="ghost" size="default" nativeButton={false} render={<Link href="/login" />}>
-            Sign in
+            {t("crm.mk.signIn")}
           </Button>
           <Button variant="default" size="default" nativeButton={false} render={<Link href="/signup" />}>
-            Get started free
+            {t("crm.mk.getStartedFree")}
           </Button>
         </div>
 
         <button
           type="button"
-          aria-label={open ? "Close menu" : "Open menu"}
+          aria-label={open ? t("crm.mk.closeMenu") : t("crm.mk.openMenu")}
           aria-expanded={open}
           className="inline-flex size-9 items-center justify-center rounded-lg text-foreground md:hidden"
           onClick={() => setOpen((v) => !v)}
@@ -75,15 +77,15 @@ export function MarketingNav() {
                 onClick={() => setOpen(false)}
                 className="rounded-lg px-2 py-2.5 text-sm text-muted-foreground hover:bg-muted hover:text-foreground"
               >
-                {l.label}
+                {t(l.labelKey)}
               </a>
             ))}
             <div className="mt-2 flex flex-col gap-2">
               <Button variant="outline" nativeButton={false} render={<Link href="/login" />}>
-                Sign in
+                {t("crm.mk.signIn")}
               </Button>
               <Button variant="default" nativeButton={false} render={<Link href="/signup" />}>
-                Get started free
+                {t("crm.mk.getStartedFree")}
               </Button>
             </div>
           </nav>

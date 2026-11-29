@@ -93,6 +93,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { QuestionCard, type QuestionCardData, type QuestionOption } from "@/components/ui/question-card";
 import { ApprovalReviewDeck, type ProposalData } from "@/components/ui/approval-review-deck";
 import { ThinkingStepsDisplay } from "@/components/ui/thinking-steps";
+import { useI18n } from "@/lib/i18n/context";
 
 interface ChatThread {
   id: string;
@@ -164,6 +165,9 @@ const efforts = [
 ];
 
 export default function AskAssistantPage() {
+  const { t } = useI18n();
+  // Thread titles/previews are stored, so their placeholder values are translated
+  // only at creation time; a language switch re-renders the rest.
   const [model, setModel] = React.useState<string>(allModels[0].id);
   const [effort, setEffort] = React.useState<string>(efforts[1].id);
   const [threads, setThreads] = React.useState<ChatThread[]>([]);
@@ -264,9 +268,9 @@ export default function AskAssistantPage() {
     const newId = `thread-${Date.now()}`;
     const newThread: ChatThread = {
       id: newId,
-      title: "New Conversation",
-      preview: "Ready to assist…",
-      time: "Just now",
+      title: t("misc.ask.thread.newTitle"),
+      preview: t("misc.ask.thread.ready"),
+      time: t("misc.ask.thread.justNow"),
       status: "active",
     };
     const updated = [newThread, ...threads];
@@ -305,7 +309,7 @@ export default function AskAssistantPage() {
         ...prev,
         {
           id: crypto.randomUUID(),
-          name: file.name || "Pasted image",
+          name: file.name || t("misc.ask.uploadedFile"),
           mimeType: file.type || "image/png",
           data: base64Data,
           preview: result,
@@ -354,7 +358,7 @@ export default function AskAssistantPage() {
         parts: [
           {
             type: "text",
-            text: "❌ **Action Cancelled**\n\nNo changes were applied to your restaurant records. System remains in current state.",
+            text: t("misc.ask.err.actionCancelled"),
           },
         ],
       };
@@ -431,8 +435,8 @@ export default function AskAssistantPage() {
             {
               type: "text",
               text: isPermission
-                ? `⛔ **Permission Denied**\n\n${errorText}`
-                : `⚠️ **Action Rejected by Database**\n\n${errorText}`,
+                ? t("misc.ask.err.permissionDenied", { error: errorText })
+                : t("misc.ask.err.dbRejected", { error: errorText }),
             },
           ],
         };
@@ -441,23 +445,23 @@ export default function AskAssistantPage() {
       }
 
       const itemsSummary = result.createdItems && result.createdItems.length > 0
-        ? result.createdItems.map((name: string) => `• Dish: **${name}**`).join("\n")
+        ? result.createdItems.map((name: string) => `• **${name}**`).join("\n")
         : "";
 
       const ingSummary = result.createdIngredients && result.createdIngredients.length > 0
-        ? result.createdIngredients.map((name: string) => `• Stockroom Item: **${name}**`).join("\n")
+        ? result.createdIngredients.map((name: string) => `• **${name}**`).join("\n")
         : "";
 
       const delSummary = result.deletedItems && result.deletedItems.length > 0
-        ? result.deletedItems.map((name: string) => `• Purged from Menu: ~${name}~`).join("\n")
+        ? result.deletedItems.map((name: string) => `• ~${name}~`).join("\n")
         : "";
 
       const sections = [
-        result.message ? `✅ **Action Approved & Persisted to Database**\n\n${result.message}` : "✅ **Action Approved & Persisted to Database**",
-        itemsSummary ? `**Registered Menu Items:**\n${itemsSummary}` : null,
-        ingSummary ? `**Stockroom Inventory (Ingredients):**\n${ingSummary}` : null,
-        delSummary ? `**Removed from Sales Catalog:**\n${delSummary}` : null,
-        "You can view and audit changes anytime in [Menu Management](/menu), [Team Management](/team), or [Stockroom Inventory](/inventory).",
+        result.message ? `${t("misc.ask.approvedPersisted")}\n\n${result.message}` : t("misc.ask.approvedPersisted"),
+        itemsSummary ? t("misc.ask.registeredItems", { list: "" }) + itemsSummary : null,
+        ingSummary ? t("misc.ask.registeredIngredients", { list: "" }) + ingSummary : null,
+        delSummary ? t("misc.ask.removedFromCatalog", { list: "" }) + delSummary : null,
+        t("misc.ask.auditLinks"),
       ].filter(Boolean).join("\n\n");
 
       const followUp: MessageItem = {
@@ -479,7 +483,7 @@ export default function AskAssistantPage() {
         parts: [
           {
             type: "text",
-            text: "⚠️ **Database Synchronization Error**: Could not complete write operation. Please check your network and session.",
+            text: t("misc.ask.err.dbSync"),
           },
         ],
       };
@@ -501,9 +505,9 @@ export default function AskAssistantPage() {
       currentThreadId = `thread-${Date.now()}`;
       const newThread: ChatThread = {
         id: currentThreadId,
-        title: text.trim().slice(0, 26) || "Photo Analysis",
-        preview: text.trim() || "Uploaded attachment",
-        time: "Just now",
+        title: text.trim().slice(0, 26) || t("misc.ask.photoAnalysis"),
+        preview: text.trim() || t("misc.ask.uploadedAttachment"),
+        time: t("misc.ask.thread.justNow"),
         status: "active",
       };
       saveThreads([newThread, ...threads]);
@@ -512,15 +516,15 @@ export default function AskAssistantPage() {
         localStorage.setItem(STORAGE_KEY_ACTIVE_THREAD, currentThreadId);
       } catch {}
     } else {
-      const updatedThreads = threads.map((t) =>
-        t.id === currentThreadId
+      const updatedThreads = threads.map((th) =>
+        th.id === currentThreadId
           ? {
-              ...t,
-              title: t.title === "New Conversation" ? text.trim().slice(0, 26) || "Photo Analysis" : t.title,
-              preview: text.trim() || "Uploaded attachment",
-              time: "Just now",
+              ...th,
+              title: th.title === "New Conversation" ? text.trim().slice(0, 26) || t("misc.ask.photoAnalysis") : th.title,
+              preview: text.trim() || t("misc.ask.uploadedAttachment"),
+              time: t("misc.ask.thread.justNow"),
             }
-          : t
+          : th
       );
       saveThreads(updatedThreads);
     }
@@ -662,7 +666,7 @@ export default function AskAssistantPage() {
             },
             {
               type: "text",
-              text: `⚠️ **AI Service Notice**: ${errMsg}. If you are running Docker, ensure backend has \`GEMINI_API_KEY\` passed in \`docker-compose.yml\` and restart with \`docker compose up -d backend\`.`,
+              text: t("misc.ask.err.aiService", { error: errMsg }),
             },
           ],
         });
@@ -714,7 +718,7 @@ export default function AskAssistantPage() {
           <div className="flex items-center gap-2">
             <MessageSquare className="h-4 w-4 text-primary" />
             <span className="text-xs font-semibold tracking-tight text-foreground">
-              Conversations
+              {t("misc.ask.conversations")}
             </span>
           </div>
           <Button
@@ -724,7 +728,7 @@ export default function AskAssistantPage() {
             className="h-7 px-2 text-xs gap-1 rounded-md"
           >
             <Plus className="h-3 w-3" />
-            New
+            {t("misc.ask.new")}
           </Button>
         </div>
 
@@ -733,7 +737,7 @@ export default function AskAssistantPage() {
             <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
             <input
               type="text"
-              placeholder="Search chats…"
+              placeholder={t("misc.ask.searchChats")}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               className="w-full h-8 pl-8 pr-2 text-xs rounded-md border border-border bg-background/50 placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary"
@@ -744,7 +748,7 @@ export default function AskAssistantPage() {
         <div className="flex-1 overflow-y-auto divide-y divide-border/40 p-1">
           {filteredThreads.length === 0 ? (
             <div className="py-12 text-center text-xs text-muted-foreground">
-              No conversations yet.
+              {t("misc.ask.noConversations")}
             </div>
           ) : (
             filteredThreads.map((thread) => {
@@ -776,7 +780,7 @@ export default function AskAssistantPage() {
                       variant={thread.status === "active" ? "default" : "secondary"}
                       className="text-[9px] px-1 py-0 h-3.5 font-normal"
                     >
-                      {thread.status}
+                      {thread.status === "active" ? t("misc.ask.thread.statusActive") : t("misc.ask.thread.statusCompleted")}
                     </Badge>
                     <button
                       type="button"
@@ -785,7 +789,7 @@ export default function AskAssistantPage() {
                         handleDeleteThread(thread.id);
                       }}
                       className="opacity-0 group-hover:opacity-100 text-muted-foreground hover:text-destructive p-1 transition-opacity"
-                      title="Delete thread"
+                      title={t("misc.ask.deleteThreadAria")}
                     >
                       <Trash2 className="h-3 w-3" />
                     </button>
@@ -807,13 +811,13 @@ export default function AskAssistantPage() {
               size="icon"
               onClick={toggleSidebar}
               className="h-8 w-8 rounded-lg shrink-0 text-muted-foreground hover:text-foreground md:hidden"
-              title={sidebarOpen ? "Hide conversations" : "Show conversations"}
+              title={sidebarOpen ? t("misc.ask.hideConversations") : t("misc.ask.showConversations")}
             >
               <MessageSquare className="h-4 w-4" />
             </Button>
 
             <span className="font-semibold text-xs sm:text-sm text-foreground truncate">
-              {threads.find((t) => t.id === activeThreadId)?.title || "Assistant Workspace"}
+              {threads.find((th) => th.id === activeThreadId)?.title || t("misc.ask.assistantWorkspace")}
             </span>
           </div>
 
@@ -830,7 +834,7 @@ export default function AskAssistantPage() {
             className="h-8 gap-1.5 text-xs text-muted-foreground hover:text-foreground"
           >
             <RotateCwIcon className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline">Reset</span>
+            <span className="hidden sm:inline">{t("misc.ask.reset")}</span>
           </Button>
         </header>
 
@@ -841,45 +845,45 @@ export default function AskAssistantPage() {
               <div className="h-16 w-16 sm:h-20 sm:w-20 rounded-2xl overflow-hidden border border-primary/30 bg-primary/5 p-1 shadow-sm transition-transform group-hover:scale-105">
                 <img
                   src="/ai-mascot.png"
-                  alt="OrderRestro Chef Robot"
+                  alt={t("misc.ask.assistantName")}
                   className="w-full h-full object-contain pixelated"
                 />
               </div>
-              <span className="absolute -bottom-1 -right-1 h-3.5 w-3.5 rounded-full bg-emerald-500 ring-2 ring-background" title="Online" />
+              <span className="absolute -bottom-1 -right-1 h-3.5 w-3.5 rounded-full bg-emerald-500 ring-2 ring-background" title={t("misc.ask.online")} />
             </div>
 
             <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground">
-              How can I help you today?
+              {t("misc.ask.heroTitle")}
             </h2>
             <p className="text-xs sm:text-sm text-muted-foreground mt-1.5 mb-6 max-w-md">
-              Ask about live floor tables, KDS orders, recipe ingredients, or paste an invoice image directly with <kbd className="px-1.5 py-0.5 rounded bg-muted text-[10px] font-mono border border-border">Ctrl+V</kbd>.
+              {t("misc.ask.heroBodyPre")}<kbd className="px-1.5 py-0.5 rounded bg-muted text-[10px] font-mono border border-border">Ctrl+V</kbd>{t("misc.ask.heroBodyPost")}
             </p>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 w-full text-left">
               {[
                 {
                   icon: Flame,
-                  title: "Active KDS queue",
-                  desc: "Show pending and delayed tickets",
-                  prompt: "Show all pending tickets currently in the kitchen queue.",
+                  title: t("misc.ask.sugg.kdsQueue"),
+                  desc: t("misc.ask.sugg.kdsQueueDesc"),
+                  prompt: t("misc.ask.sugg.kdsQueuePrompt"),
                 },
                 {
                   icon: Layers,
-                  title: "Table 2 occupancy",
-                  desc: "Check bill subtotal and order state",
-                  prompt: "Table 2: 2 Virgin Mojitos, 1 Margherita Pizza. Check occupancy and push order to kitchen display.",
+                  title: t("misc.ask.sugg.table2"),
+                  desc: t("misc.ask.sugg.table2Desc"),
+                  prompt: t("misc.ask.sugg.table2Prompt"),
                 },
                 {
                   icon: TrendingUp,
-                  title: "Shift 1 sales summary",
-                  desc: "Revenue and top selling items",
-                  prompt: "Generate lunch rush sales audit and revenue summary for Shift 1.",
+                  title: t("misc.ask.sugg.shift1"),
+                  desc: t("misc.ask.sugg.shift1Desc"),
+                  prompt: t("misc.ask.sugg.shift1Prompt"),
                 },
                 {
                   icon: Package,
-                  title: "Low stock audit",
-                  desc: "Review ingredients below threshold",
-                  prompt: "Which ingredients are below the minimum threshold right now?",
+                  title: t("misc.ask.sugg.lowStock"),
+                  desc: t("misc.ask.sugg.lowStockDesc"),
+                  prompt: t("misc.ask.sugg.lowStockPrompt"),
                 },
               ].map((item, index) => {
                 const Icon = item.icon;
@@ -933,7 +937,7 @@ export default function AskAssistantPage() {
                                   >
                                     <img
                                       src={p.imageData}
-                                      alt="Uploaded file"
+                                      alt={t("misc.ask.uploadedFile")}
                                       className="w-full h-auto max-h-60 object-contain bg-black/5"
                                     />
                                   </div>
@@ -968,15 +972,15 @@ export default function AskAssistantPage() {
                         <div className="flex items-center gap-2 mb-1">
                           <img
                             src="/ai-mascot.png"
-                            alt="OrderRestro Assistant"
+                            alt={t("misc.ask.assistantName")}
                             className="h-8 w-8 object-contain pixelated shrink-0"
                           />
                           <div className="flex flex-col">
                             <span className="text-sm font-bold text-foreground leading-tight">
-                              OrderRestro Assistant
+                              {t("misc.ask.assistantName")}
                             </span>
                             <span className="text-[11px] text-muted-foreground">
-                              Kitchen & Operations Copilot
+                              {t("misc.ask.assistantTagline")}
                             </span>
                           </div>
                         </div>
@@ -1009,7 +1013,7 @@ export default function AskAssistantPage() {
                                 data={part.questionData}
                                 onSelectOption={(option) => {
                                   // Send the selected choice directly to the chat
-                                  setText(`Selected: ${option.label}`);
+                                  setText(t("misc.ask.selected", { label: option.label }));
                                   setTimeout(() => {
                                     formRef.current?.requestSubmit();
                                   }, 50);
@@ -1053,10 +1057,10 @@ export default function AskAssistantPage() {
                                   </ItemMedia>
                                   <ItemContent>
                                     <ItemTitle className="font-semibold text-xs sm:text-sm">
-                                      {part.actionTitle || `Run ${part.command}?`}
+                                      {part.actionTitle || t("misc.ask.actionDefaultTitle", { command: part.command ?? "" })}
                                     </ItemTitle>
                                     <ItemDescription className="text-xs">
-                                      {part.actionDescription || "Pushes actions to OrderRestro kitchen & menu records."}
+                                      {part.actionDescription || t("misc.ask.actionDefaultDesc")}
                                     </ItemDescription>
                                   </ItemContent>
                                   <ItemActions>
@@ -1066,7 +1070,7 @@ export default function AskAssistantPage() {
                                       disabled={executingToolId === part.toolCallId}
                                       onClick={() => handleToolApproval(part.toolCallId!, false)}
                                     >
-                                      Deny
+                                      {t("misc.ask.deny")}
                                     </Button>
                                     <Button
                                       size="sm"
@@ -1077,7 +1081,7 @@ export default function AskAssistantPage() {
                                       {executingToolId === part.toolCallId && (
                                         <LoaderCircleIcon className="h-3.5 w-3.5 animate-spin" />
                                       )}
-                                      <span>{executingToolId === part.toolCallId ? "Saving…" : "Approve"}</span>
+                                      <span>{executingToolId === part.toolCallId ? t("misc.ask.saving") : t("misc.ask.approve")}</span>
                                     </Button>
                                   </ItemActions>
                                 </Item>
@@ -1101,7 +1105,7 @@ export default function AskAssistantPage() {
                                 </ItemMedia>
                                 <ItemContent>
                                   <ItemTitle className="text-xs sm:text-sm font-semibold flex items-center gap-2">
-                                    <span>{part.actionTitle || "Proposed Action"}</span>
+                                    <span>{part.actionTitle || t("misc.ask.proposedAction")}</span>
                                     <Badge
                                       variant={denied ? "destructive" : "default"}
                                       className={cn(
@@ -1109,7 +1113,7 @@ export default function AskAssistantPage() {
                                         !denied && "bg-emerald-600 hover:bg-emerald-600 text-white"
                                       )}
                                     >
-                                      {denied ? "Denied" : "Approved & Recorded"}
+                                      {denied ? t("misc.ask.denied") : t("misc.ask.approvedRecorded")}
                                     </Badge>
                                   </ItemTitle>
                                   <ItemDescription className="text-xs font-mono opacity-80">
@@ -1152,7 +1156,7 @@ export default function AskAssistantPage() {
                       </AttachmentContent>
                       <AttachmentActions>
                         <AttachmentAction
-                          aria-label={`Remove ${file.name}`}
+                          aria-label={t("misc.ask.removeAttachment", { name: file.name })}
                           onClick={() =>
                             setAttachedFiles((current) =>
                               current.filter((item) => item.id !== file.id)
@@ -1184,8 +1188,8 @@ export default function AskAssistantPage() {
                     }
                   }
                 }}
-                placeholder="Ask the agent or paste an invoice/recipe image (Ctrl+V)..."
-                aria-label="Message"
+                placeholder={t("misc.ask.composerPlaceholder")}
+                aria-label={t("misc.ask.messageAria")}
                 className="min-h-12 sm:min-h-14 text-xs sm:text-sm px-3 pt-2.5"
                 onKeyDown={(e) => {
                   if (e.key === "Enter" && !e.shiftKey) {
@@ -1201,10 +1205,10 @@ export default function AskAssistantPage() {
                   size="icon-sm"
                   variant="outline"
                   className="rounded-full shrink-0 h-7 w-7"
-                  aria-label="Attach files"
+                  aria-label={t("misc.ask.attachAria")}
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
-                  title="Upload receipt or recipe image"
+                  title={t("misc.ask.uploadTitle")}
                 >
                   <PlusIcon className="h-3.5 w-3.5" />
                 </InputGroupButton>
@@ -1218,7 +1222,7 @@ export default function AskAssistantPage() {
                         <InputGroupButton
                           size="sm"
                           variant="outline"
-                          aria-label={`Model: ${currentModel.name}`}
+                          aria-label={t("misc.ask.modelAria", { name: currentModel.name })}
                           className="h-7 px-2 text-xs shrink-0 gap-1 rounded-lg"
                         >
                           <Sparkles className="h-3.5 w-3.5 text-primary" />
@@ -1250,12 +1254,12 @@ export default function AskAssistantPage() {
                         <InputGroupButton
                           size="sm"
                           variant="outline"
-                          aria-label={`Effort: ${currentEffort.name}`}
+                          aria-label={t("misc.ask.effortAria", { name: currentEffort.name })}
                           className="h-7 px-2 text-xs shrink-0 gap-1 rounded-lg"
                         >
                           <Cpu className="h-3.5 w-3.5 text-muted-foreground" />
                           <span className="hidden sm:inline">
-                            <span className="text-muted-foreground mr-1">Effort</span>
+                            <span className="text-muted-foreground mr-1">{t("misc.ask.effortLabel")}</span>
                             {currentEffort.name}
                           </span>
                           <ChevronDownIcon className="h-3 w-3 text-muted-foreground" />
@@ -1264,7 +1268,7 @@ export default function AskAssistantPage() {
                     />
                     <DropdownMenuContent align="end" className="w-36 text-xs">
                       <DropdownMenuGroup>
-                        <DropdownMenuLabel className="text-[10px] text-muted-foreground uppercase">Effort</DropdownMenuLabel>
+                        <DropdownMenuLabel className="text-[10px] text-muted-foreground uppercase">{t("misc.ask.effortLabel")}</DropdownMenuLabel>
                         <DropdownMenuRadioGroup
                           value={effort}
                           onValueChange={setEffort}
@@ -1291,7 +1295,7 @@ export default function AskAssistantPage() {
                     variant="default"
                     className="rounded-full shrink-0 h-7 w-7 bg-primary text-primary-foreground disabled:opacity-40"
                     disabled={!canSend}
-                    aria-label="Send"
+                    aria-label={t("misc.ask.sendAria")}
                   >
                     <ArrowUpIcon className="h-3.5 w-3.5" />
                   </InputGroupButton>
@@ -1307,6 +1311,7 @@ export default function AskAssistantPage() {
 
 function ReasoningRow({ text, running }: { text: string; running: boolean }) {
   const [open, setOpen] = React.useState<boolean>(true);
+  const { t } = useI18n();
 
   return (
     <TraceCollapsible open={open ?? running} onOpenChange={setOpen}>
@@ -1319,7 +1324,7 @@ function ReasoningRow({ text, running }: { text: string; running: boolean }) {
               <CircleCheckIcon className="text-emerald-500" />
             )}
           </TraceIcon>
-          <TraceTitle>{running ? "Thinking" : "Thought"}</TraceTitle>
+          <TraceTitle>{running ? t("misc.ask.thinking") : t("misc.ask.thought")}</TraceTitle>
         </TraceLine>
       </TraceCollapsibleTrigger>
       <TraceCollapsibleContent className="whitespace-pre-wrap pl-6 py-1 text-xs text-muted-foreground">

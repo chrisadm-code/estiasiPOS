@@ -10,9 +10,9 @@ import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { api, ApiError } from "@/lib/api";
 import { formatCurrency } from "@/lib/format";
+import { useI18n } from "@/lib/i18n/context";
 import { cn } from "@/lib/utils";
 
-const err = (e: unknown) => (e instanceof ApiError ? e.message : "Something went wrong");
 const thisMonth = () => new Date().toISOString().slice(0, 7);
 
 /* ----------------------------- Budgets ----------------------------- */
@@ -27,6 +27,8 @@ interface BudgetView {
 }
 
 export function BudgetsTab({ branchId }: { branchId: string | null }) {
+  const { t } = useI18n();
+  const err = (e: unknown) => (e instanceof ApiError ? e.message : t("crm.common.somethingWentWrong"));
   const qc = useQueryClient();
   const [month, setMonth] = useState(thisMonth);
   const [category, setCategory] = useState("");
@@ -44,7 +46,7 @@ export function BudgetsTab({ branchId }: { branchId: string | null }) {
       qc.invalidateQueries({ queryKey: ["acct", "budgets"] });
       setCategory("");
       setAmount("");
-      toast.success("Budget saved");
+      toast.success(t("crm.finance.budgetSaved"));
     },
     onError: (e) => toast.error(err(e)),
   });
@@ -58,22 +60,22 @@ export function BudgetsTab({ branchId }: { branchId: string | null }) {
     <div className="flex flex-col gap-4">
       <Card className="flex flex-wrap items-end gap-3 p-4">
         <div className="flex flex-col gap-1">
-          <label className="text-xs text-muted-foreground" htmlFor="bud-month">Month</label>
+          <label className="text-xs text-muted-foreground" htmlFor="bud-month">{t("crm.finance.month")}</label>
           <Input id="bud-month" type="month" className="w-44" value={month} onChange={(e) => setMonth(e.target.value)} />
         </div>
         <div className="flex flex-col gap-1">
-          <label className="text-xs text-muted-foreground" htmlFor="bud-cat">Expense category</label>
-          <Input id="bud-cat" className="w-48" placeholder="e.g. Rent, Utilities" value={category} onChange={(e) => setCategory(e.target.value)} />
+          <label className="text-xs text-muted-foreground" htmlFor="bud-cat">{t("crm.finance.category")}</label>
+          <Input id="bud-cat" className="w-48" placeholder={t("crm.finance.categoryPlaceholder")} value={category} onChange={(e) => setCategory(e.target.value)} />
         </div>
         <div className="flex flex-col gap-1">
-          <label className="text-xs text-muted-foreground" htmlFor="bud-amt">Budget</label>
+          <label className="text-xs text-muted-foreground" htmlFor="bud-amt">{t("crm.finance.budget")}</label>
           <Input id="bud-amt" type="number" min="0" step="0.01" className="w-36" value={amount} onChange={(e) => setAmount(e.target.value)} />
         </div>
         <Button
           disabled={!category.trim() || !amount || save.isPending}
           onClick={() => save.mutate({ month, category: category.trim(), amount: Number(amount) })}
         >
-          Set budget
+          {t("crm.finance.setBudget")}
         </Button>
       </Card>
 
@@ -84,7 +86,7 @@ export function BudgetsTab({ branchId }: { branchId: string | null }) {
           <>
             <table className="w-full text-sm">
               <thead className="text-left text-xs text-muted-foreground">
-                <tr><th className="py-1">Category</th><th>Budget</th><th>Spent</th><th>Left</th><th className="w-40">Used</th><th /></tr>
+                <tr><th className="py-1">{t("crm.finance.colCategory")}</th><th>{t("crm.finance.colBudget")}</th><th>{t("crm.finance.colSpent")}</th><th>{t("crm.finance.colLeft")}</th><th className="w-40">{t("crm.finance.colUsed")}</th><th /></tr>
               </thead>
               <tbody>
                 {data.rows.map((r) => (
@@ -94,7 +96,7 @@ export function BudgetsTab({ branchId }: { branchId: string | null }) {
                     <td className="tabular-nums">{formatCurrency(r.actual)}</td>
                     <td className={cn("tabular-nums", r.remaining < 0 && "text-destructive")}>{formatCurrency(r.remaining)}</td>
                     <td>
-                      <div className="h-2 w-full overflow-hidden rounded-full bg-secondary" role="progressbar" aria-valuenow={r.percentUsed} aria-valuemin={0} aria-valuemax={100} aria-label={`${r.category} budget used`}>
+                      <div className="h-2 w-full overflow-hidden rounded-full bg-secondary" role="progressbar" aria-valuenow={r.percentUsed} aria-valuemin={0} aria-valuemax={100} aria-label={t("crm.finance.budgetUsedAria", { category: r.category })}>
                         <div
                           className={cn("h-full rounded-full", r.percentUsed > 100 ? "bg-destructive" : r.percentUsed >= 80 ? "bg-amber-500" : "bg-emerald-500")}
                           style={{ width: `${Math.min(100, r.percentUsed)}%` }}
@@ -103,14 +105,14 @@ export function BudgetsTab({ branchId }: { branchId: string | null }) {
                       <span className="text-[11px] text-muted-foreground">{r.percentUsed}%</span>
                     </td>
                     <td className="text-right">
-                      <button type="button" className="text-xs text-muted-foreground hover:text-destructive" onClick={() => remove.mutate(r.id)}>Remove</button>
+                      <button type="button" className="text-xs text-muted-foreground hover:text-destructive" onClick={() => remove.mutate(r.id)}>{t("crm.finance.remove")}</button>
                     </td>
                   </tr>
                 ))}
               </tbody>
               <tfoot>
                 <tr className="border-t-2 border-border font-semibold">
-                  <td className="py-1.5">Total</td>
+                  <td className="py-1.5">{t("crm.common.total")}</td>
                   <td className="tabular-nums">{formatCurrency(data.totalBudget)}</td>
                   <td className="tabular-nums">{formatCurrency(data.totalActual)}</td>
                   <td className={cn("tabular-nums", data.remaining < 0 && "text-destructive")}>{formatCurrency(data.remaining)}</td>
@@ -120,12 +122,12 @@ export function BudgetsTab({ branchId }: { branchId: string | null }) {
             </table>
             {data.unbudgeted.length > 0 && (
               <p className="mt-3 text-xs text-muted-foreground">
-                Spending with no budget: {data.unbudgeted.map((u) => `${u.category} (${formatCurrency(u.actual)})`).join(", ")}
+                {t("crm.finance.unbudgeted", { list: data.unbudgeted.map((u) => `${u.category} (${formatCurrency(u.actual)})`).join(", ") })}
               </p>
             )}
           </>
         ) : (
-          <p className="py-8 text-center text-sm text-muted-foreground">No budgets for {month}. Set one above to track spending against it.</p>
+          <p className="py-8 text-center text-sm text-muted-foreground">{t("crm.finance.budgetEmpty", { month })}</p>
         )}
       </Card>
     </div>
@@ -148,7 +150,17 @@ interface BankView {
 }
 interface Candidate { id: string; category: string; amount: string; spentOn: string; note: string | null }
 
+const BANK_STATUS_KEY: Record<string, string> = {
+  UNMATCHED: "crm.finance.bank.status.UNMATCHED",
+  MATCHED: "crm.finance.bank.status.MATCHED",
+  IGNORED: "crm.finance.bank.status.IGNORED",
+};
+
 export function BankTab({ branchId }: { branchId: string | null }) {
+  // The transaction rows shadow `t` with their own loop variable, so the bank
+  // tab keeps the translator under `T`.
+  const { t: T } = useI18n();
+  const err = (e: unknown) => (e instanceof ApiError ? e.message : T("crm.common.somethingWentWrong"));
   const qc = useQueryClient();
   const fileRef = useRef<HTMLInputElement>(null);
   const [picking, setPicking] = useState<string | null>(null);
@@ -167,9 +179,9 @@ export function BankTab({ branchId }: { branchId: string | null }) {
     onSuccess: (r) => {
       refresh();
       toast.success(
-        `Imported ${r.imported} line(s), matched ${r.autoMatched}` +
-          (r.duplicatesIgnored ? `, ${r.duplicatesIgnored} already imported` : "") +
-          (r.skippedLines.length ? `, ${r.skippedLines.length} unreadable` : ""),
+        T("crm.finance.bank.imported", { imported: r.imported, matched: r.autoMatched }) +
+          (r.duplicatesIgnored ? T("crm.finance.bank.importedDuplicates", { count: r.duplicatesIgnored }) : "") +
+          (r.skippedLines.length ? T("crm.finance.bank.importedUnreadable", { count: r.skippedLines.length }) : ""),
       );
     },
     onError: (e) => toast.error(err(e)),
@@ -184,7 +196,7 @@ export function BankTab({ branchId }: { branchId: string | null }) {
     mutationFn: () => api.post<{ matched: number }>(`/accounting/bank/auto-match?branchId=${branchId}`),
     onSuccess: (r) => {
       refresh();
-      toast.success(`${r.matched} new match(es)`);
+      toast.success(T("crm.finance.bank.autoMatched", { count: r.matched }));
     },
   });
   const match = useMutation({
@@ -204,7 +216,7 @@ export function BankTab({ branchId }: { branchId: string | null }) {
 
   const onFile = async (f: File | undefined) => {
     if (!f) return;
-    if (f.size > 1_500_000) return toast.error("Statement is too large (max 1.5 MB)");
+    if (f.size > 1_500_000) return toast.error(T("crm.finance.bank.tooLarge"));
     importCsv.mutate(await f.text());
     if (fileRef.current) fileRef.current.value = "";
   };
@@ -214,21 +226,21 @@ export function BankTab({ branchId }: { branchId: string | null }) {
       <Card className="flex flex-wrap items-center gap-3 p-4">
         <input ref={fileRef} type="file" accept=".csv,text/csv" className="sr-only" id="bank-csv" onChange={(e) => onFile(e.target.files?.[0])} />
         <Button onClick={() => fileRef.current?.click()} disabled={importCsv.isPending}>
-          <Upload className="mr-2 h-4 w-4" /> Import bank statement (CSV)
+          <Upload className="mr-2 h-4 w-4" /> {T("crm.finance.bank.import")}
         </Button>
-        <Button variant="outline" onClick={() => autoMatch.mutate()} disabled={autoMatch.isPending}>Auto-match</Button>
+        <Button variant="outline" onClick={() => autoMatch.mutate()} disabled={autoMatch.isPending}>{T("crm.finance.bank.autoMatch")}</Button>
         <p className="text-xs text-muted-foreground">
-          Needs date, description and amount (or debit/credit) columns. Money-out lines match expenses with the same amount within 5 days.
+          {T("crm.finance.bank.hint")}
         </p>
       </Card>
 
       {data && (
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           {[
-            ["Matched", data.summary.matched],
-            ["Unmatched", data.summary.unmatched],
-            ["Money in", formatCurrency(data.summary.moneyIn)],
-            ["Money out", formatCurrency(Math.abs(data.summary.moneyOut))],
+            [T("crm.finance.bank.matched"), String(data.summary.matched)],
+            [T("crm.finance.bank.unmatched"), String(data.summary.unmatched)],
+            [T("crm.finance.bank.moneyIn"), formatCurrency(data.summary.moneyIn)],
+            [T("crm.finance.bank.moneyOut"), formatCurrency(Math.abs(data.summary.moneyOut))],
           ].map(([l, v]) => (
             <Card key={String(l)} className="p-3">
               <p className="text-xs text-muted-foreground">{l}</p>
@@ -244,7 +256,7 @@ export function BankTab({ branchId }: { branchId: string | null }) {
         ) : data && data.transactions.length > 0 ? (
           <table className="w-full text-sm">
             <thead className="text-left text-xs text-muted-foreground">
-              <tr><th className="py-1">Date</th><th>Description</th><th className="text-right">Amount</th><th>Status</th><th /></tr>
+              <tr><th className="py-1">{T("crm.finance.bank.colDate")}</th><th>{T("crm.finance.bank.colDescription")}</th><th className="text-right">{T("crm.finance.bank.colAmount")}</th><th>{T("crm.finance.bank.colStatus")}</th><th /></tr>
             </thead>
             <tbody>
               {data.transactions.map((t) => (
@@ -257,23 +269,23 @@ export function BankTab({ branchId }: { branchId: string | null }) {
                   <td className={cn("text-right tabular-nums", t.amount < 0 ? "text-foreground" : "text-emerald-600")}>{formatCurrency(t.amount)}</td>
                   <td>
                     <span className={cn("rounded-full px-2 py-0.5 text-[11px]", t.status === "MATCHED" ? "bg-emerald-500/15 text-emerald-600" : t.status === "IGNORED" ? "bg-secondary text-muted-foreground" : "bg-amber-500/15 text-amber-600")}>
-                      {t.status.toLowerCase()}
+                      {BANK_STATUS_KEY[t.status] ? T(BANK_STATUS_KEY[t.status]) : t.status.toLowerCase()}
                     </span>
                   </td>
                   <td className="space-x-3 text-right text-xs">
                     {t.status === "UNMATCHED" && t.amount < 0 && (
-                      <button type="button" className="text-primary hover:underline" onClick={() => setPicking(picking === t.id ? null : t.id)}>Match</button>
+                      <button type="button" className="text-primary hover:underline" onClick={() => setPicking(picking === t.id ? null : t.id)}>{T("crm.finance.bank.match")}</button>
                     )}
                     {t.status === "UNMATCHED" && (
-                      <button type="button" className="text-muted-foreground hover:underline" onClick={() => setStatus.mutate({ id: t.id, status: "IGNORED" })}>Ignore</button>
+                      <button type="button" className="text-muted-foreground hover:underline" onClick={() => setStatus.mutate({ id: t.id, status: "IGNORED" })}>{T("crm.finance.bank.ignore")}</button>
                     )}
                     {t.status !== "UNMATCHED" && (
-                      <button type="button" className="text-muted-foreground hover:underline" onClick={() => setStatus.mutate({ id: t.id, status: "UNMATCHED" })}>Undo</button>
+                      <button type="button" className="text-muted-foreground hover:underline" onClick={() => setStatus.mutate({ id: t.id, status: "UNMATCHED" })}>{T("crm.finance.bank.undo")}</button>
                     )}
                     {picking === t.id && (
                       <div className="mt-2 flex flex-col gap-1 rounded-lg border border-border bg-card p-2 text-left">
-                        {candidates.isLoading && <span className="text-muted-foreground">Looking…</span>}
-                        {candidates.data?.length === 0 && <span className="text-muted-foreground">No unmatched expenses nearby</span>}
+                        {candidates.isLoading && <span className="text-muted-foreground">{T("crm.finance.bank.looking")}</span>}
+                        {candidates.data?.length === 0 && <span className="text-muted-foreground">{T("crm.finance.bank.noCandidates")}</span>}
                         {candidates.data?.map((c) => (
                           <button key={c.id} type="button" className="rounded px-2 py-1 text-left hover:bg-secondary" onClick={() => match.mutate({ id: t.id, expenseId: c.id })}>
                             {c.spentOn.slice(0, 10)} · {c.category} · {formatCurrency(Number(c.amount))}
@@ -287,7 +299,7 @@ export function BankTab({ branchId }: { branchId: string | null }) {
             </tbody>
           </table>
         ) : (
-          <p className="py-8 text-center text-sm text-muted-foreground">No bank lines yet. Import a statement CSV to start reconciling.</p>
+          <p className="py-8 text-center text-sm text-muted-foreground">{T("crm.finance.bank.empty")}</p>
         )}
       </Card>
     </div>
@@ -306,16 +318,24 @@ interface BalanceSheet {
   note: string;
 }
 
-function Line({ label, amount, strong }: { label: string; amount: number; strong?: boolean }) {
+// `lineLabel` (not `label`, which callers still pass from the API payload)
+// keeps the balance sheet's own heading text translatable.
+function Line({ label: lineLabel, amount, strong }: { label: string; amount: number; strong?: boolean }) {
+  const { t } = useI18n();
+  const LABEL_KEY: Record<string, string> = {
+    Assets: "crm.finance.balance.assets",
+    Liabilities: "crm.finance.balance.liabilities",
+  };
   return (
     <div className={cn("flex justify-between py-1.5 text-sm", strong && "border-t border-border font-semibold")}>
-      <span className={strong ? "" : "text-muted-foreground"}>{label}</span>
+      <span className={strong ? "" : "text-muted-foreground"}>{LABEL_KEY[lineLabel] ? t(LABEL_KEY[lineLabel]) : lineLabel}</span>
       <span className="tabular-nums">{formatCurrency(amount)}</span>
     </div>
   );
 }
 
 export function BalanceSheetTab({ branchId }: { branchId: string | null }) {
+  const { t } = useI18n();
   const [asOf, setAsOf] = useState(() => new Date().toISOString().slice(0, 10));
   const { data, isLoading } = useQuery({
     queryKey: ["acct", "balance", branchId, asOf],
@@ -324,21 +344,21 @@ export function BalanceSheetTab({ branchId }: { branchId: string | null }) {
   });
   return (
     <div className="flex flex-col gap-4">
-      <Input type="date" className="w-44" value={asOf} onChange={(e) => setAsOf(e.target.value)} aria-label="Balance sheet as of" />
+      <Input type="date" className="w-44" value={asOf} onChange={(e) => setAsOf(e.target.value)} aria-label={t("crm.finance.balance.asOf")} />
       {isLoading || !data ? (
         <Skeleton className="h-48" />
       ) : (
         <div className="grid gap-4 md:grid-cols-2">
           <Card className="p-4">
-            <h3 className="mb-2 font-medium">Assets</h3>
+            <h3 className="mb-2 font-medium">{t("crm.finance.balance.assets")}</h3>
             {data.assets.map((a) => <Line key={a.label} {...a} />)}
-            <Line label="Total assets" amount={data.totalAssets} strong />
+            <Line label={t("crm.finance.balance.totalAssets")} amount={data.totalAssets} strong />
           </Card>
           <Card className="p-4">
-            <h3 className="mb-2 font-medium">Liabilities &amp; equity</h3>
+            <h3 className="mb-2 font-medium">{t("crm.finance.balance.liabilitiesEquity")}</h3>
             {data.liabilities.map((a) => <Line key={a.label} {...a} />)}
-            <Line label="Total liabilities" amount={data.totalLiabilities} strong />
-            <Line label="Owner's equity" amount={data.equity} strong />
+            <Line label={t("crm.finance.balance.totalLiabilities")} amount={data.totalLiabilities} strong />
+            <Line label={t("crm.finance.balance.equity")} amount={data.equity} strong />
           </Card>
           <p className="text-xs text-muted-foreground md:col-span-2">{data.note}</p>
         </div>

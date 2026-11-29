@@ -40,23 +40,25 @@ import {
   type RestaurantSettings,
 } from "@/hooks/use-settings";
 import { ApiError } from "@/lib/api";
+import { useI18n } from "@/lib/i18n/context";
 import { QueryError } from "@/components/ui/query-error";
 
 export default function SettingsPage() {
+  const { t } = useI18n();
   const { branchId } = useBranch();
   const { data, isLoading, isError, error, refetch, isFetching } = useSettings(branchId);
 
   return (
     <div className="flex flex-col gap-6">
       <div>
-        <h1 className="text-[32px] font-semibold tracking-tight text-foreground">Settings</h1>
-        <p className="text-sm text-muted-foreground">Restaurant, branch, and staff configuration</p>
+        <h1 className="text-[32px] font-semibold tracking-tight text-foreground">{t("set.title")}</h1>
+        <p className="text-sm text-muted-foreground">{t("set.subtitle")}</p>
       </div>
 
       <SettingsTabs />
 
       {isError ? (
-        <QueryError error={error} what="the settings" onRetry={() => void refetch()} retrying={isFetching} />
+        <QueryError error={error} what={t("set.queryErrorWhat")} onRetry={() => void refetch()} retrying={isFetching} />
       ) : isLoading || !data ? (
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
           <Skeleton className="h-72 rounded-xl" />
@@ -91,29 +93,24 @@ function OnlineOrdersCard({
   branchId: string | null;
   branch: { autoConfirmOrders: boolean; autoConfirmReservations: boolean };
 }) {
+  const { t } = useI18n();
   const update = useUpdateBranchSettings(branchId);
   const save = (dto: { autoConfirmOrders?: boolean; autoConfirmReservations?: boolean }) =>
     update.mutate(dto, {
-      onSuccess: () => toast.success("Saved"),
-      onError: (err) => toast.error(err instanceof Error ? err.message : "Could not save"),
+      onSuccess: () => toast.success(t("set.saved")),
+      onError: (err) => toast.error(err instanceof Error ? err.message : t("set.couldNotSave")),
     });
 
   return (
     <Card className="flex flex-col gap-4 p-6">
       <div>
-        <h2 className="text-[18px] font-medium text-foreground">Online orders &amp; table bookings</h2>
-        <p className="text-sm text-muted-foreground">
-          Choose whether orders and bookings from your website are accepted automatically or wait for
-          you to accept them. You can always cancel an order or booking from its window.
-        </p>
+        <h2 className="text-[18px] font-medium text-foreground">{t("set.onlineOrdersTitle")}</h2>
+        <p className="text-sm text-muted-foreground">{t("set.onlineOrdersHelp")}</p>
       </div>
       <div className="flex items-center justify-between gap-4 rounded-lg border border-border p-4">
         <div className="flex flex-col gap-0.5">
-          <Label htmlFor="auto-confirm-orders">Auto-confirm online orders</Label>
-          <p className="text-xs text-muted-foreground">
-            Off = each new order rings, then waits for you to Accept or Reject before it reaches the
-            kitchen. On = sent to the kitchen straight away.
-          </p>
+          <Label htmlFor="auto-confirm-orders">{t("set.autoConfirmOrders")}</Label>
+          <p className="text-xs text-muted-foreground">{t("set.autoConfirmOrdersHelp")}</p>
         </div>
         <Switch
           id="auto-confirm-orders"
@@ -124,10 +121,8 @@ function OnlineOrdersCard({
       </div>
       <div className="flex items-center justify-between gap-4 rounded-lg border border-border p-4">
         <div className="flex flex-col gap-0.5">
-          <Label htmlFor="auto-confirm-bookings">Auto-confirm table bookings</Label>
-          <p className="text-xs text-muted-foreground">
-            Off = new bookings wait for you to Accept. On = confirmed automatically.
-          </p>
+          <Label htmlFor="auto-confirm-bookings">{t("set.autoConfirmBookings")}</Label>
+          <p className="text-xs text-muted-foreground">{t("set.autoConfirmBookingsHelp")}</p>
         </div>
         <Switch
           id="auto-confirm-bookings"
@@ -141,24 +136,19 @@ function OnlineOrdersCard({
 }
 
 function NotificationSettingsCard() {
+  const { t } = useI18n();
   const [muted, toggleMuted] = useNotificationMute();
 
   return (
     <Card className="flex flex-col gap-4 p-6">
       <div>
-        <h2 className="text-[18px] font-medium text-foreground">Notifications</h2>
-        <p className="text-sm text-muted-foreground">
-          New orders, table reservations, and kitchen tickets on this device.
-        </p>
+        <h2 className="text-[18px] font-medium text-foreground">{t("set.notificationsTitle")}</h2>
+        <p className="text-sm text-muted-foreground">{t("set.notificationsHelp")}</p>
       </div>
       <div className="flex items-center justify-between gap-4 rounded-lg border border-border p-4">
         <div className="flex flex-col gap-0.5">
-          <Label htmlFor="notification-sound">Notification sound</Label>
-          <p className="text-xs text-muted-foreground">
-            Plays a chime for new orders, reservations, and kitchen display
-            tickets. This only affects this device/browser — mute the
-            kitchen display separately from the office if needed.
-          </p>
+          <Label htmlFor="notification-sound">{t("set.notificationSound")}</Label>
+          <p className="text-xs text-muted-foreground">{t("set.notificationSoundHelp")}</p>
         </div>
         <Switch
           id="notification-sound"
@@ -179,6 +169,7 @@ function GeneralSettingsForm({
   branch: BranchSettings;
   branchId: string | null;
 }) {
+  const { t } = useI18n();
   const [name, setName] = useState(restaurant.name);
   const [legalName, setLegalName] = useState(restaurant.legalName ?? "");
   const [logoUrl, setLogoUrl] = useState<string | null>(restaurant.logoUrl);
@@ -244,8 +235,8 @@ function GeneralSettingsForm({
         requireDiscountReason: requireReason,
       },
       {
-        onSuccess: () => saveToast.success("Restaurant details saved"),
-        onError: (err) => saveToast.error(err instanceof ApiError ? err.message : "Could not save"),
+        onSuccess: () => saveToast.success(t("set.restaurantSaved")),
+        onError: (err) => saveToast.error(err instanceof ApiError ? err.message : t("set.couldNotSave")),
       },
     );
   };
@@ -265,8 +256,8 @@ function GeneralSettingsForm({
         taxId: taxId || null,
       },
       {
-        onSuccess: () => toast.success("Branch details saved"),
-        onError: (err) => toast.error(err instanceof ApiError ? err.message : "Could not save"),
+        onSuccess: () => toast.success(t("set.branchSaved")),
+        onError: (err) => toast.error(err instanceof ApiError ? err.message : t("set.couldNotSave")),
       },
     );
   };
@@ -284,10 +275,10 @@ function GeneralSettingsForm({
   return (
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
       <Card className="flex flex-col gap-4 p-6">
-        <h2 className="text-[18px] font-medium text-foreground">Restaurant</h2>
+        <h2 className="text-[18px] font-medium text-foreground">{t("set.restaurantTitle")}</h2>
         <form onSubmit={onSubmitRestaurant} className="flex flex-col gap-4">
           <div className="flex flex-col gap-2">
-            <Label>Logo</Label>
+            <Label>{t("set.logo")}</Label>
             <div className="flex items-center gap-4">
               <input
                 ref={logoInputRef}
@@ -300,7 +291,7 @@ function GeneralSettingsForm({
                   uploadLogo.mutate(file, {
                     onSuccess: (res) => setLogoUrl(res.url),
                     onError: (err) =>
-                      toast.error(err instanceof ApiError ? err.message : "Could not upload logo"),
+                      toast.error(err instanceof ApiError ? err.message : t("set.couldNotUploadLogo")),
                   });
                 }}
               />
@@ -315,7 +306,7 @@ function GeneralSettingsForm({
                       if (logoInputRef.current) logoInputRef.current.value = "";
                     }}
                     className="absolute right-0.5 top-0.5 flex h-5 w-5 items-center justify-center rounded-full bg-background/80 text-foreground"
-                    aria-label="Remove logo"
+                    aria-label={t("set.removeLogo")}
                   >
                     <X className="h-3 w-3" />
                   </button>
@@ -329,18 +320,15 @@ function GeneralSettingsForm({
                 >
                   <ImagePlus className="h-4 w-4" />
                   <span className="text-[10px]">
-                    {uploadLogo.isPending ? "Uploading…" : "Upload"}
+                    {uploadLogo.isPending ? t("set.uploading") : t("set.upload")}
                   </span>
                 </button>
               )}
-              <p className="text-xs text-muted-foreground">
-                Shows in the app sidebar and login screen instead of the OrderRestro mark.
-                Square, at least 256×256px, PNG with a transparent background works best.
-              </p>
+              <p className="text-xs text-muted-foreground">{t("set.logoHelp")}</p>
             </div>
           </div>
           <div className="flex flex-col gap-2">
-            <Label htmlFor="r-name">Name</Label>
+            <Label htmlFor="r-name">{t("set.name")}</Label>
             <Input
               id="r-name"
               value={name}
@@ -353,12 +341,12 @@ function GeneralSettingsForm({
             </p>
           </div>
           <div className="flex flex-col gap-2">
-            <Label htmlFor="r-legal">Legal name</Label>
+            <Label htmlFor="r-legal">{t("set.legalName")}</Label>
             <Input id="r-legal" value={legalName} onChange={(e) => setLegalName(e.target.value)} />
           </div>
           <div className="grid grid-cols-2 gap-4">
             <div className="flex flex-col gap-2">
-              <Label htmlFor="r-currency">Currency</Label>
+              <Label htmlFor="r-currency">{t("set.currency")}</Label>
               <Input
                 id="r-currency"
                 value={currency}
@@ -368,20 +356,18 @@ function GeneralSettingsForm({
               />
             </div>
             <div className="flex flex-col gap-2">
-              <Label htmlFor="r-timezone">Timezone</Label>
+              <Label htmlFor="r-timezone">{t("set.timezone")}</Label>
               <Input id="r-timezone" value={timezone} onChange={(e) => setTimezone(e.target.value)} required />
             </div>
           </div>
 
           <div className="flex flex-col gap-2 border-t border-border pt-4">
-            <h3 className="text-sm font-medium text-foreground">Loyalty program</h3>
-            <p className="text-xs text-muted-foreground">
-              How customers earn and redeem points at checkout.
-            </p>
+            <h3 className="text-sm font-medium text-foreground">{t("set.loyaltyTitle")}</h3>
+            <p className="text-xs text-muted-foreground">{t("set.loyaltyHelp")}</p>
           </div>
           <div className="grid grid-cols-2 gap-4">
             <div className="flex flex-col gap-2">
-              <Label htmlFor="r-loyalty-earn">Earn 1 point per</Label>
+              <Label htmlFor="r-loyalty-earn">{t("set.loyaltyEarnPer")}</Label>
               <div className="flex items-center gap-2">
                 <span className="text-sm text-muted-foreground">{currency}</span>
                 <Input
@@ -396,7 +382,7 @@ function GeneralSettingsForm({
               </div>
             </div>
             <div className="flex flex-col gap-2">
-              <Label htmlFor="r-loyalty-value">1 point redeems for</Label>
+              <Label htmlFor="r-loyalty-value">{t("set.loyaltyPointValue")}</Label>
               <div className="flex items-center gap-2">
                 <span className="text-sm text-muted-foreground">{currency}</span>
                 <Input
@@ -415,23 +401,19 @@ function GeneralSettingsForm({
           <div className="flex flex-col gap-3 rounded-lg border border-border p-4">
             <div className="flex items-start justify-between gap-3">
               <div>
-                <h3 className="text-sm font-medium text-foreground">Referral rewards</h3>
-                <p className="text-xs text-muted-foreground">
-                  Customers share a dish or their personal link. Points are paid only after the new customer&apos;s
-                  first purchase is paid. Points are worth the &ldquo;1 point redeems for&rdquo; amount above
-                  (for 100 points = {currency} 10, enter 0.10).
-                </p>
+                <h3 className="text-sm font-medium text-foreground">{t("set.referralTitle")}</h3>
+                <p className="text-xs text-muted-foreground">{t("set.referralHelp", { currency })}</p>
               </div>
               <Switch
                 id="r-referral-enabled"
-                aria-label="Enable referral rewards"
+                aria-label={t("set.enableReferral")}
                 checked={referralEnabled}
                 onCheckedChange={setReferralEnabled}
               />
             </div>
             <div className="grid grid-cols-2 gap-4">
               <div className="flex flex-col gap-2">
-                <Label htmlFor="r-referral-sharer">Points for the customer who shares</Label>
+                <Label htmlFor="r-referral-sharer">{t("set.referralSharerPoints")}</Label>
                 <Input
                   id="r-referral-sharer"
                   type="number"
@@ -443,7 +425,7 @@ function GeneralSettingsForm({
                 />
               </div>
               <div className="flex flex-col gap-2">
-                <Label htmlFor="r-referral-referred">Points for the new customer</Label>
+                <Label htmlFor="r-referral-referred">{t("set.referralReferredPoints")}</Label>
                 <Input
                   id="r-referral-referred"
                   type="number"
@@ -456,7 +438,7 @@ function GeneralSettingsForm({
               </div>
             </div>
             <div className="flex flex-col gap-2">
-              <Label htmlFor="r-referral-min">Minimum food value of the first order for rewards ({currency})</Label>
+              <Label htmlFor="r-referral-min">{t("set.referralMinPurchase", { currency })}</Label>
               <Input
                 id="r-referral-min"
                 type="number"
@@ -471,39 +453,36 @@ function GeneralSettingsForm({
 
           <div className="flex flex-col gap-3 rounded-lg border border-border p-4">
             <div>
-              <h3 className="text-sm font-medium text-foreground">Website food prices</h3>
-              <p className="text-xs text-muted-foreground">
-                Make every dish cheaper or costlier for customers ordering on your website, by a percentage or a fixed
-                amount. In-restaurant, POS and marketplace prices do not change. Leave at 0 for no change.
-              </p>
+              <h3 className="text-sm font-medium text-foreground">{t("set.websitePricesTitle")}</h3>
+              <p className="text-xs text-muted-foreground">{t("set.websitePricesHelp")}</p>
             </div>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
               <div className="flex flex-col gap-2">
-                <Label htmlFor="r-adjust-dir">Make prices</Label>
+                <Label htmlFor="r-adjust-dir">{t("set.makePrices")}</Label>
                 <select
                   id="r-adjust-dir"
                   className="h-10 rounded-md border border-input bg-background px-3 text-sm"
                   value={adjustDir}
                   onChange={(e) => setAdjustDir(e.target.value as "cheaper" | "costlier")}
                 >
-                  <option value="cheaper">Cheaper</option>
-                  <option value="costlier">Costlier</option>
+                  <option value="cheaper">{t("set.cheaper")}</option>
+                  <option value="costlier">{t("set.costlier")}</option>
                 </select>
               </div>
               <div className="flex flex-col gap-2">
-                <Label htmlFor="r-adjust-kind">By</Label>
+                <Label htmlFor="r-adjust-kind">{t("set.by")}</Label>
                 <select
                   id="r-adjust-kind"
                   className="h-10 rounded-md border border-input bg-background px-3 text-sm"
                   value={adjustKind}
                   onChange={(e) => setAdjustKind(e.target.value as "PERCENT" | "AMOUNT")}
                 >
-                  <option value="PERCENT">Percentage (%)</option>
-                  <option value="AMOUNT">Amount ({currency} per dish)</option>
+                  <option value="PERCENT">{t("set.adjustPercent")}</option>
+                  <option value="AMOUNT">{t("set.adjustAmount", { currency })}</option>
                 </select>
               </div>
               <div className="flex flex-col gap-2">
-                <Label htmlFor="r-adjust-value">{adjustKind === "PERCENT" ? "Percent" : `Amount (${currency})`}</Label>
+                <Label htmlFor="r-adjust-value">{adjustKind === "PERCENT" ? t("set.percent") : t("set.amountCurrency", { currency })}</Label>
                 <Input
                   id="r-adjust-value"
                   type="number"
@@ -516,20 +495,23 @@ function GeneralSettingsForm({
             </div>
             <p className="text-xs text-muted-foreground" aria-live="polite">
               {Number(adjustValue) > 0
-                ? `A ${currency} 100 dish will cost ${currency} ${Math.max(
-                    Math.round(
-                      (adjustKind === "PERCENT"
-                        ? 100 * (1 + ((adjustDir === "cheaper" ? -1 : 1) * Number(adjustValue)) / 100)
-                        : 100 + (adjustDir === "cheaper" ? -1 : 1) * Number(adjustValue)) * 100,
-                    ) / 100,
-                    0,
-                  )} on the website.`
-                : "No change to website prices."}
+                ? t("set.adjustPreview", {
+                    currency,
+                    amount: Math.max(
+                      Math.round(
+                        (adjustKind === "PERCENT"
+                          ? 100 * (1 + ((adjustDir === "cheaper" ? -1 : 1) * Number(adjustValue)) / 100)
+                          : 100 + (adjustDir === "cheaper" ? -1 : 1) * Number(adjustValue)) * 100,
+                      ) / 100,
+                      0,
+                    ),
+                  })
+                : t("set.noPriceChange")}
             </p>
           </div>
 
           <div className="flex flex-col gap-2">
-            <Label htmlFor="r-online-min">Smallest online order accepted ({currency}, 0 = no minimum)</Label>
+            <Label htmlFor="r-online-min">{t("set.onlineMinOrder", { currency })}</Label>
             <Input
               id="r-online-min"
               type="number"
@@ -538,15 +520,12 @@ function GeneralSettingsForm({
               value={onlineMinOrder}
               onChange={(e) => setOnlineMinOrder(e.target.value)}
             />
-            <p className="text-xs text-muted-foreground">
-              Orders from your website or the API below this amount are refused. Marketplace orders (Zomato, Swiggy)
-              and table QR orders are not affected.
-            </p>
+            <p className="text-xs text-muted-foreground">{t("set.onlineMinOrderHelp")}</p>
           </div>
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="flex flex-col gap-2">
-              <Label htmlFor="r-max-discount">Highest cashier discount (%)</Label>
+              <Label htmlFor="r-max-discount">{t("set.maxDiscount")}</Label>
               <Input
                 id="r-max-discount"
                 type="number"
@@ -556,9 +535,7 @@ function GeneralSettingsForm({
                 value={maxDiscount}
                 onChange={(e) => setMaxDiscount(e.target.value)}
               />
-              <p className="text-xs text-muted-foreground">
-                100 means no limit. Owners, administrators and roles with “Discount Above the Cashier Limit” can go higher.
-              </p>
+              <p className="text-xs text-muted-foreground">{t("set.maxDiscountHelp")}</p>
             </div>
             <label className="flex items-start gap-2 text-sm sm:pt-7">
               <input
@@ -567,13 +544,13 @@ function GeneralSettingsForm({
                 checked={requireReason}
                 onChange={(e) => setRequireReason(e.target.checked)}
               />
-              Require a reason for every discount
+              {t("set.requireDiscountReason")}
             </label>
           </div>
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="flex flex-col gap-2">
-              <Label htmlFor="r-upi">UPI id (for QR payments)</Label>
+              <Label htmlFor="r-upi">{t("set.upiId")}</Label>
               <Input
                 id="r-upi"
                 value={upiVpa}
@@ -581,12 +558,10 @@ function GeneralSettingsForm({
                 placeholder="yourshop@okbank"
                 autoComplete="off"
               />
-              <p className="text-xs text-muted-foreground">
-                Shown as a scannable QR at checkout and on the customer display, with the exact bill amount filled in.
-              </p>
+              <p className="text-xs text-muted-foreground">{t("set.upiIdHelp")}</p>
             </div>
             <div className="flex flex-col gap-2">
-              <Label htmlFor="r-upi-name">UPI payee name</Label>
+              <Label htmlFor="r-upi-name">{t("set.upiPayeeName")}</Label>
               <Input
                 id="r-upi-name"
                 value={upiPayeeName}
@@ -599,42 +574,40 @@ function GeneralSettingsForm({
 
           <StatusNote note={saveNote} onClear={clearSaveNote} />
           <Button type="submit" disabled={updateRestaurant.isPending} className="self-start">
-            {updateRestaurant.isPending ? "Saving…" : "Save restaurant"}
+            {updateRestaurant.isPending ? t("set.saving") : t("set.saveRestaurant")}
           </Button>
         </form>
       </Card>
 
       <Card className="flex flex-col gap-4 p-6">
-        <h2 className="text-[18px] font-medium text-foreground">This branch</h2>
+        <h2 className="text-[18px] font-medium text-foreground">{t("set.branchTitle")}</h2>
         <form onSubmit={onSubmitBranch} className="flex flex-col gap-4">
           <div className="flex flex-col gap-2">
-            <Label htmlFor="b-name">Branch name</Label>
+            <Label htmlFor="b-name">{t("set.branchName")}</Label>
             <Input id="b-name" value={branchName} onChange={(e) => setBranchName(e.target.value)} required />
           </div>
           <div className="flex flex-col gap-2">
-            <Label htmlFor="b-address">Address</Label>
+            <Label htmlFor="b-address">{t("set.address")}</Label>
             <Input id="b-address" value={address} onChange={(e) => setAddress(e.target.value)} />
           </div>
           <div className="grid grid-cols-2 gap-4">
             <div className="flex flex-col gap-2">
-              <Label htmlFor="b-phone">Phone</Label>
+              <Label htmlFor="b-phone">{t("set.phone")}</Label>
               <Input id="b-phone" value={phone} onChange={(e) => setPhone(e.target.value)} />
             </div>
             <div className="flex flex-col gap-2">
-              <Label htmlFor="b-gst">GST number (legacy)</Label>
+              <Label htmlFor="b-gst">{t("set.gstNumberLegacy")}</Label>
               <Input id="b-gst" value={gstNumber} onChange={(e) => setGstNumber(e.target.value)} />
             </div>
           </div>
 
           <div className="flex flex-col gap-2 border-t border-border pt-4">
-            <h3 className="text-sm font-medium text-foreground">Tax</h3>
-            <p className="text-xs text-muted-foreground">
-              Picks how menu prices and receipts handle tax for this branch.
-            </p>
+            <h3 className="text-sm font-medium text-foreground">{t("set.taxTitle")}</h3>
+            <p className="text-xs text-muted-foreground">{t("set.taxHelp")}</p>
           </div>
           <div className="grid grid-cols-2 gap-4">
             <div className="flex flex-col gap-2">
-              <Label htmlFor="b-tax-regime">Region / regime</Label>
+              <Label htmlFor="b-tax-regime">{t("set.taxRegime")}</Label>
               <Select value={taxRegime} onValueChange={onRegimeChange}>
                 <SelectTrigger id="b-tax-regime">
                   <SelectValue />
@@ -649,24 +622,24 @@ function GeneralSettingsForm({
               </Select>
             </div>
             <div className="flex flex-col gap-2">
-              <Label htmlFor="b-tax-mode">Menu prices are</Label>
+              <Label htmlFor="b-tax-mode">{t("set.menuPricesAre")}</Label>
               <Select value={taxMode} onValueChange={(v) => setTaxMode(v as TaxMode)}>
                 <SelectTrigger id="b-tax-mode">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="INCLUSIVE">Tax-inclusive</SelectItem>
-                  <SelectItem value="EXCLUSIVE">Tax-exclusive (tax added at checkout)</SelectItem>
+                  <SelectItem value="INCLUSIVE">{t("set.taxInclusive")}</SelectItem>
+                  <SelectItem value="EXCLUSIVE">{t("set.taxExclusive")}</SelectItem>
                 </SelectContent>
               </Select>
             </div>
           </div>
           <p className="text-xs text-muted-foreground">
-            {preset.exampleRates} — set the exact rate per menu item under Menu.
+            {t("set.exampleRates", { rates: t(`set.rates.${taxRegime}`) })}
           </p>
           <div className="grid grid-cols-2 gap-4">
             <div className="flex flex-col gap-2">
-              <Label htmlFor="b-country">Country code</Label>
+              <Label htmlFor="b-country">{t("set.countryCode")}</Label>
               <Input
                 id="b-country"
                 value={country}
@@ -675,12 +648,12 @@ function GeneralSettingsForm({
               />
             </div>
             <div className="flex flex-col gap-2">
-              <Label htmlFor="b-tax-id">{TAX_REGIME_PRESETS[taxRegime].taxIdLabel}</Label>
+              <Label htmlFor="b-tax-id">{t(`set.taxIdLabel.${taxRegime}`)}</Label>
               <Input id="b-tax-id" value={taxId} onChange={(e) => setTaxId(e.target.value)} />
             </div>
           </div>
           <div className="flex flex-col gap-2">
-            <Label htmlFor="b-tax-label">Receipt label override (optional)</Label>
+            <Label htmlFor="b-tax-label">{t("set.taxLabelOverride")}</Label>
             <Input
               id="b-tax-label"
               value={taxLabel}
@@ -690,14 +663,13 @@ function GeneralSettingsForm({
           </div>
 
           <Button type="submit" disabled={updateBranch.isPending} className="self-start">
-            {updateBranch.isPending ? "Saving…" : "Save branch"}
+            {updateBranch.isPending ? t("set.saving") : t("set.saveBranch")}
           </Button>
         </form>
       </Card>
 
       <p className="text-xs text-muted-foreground">
-        Nodedr OrderRestro is free software under the GNU AGPL-3.0. The source code of the version
-        you are using is available to every user of this service at{" "}
+        {t("set.licenseNote")}{" "}
         <a
           className="underline"
           href="https://github.com/Raktim94/nodedr-restaurant-pos"

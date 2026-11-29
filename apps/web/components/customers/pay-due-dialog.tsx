@@ -4,6 +4,7 @@ import { CheckoutPanel } from "@/components/pos/checkout-panel";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useOpenOrders } from "@/hooks/use-orders";
+import { useI18n } from "@/lib/i18n/context";
 
 /** Records a later payment against one specific outstanding bill, through the normal checkout (same checks, same retry safety). */
 export function PayDueDialog({
@@ -17,22 +18,25 @@ export function PayDueDialog({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
+  const { t } = useI18n();
   const { data: orders, isLoading } = useOpenOrders(open ? branchId : null);
   const order = orders?.find((o) => o.id === orderId);
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>Record a payment{order ? ` for bill #${order.orderNumber}` : ""}</DialogTitle>
+          <DialogTitle>
+            {order ? t("crm.payDue.titleForBill", { number: order.orderNumber }) : t("crm.payDue.title")}
+          </DialogTitle>
           <DialogDescription>
-            Enter what the customer is paying now. Anything left stays on their account.
+            {t("crm.payDue.description")}
           </DialogDescription>
         </DialogHeader>
         {isLoading ? (
           <Skeleton className="h-64 rounded-xl" />
         ) : !order ? (
           <p className="py-6 text-center text-sm text-muted-foreground">
-            This bill is no longer open. It may have been paid or cancelled from another till.
+            {t("crm.payDue.closed")}
           </p>
         ) : (
           <CheckoutPanel

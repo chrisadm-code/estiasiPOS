@@ -18,10 +18,11 @@ import {
   useTestSync,
 } from "@/hooks/use-sync";
 import { ApiError } from "@/lib/api";
-
-const errMsg = (e: unknown, fallback: string) => (e instanceof ApiError ? e.message : fallback);
+import { useI18n } from "@/lib/i18n/context";
 
 export default function SyncSettingsPage() {
+  const { t } = useI18n();
+  const errMsg = (e: unknown, fallback: string) => (e instanceof ApiError ? e.message : fallback);
   const { data, isLoading, isError, error, refetch, isFetching } = useSyncStatus();
   const test = useTestSync();
   const enable = useEnableSync();
@@ -36,19 +37,17 @@ export default function SyncSettingsPage() {
   const connect = () => {
     if (
       mode === "adopt" &&
-      !window.confirm(
-        "This PC's current data will be replaced by the server's data, and you will be signed out. Sign in again with an account from the server. Continue?",
-      )
+      !window.confirm(t("set.sync.adoptConfirm"))
     )
       return;
     enable.mutate(
       { ...conn, mode },
       {
         onSuccess: () => {
-          toast.success("Connected — syncing. Sign in again if you are asked to.");
+          toast.success(t("set.sync.connected"));
           setApiKey("");
         },
-        onError: (e) => toast.error(errMsg(e, "Could not connect")),
+        onError: (e) => toast.error(errMsg(e, t("set.sync.couldNotConnect"))),
       },
     );
   };
@@ -59,38 +58,34 @@ export default function SyncSettingsPage() {
 
       <Card className="flex flex-col gap-4 p-6">
         <div>
-          <h2 className="text-base font-medium">Server sync</h2>
-          <p className="text-sm text-muted-foreground">
-            Keep this PC and your central server in step, both ways. Work continues offline and
-            catches up when the connection returns. Newest edit wins.
-          </p>
+          <h2 className="text-base font-medium">{t("set.sync.title")}</h2>
+          <p className="text-sm text-muted-foreground">{t("set.sync.help")}</p>
         </div>
 
         {isError ? (
-          <QueryError error={error} what="sync status" onRetry={() => void refetch()} retrying={isFetching} />
+          <QueryError error={error} what={t("set.sync.queryWhat")} onRetry={() => void refetch()} retrying={isFetching} />
         ) : isLoading || !data ? (
           <Skeleton className="h-24 w-full" />
         ) : data.role === "server" ? (
           <p className="text-sm text-muted-foreground">
-            This installation is the sync server. Other PCs connect to it with the sync key set in
-            its <code>SYNC_API_KEY</code> setting.
+            {t("set.sync.isServerBefore")} <code>SYNC_API_KEY</code> {t("set.sync.isServerAfter")}
           </p>
         ) : data.enabled ? (
           <div className="flex flex-col gap-3">
             <div className="flex flex-wrap items-center gap-2 text-sm">
               <Badge variant={data.lastError ? "destructive" : "secondary"}>
-                {data.lastError ? "Not connected" : "Connected"}
+                {data.lastError ? t("set.sync.notConnected") : t("set.sync.connectedShort")}
               </Badge>
               <span className="text-muted-foreground">{data.serverUrl}</span>
             </div>
             <p className="text-sm text-muted-foreground">
-              Last synced: {data.lastSyncAt ? new Date(data.lastSyncAt).toLocaleString() : "never"}
-              {" · "}waiting to upload: {data.pendingChanges}
+              {t("set.sync.lastSynced", { when: data.lastSyncAt ? new Date(data.lastSyncAt).toLocaleString() : t("set.never") })}
+              {" · "}{t("set.sync.waitingUpload", { count: data.pendingChanges })}
             </p>
             {data.lastError && <p className="text-sm text-destructive">{data.lastError}</p>}
             {data.conflicts.length > 0 && (
               <details className="text-sm">
-                <summary>{data.conflicts.length} change(s) could not be applied</summary>
+                <summary>{t("set.sync.conflicts", { count: data.conflicts.length })}</summary>
                 <ul className="mt-2 list-disc pl-5 text-muted-foreground">
                   {data.conflicts.slice(0, 10).map((c, i) => (
                     <li key={i}>
@@ -106,27 +101,27 @@ export default function SyncSettingsPage() {
                 disabled={syncNow.isPending}
                 onClick={() =>
                   syncNow.mutate(undefined, {
-                    onSuccess: (r) => toast.success(`Synced: ${r.pulled} down, ${r.pushed} up`),
-                    onError: (e) => toast.error(errMsg(e, "Sync failed")),
+                    onSuccess: (r) => toast.success(t("set.sync.synced", { pulled: r.pulled, pushed: r.pushed })),
+                    onError: (e) => toast.error(errMsg(e, t("set.sync.failed"))),
                   })
                 }
               >
-                {syncNow.isPending ? "Syncing…" : "Sync now"}
+                {syncNow.isPending ? t("set.sync.syncing") : t("set.sync.syncNow")}
               </Button>
               <Button
                 size="sm"
                 variant="outline"
                 disabled={disable.isPending}
-                onClick={() => disable.mutate(undefined, { onSuccess: () => toast.success("Sync turned off") })}
+                onClick={() => disable.mutate(undefined, { onSuccess: () => toast.success(t("set.sync.turnedOff")) })}
               >
-                Turn off
+                {t("set.sync.turnOff")}
               </Button>
             </div>
           </div>
         ) : (
           <div className="flex max-w-xl flex-col gap-4">
             <div className="flex flex-col gap-1.5">
-              <Label htmlFor="sync-url">Server address</Label>
+              <Label htmlFor="sync-url">{t("set.sync.serverAddress")}</Label>
               <Input
                 id="sync-url"
                 placeholder="https://orders.example.com"
@@ -135,7 +130,7 @@ export default function SyncSettingsPage() {
               />
             </div>
             <div className="flex flex-col gap-1.5">
-              <Label htmlFor="sync-key">Sync key</Label>
+              <Label htmlFor="sync-key">{t("set.sync.syncKey")}</Label>
               <Input
                 id="sync-key"
                 type="password"
@@ -145,23 +140,19 @@ export default function SyncSettingsPage() {
               />
             </div>
             <fieldset className="flex flex-col gap-2 text-sm">
-              <legend className="mb-1 font-medium">First sync</legend>
+              <legend className="mb-1 font-medium">{t("set.sync.firstSync")}</legend>
               <label className="flex items-start gap-2">
                 <input type="radio" checked={mode === "adopt"} onChange={() => setMode("adopt")} />
                 <span>
-                  Use the server&apos;s data
-                  <span className="block text-muted-foreground">
-                    Replaces this PC&apos;s data. Pick this for a new PC.
-                  </span>
+                  {t("set.sync.useServerData")}
+                  <span className="block text-muted-foreground">{t("set.sync.useServerDataHelp")}</span>
                 </span>
               </label>
               <label className="flex items-start gap-2">
                 <input type="radio" checked={mode === "merge"} onChange={() => setMode("merge")} />
                 <span>
-                  Merge both
-                  <span className="block text-muted-foreground">
-                    Keeps this PC&apos;s data and adds it to the server.
-                  </span>
+                  {t("set.sync.mergeBoth")}
+                  <span className="block text-muted-foreground">{t("set.sync.mergeBothHelp")}</span>
                 </span>
               </label>
             </fieldset>
@@ -172,19 +163,19 @@ export default function SyncSettingsPage() {
                 disabled={!conn.serverUrl || !conn.apiKey || test.isPending}
                 onClick={() =>
                   test.mutate(conn, {
-                    onSuccess: () => toast.success("Server reachable, key accepted"),
-                    onError: (e) => toast.error(errMsg(e, "Could not reach the server")),
+                    onSuccess: () => toast.success(t("set.sync.testOk")),
+                    onError: (e) => toast.error(errMsg(e, t("set.sync.testFailed"))),
                   })
                 }
               >
-                {test.isPending ? "Testing…" : "Test connection"}
+                {test.isPending ? t("set.sync.testing") : t("set.int.testConnection")}
               </Button>
               <Button
                 size="sm"
                 disabled={!conn.serverUrl || !conn.apiKey || enable.isPending}
                 onClick={connect}
               >
-                {enable.isPending ? "Connecting…" : "Connect & sync"}
+                {enable.isPending ? t("set.sync.connecting") : t("set.sync.connectSync")}
               </Button>
             </div>
           </div>

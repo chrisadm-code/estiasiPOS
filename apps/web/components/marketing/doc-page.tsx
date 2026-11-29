@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { Logo } from "@/components/layout/logo";
+import { useI18n } from "@/lib/i18n/context";
 
 export function DocPage({
   title,
@@ -11,6 +12,7 @@ export function DocPage({
   updated: string;
   children: ReactNode;
 }) {
+  const { t } = useI18n();
   return (
     <div className="flex min-h-full flex-col">
       <header className="border-b border-border/60 px-4 py-4 sm:px-6">
@@ -20,14 +22,14 @@ export function DocPage({
             <span className="text-sm font-semibold text-foreground">OrderRestro</span>
           </Link>
           <Link href="/" className="text-sm text-muted-foreground hover:text-foreground">
-            &larr; Back to home
+            &larr; {t("crm.mk.doc.backHome")}
           </Link>
         </div>
       </header>
 
       <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-14 sm:px-6">
         <h1 className="text-3xl font-semibold tracking-tight text-foreground">{title}</h1>
-        <p className="mt-2 text-sm text-muted-foreground">Last updated {updated}</p>
+        <p className="mt-2 text-sm text-muted-foreground">{t("crm.mk.doc.lastUpdated", { date: updated })}</p>
         <div className="mt-10 flex flex-col gap-10">{children}</div>
       </main>
     </div>

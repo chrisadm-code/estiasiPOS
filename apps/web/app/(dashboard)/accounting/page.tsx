@@ -20,13 +20,23 @@ import {
 import { useBranch } from "@/hooks/use-branch";
 import { ApiError } from "@/lib/api";
 import { formatCurrency } from "@/lib/format";
+import { useI18n } from "@/lib/i18n/context";
 import { cn } from "@/lib/utils";
 import { BalanceSheetTab, BankTab, BudgetsTab } from "@/components/accounting/finance-tabs";
 
 const iso = (d: Date) => d.toISOString().slice(0, 10);
-const errMsg = (e: unknown) => (e instanceof ApiError ? e.message : "Something went wrong");
 const TABS = ["expenses", "cash close", "profit & loss", "balance sheet", "budgets", "bank", "gst", "branches"] as const;
 type Tab = (typeof TABS)[number];
+const TAB_LABEL_KEY: Record<Tab, string> = {
+  expenses: "crm.accounting.tab.expenses",
+  "cash close": "crm.accounting.tab.cashClose",
+  "profit & loss": "crm.accounting.tab.profitLoss",
+  "balance sheet": "crm.accounting.tab.balanceSheet",
+  budgets: "crm.accounting.tab.budgets",
+  bank: "crm.accounting.tab.bank",
+  gst: "crm.accounting.tab.gst",
+  branches: "crm.accounting.tab.branches",
+};
 
 function monthRange() {
   const now = new Date();
@@ -61,6 +71,8 @@ function Row({ label, value, strong }: { label: string; value: string; strong?: 
 }
 
 function Expenses({ branchId }: { branchId: string | null }) {
+  const { t } = useI18n();
+  const errMsg = (e: unknown) => (e instanceof ApiError ? e.message : t("crm.common.somethingWentWrong"));
   const [range, setRange] = useState(monthRange);
   const { data, isLoading } = useExpenses(branchId, range.from, range.to);
   const { addExpense, deleteExpense } = useAccountingActions(branchId);
@@ -71,12 +83,12 @@ function Expenses({ branchId }: { branchId: string | null }) {
   const submit = (e?: { preventDefault: () => void }) => {
     e?.preventDefault();
     const amount = Number(f.amount);
-    if (!f.category.trim() || !(amount > 0)) return show("error", "Enter a category and an amount");
+    if (!f.category.trim() || !(amount > 0)) return show("error", t("crm.accounting.expenses.missingFields"));
     addExpense.mutate(
       { spentOn: f.spentOn, category: f.category.trim(), amount, note: f.note || undefined, paidFromCash: f.paidFromCash },
       {
         onSuccess: () => {
-          show("success", `Expense of ${formatCurrency(amount)} added.`);
+          show("success", t("crm.accounting.expenses.added", { amount: formatCurrency(amount) }));
           setF({ ...f, category: "", amount: "", note: "" });
         },
         onError: (e) => show("error", errMsg(e)),
@@ -87,16 +99,16 @@ function Expenses({ branchId }: { branchId: string | null }) {
   return (
     <div className="flex flex-col gap-4">
       <form onSubmit={submit} className="grid gap-3 rounded-xl bg-card p-4 ring-1 ring-foreground/10 sm:grid-cols-2 lg:grid-cols-5">
-        <Input aria-label="Expense date" type="date" value={f.spentOn} onChange={(e) => setF({ ...f, spentOn: e.target.value })} />
-        <Input aria-label="Expense category" placeholder="Category (Rent, Supplies…)" value={f.category} onChange={(e) => setF({ ...f, category: e.target.value })} />
-        <Input aria-label="Expense amount" placeholder="Amount" inputMode="decimal" value={f.amount} onChange={(e) => setF({ ...f, amount: e.target.value })} />
-        <Input aria-label="Expense note" placeholder="Note" value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} />
+        <Input aria-label={t("crm.accounting.expenses.dateAria")} type="date" value={f.spentOn} onChange={(e) => setF({ ...f, spentOn: e.target.value })} />
+        <Input aria-label={t("crm.accounting.expenses.categoryAria")} placeholder={t("crm.accounting.expenses.categoryPlaceholder")} value={f.category} onChange={(e) => setF({ ...f, category: e.target.value })} />
+        <Input aria-label={t("crm.accounting.expenses.amountAria")} placeholder={t("crm.accounting.expenses.amountPlaceholder")} inputMode="decimal" value={f.amount} onChange={(e) => setF({ ...f, amount: e.target.value })} />
+        <Input aria-label={t("crm.accounting.expenses.noteAria")} placeholder={t("crm.accounting.expenses.notePlaceholder")} value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} />
         <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" checked={f.paidFromCash} onChange={(e) => setF({ ...f, paidFromCash: e.target.checked })} />
-          Paid from till
+          {t("crm.accounting.expenses.paidFromTill")}
         </label>
         <div className="sm:col-span-2 lg:col-span-5">
-          <Button type="submit" disabled={addExpense.isPending}>Add expense</Button>
+          <Button type="submit" disabled={addExpense.isPending}>{t("crm.accounting.expenses.add")}</Button>
         </div>
         <div className="sm:col-span-2 lg:col-span-5"><StatusNote note={status} onClear={clear} /></div>
       </form>
@@ -110,23 +122,23 @@ function Expenses({ branchId }: { branchId: string | null }) {
               <div key={e.id} className="flex items-center justify-between gap-3 px-4 py-2.5 text-sm">
                 <span>
                   <span className="font-medium text-foreground">{e.category}</span>
-                  <span className="text-muted-foreground"> · {e.spentOn.slice(0, 10)}{e.note && ` · ${e.note}`}{e.paidFromCash && " · till"}</span>
+                  <span className="text-muted-foreground"> · {e.spentOn.slice(0, 10)}{e.note && ` · ${e.note}`}{e.paidFromCash && ` · ${t("crm.accounting.expenses.till")}`}</span>
                 </span>
                 <span className="flex items-center gap-3">
                   {formatCurrency(e.amount)}
                   <Button size="sm" variant="outline" onClick={() => deleteExpense.mutate(e.id, { onError: (err) => toast.error(errMsg(err)) })}>
-                    Delete
+                    {t("crm.common.delete")}
                   </Button>
                 </span>
               </div>
             ))}
             <div className="flex justify-between px-4 py-2.5 text-sm font-semibold">
-              <span>Total</span>
+              <span>{t("crm.common.total")}</span>
               <span>{formatCurrency(total)}</span>
             </div>
           </>
         ) : (
-          <p className="p-6 text-center text-sm text-muted-foreground">No expenses in this range.</p>
+          <p className="p-6 text-center text-sm text-muted-foreground">{t("crm.accounting.expenses.empty")}</p>
         )}
       </Card>
     </div>
@@ -134,6 +146,8 @@ function Expenses({ branchId }: { branchId: string | null }) {
 }
 
 function CashClose({ branchId }: { branchId: string | null }) {
+  const { t } = useI18n();
+  const errMsg = (e: unknown) => (e instanceof ApiError ? e.message : t("crm.common.somethingWentWrong"));
   const [date, setDate] = useState(() => iso(new Date()));
   const [floor, setFloor] = useState("0");
   const [counted, setCounted] = useState("");
@@ -150,36 +164,40 @@ function CashClose({ branchId }: { branchId: string | null }) {
       <Card className="flex flex-col gap-3 p-4">
         <div className="flex flex-wrap gap-3">
           <Input type="date" className="w-40" value={date} onChange={(e) => setDate(e.target.value)} />
-          <Input className="w-40" inputMode="decimal" placeholder="Opening float" value={floor} onChange={(e) => setFloor(e.target.value)} />
+          <Input className="w-40" inputMode="decimal" placeholder={t("crm.accounting.close.openingFloatPlaceholder")} value={floor} onChange={(e) => setFloor(e.target.value)} />
         </div>
         {preview && (
           <div>
-            <Row label="Opening float" value={formatCurrency(preview.openingFloat)} />
-            <Row label="Cash sales (net of cash refunds)" value={formatCurrency(preview.cashSales)} />
-            <Row label="Cash expenses" value={`− ${formatCurrency(preview.cashExpenses)}`} />
-            <Row strong label="Expected in till" value={formatCurrency(preview.expectedCash)} />
+            <Row label={t("crm.accounting.close.openingFloat")} value={formatCurrency(preview.openingFloat)} />
+            <Row label={t("crm.accounting.close.cashSales")} value={formatCurrency(preview.cashSales)} />
+            <Row label={t("crm.accounting.close.cashExpenses")} value={`− ${formatCurrency(preview.cashExpenses)}`} />
+            <Row strong label={t("crm.accounting.close.expectedTill")} value={formatCurrency(preview.expectedCash)} />
           </div>
         )}
         <div className="flex flex-wrap items-center gap-3">
-          <Input className="w-40" inputMode="decimal" placeholder="Counted cash" value={counted} onChange={(e) => setCounted(e.target.value)} />
+          <Input className="w-40" inputMode="decimal" placeholder={t("crm.accounting.close.countedCash")} value={counted} onChange={(e) => setCounted(e.target.value)} />
           {variance != null && (
             <span className={cn("text-sm", variance === 0 ? "text-success" : "text-destructive")}>
-              {variance === 0 ? "Balanced" : `${variance > 0 ? "Over" : "Short"} by ${formatCurrency(Math.abs(variance))}`}
+              {variance === 0
+                ? t("crm.accounting.close.balanced")
+                : variance > 0
+                  ? t("crm.accounting.close.over", { amount: formatCurrency(Math.abs(variance)) })
+                  : t("crm.accounting.close.short", { amount: formatCurrency(Math.abs(variance)) })}
             </span>
           )}
         </div>
-        <Input placeholder="Note (optional)" value={note} onChange={(e) => setNote(e.target.value)} />
+        <Input placeholder={t("crm.accounting.close.notePlaceholder")} value={note} onChange={(e) => setNote(e.target.value)} />
         <div>
           <Button
             disabled={counted === "" || closeDay.isPending}
             onClick={() =>
               closeDay.mutate(
                 { businessDate: date, openingFloat: Number(floor) || 0, countedCash: Number(counted), note: note || undefined },
-                { onSuccess: () => { show("success", `Day ${date} closed.`); setCounted(""); setNote(""); }, onError: (e) => show("error", errMsg(e)) },
+                { onSuccess: () => { show("success", t("crm.accounting.close.closed", { date })); setCounted(""); setNote(""); }, onError: (e) => show("error", errMsg(e)) },
               )
             }
           >
-            Close day
+            {t("crm.accounting.close.closeDay")}
           </Button>
         </div>
         <StatusNote note={status} onClear={clear} />
@@ -190,28 +208,30 @@ function CashClose({ branchId }: { branchId: string | null }) {
             <div key={c.id} className="flex items-center justify-between px-4 py-2.5 text-sm">
               <span>{c.businessDate.slice(0, 10)}</span>
               <span className="text-muted-foreground">
-                expected {formatCurrency(c.expectedCash)} · counted {formatCurrency(c.countedCash)} · variance {formatCurrency(c.variance)}
+                {t("crm.accounting.close.rowExpected", { amount: formatCurrency(c.expectedCash) })} ·{" "}
+                {t("crm.accounting.close.rowCounted", { amount: formatCurrency(c.countedCash) })} ·{" "}
+                {t("crm.accounting.close.rowVariance", { amount: formatCurrency(c.variance) })}
               </span>
             </div>
           ))
         ) : (
-          <p className="p-6 text-center text-sm text-muted-foreground">No closed days yet.</p>
+          <p className="p-6 text-center text-sm text-muted-foreground">{t("crm.accounting.close.empty")}</p>
         )}
       </Card>
       {phoneTills && phoneTills.length > 0 && (
         <section aria-labelledby="phone-tills" className="flex flex-col gap-2">
-          <h2 id="phone-tills" className="text-sm font-semibold">Phone tills</h2>
-          <p className="text-xs text-muted-foreground">Each phone&apos;s own cash drawer, counted at the end of its day in the phone app. Their cash is already part of the branch figures above.</p>
+          <h2 id="phone-tills" className="text-sm font-semibold">{t("crm.accounting.close.phoneTills")}</h2>
+          <p className="text-xs text-muted-foreground">{t("crm.accounting.close.phoneHint")}</p>
           <Card className="overflow-x-auto p-2">
             <table className="w-full min-w-[36rem] text-sm">
               <thead>
                 <tr className="text-left text-xs text-muted-foreground">
-                  <th className="px-3 py-2 font-medium">Day</th>
-                  <th className="px-3 py-2 font-medium">Phone</th>
-                  <th className="px-3 py-2 font-medium">Counted by</th>
-                  <th className="px-3 py-2 text-right font-medium">Expected</th>
-                  <th className="px-3 py-2 text-right font-medium">Counted</th>
-                  <th className="px-3 py-2 text-right font-medium">Difference</th>
+                  <th className="px-3 py-2 font-medium">{t("crm.accounting.close.colDay")}</th>
+                  <th className="px-3 py-2 font-medium">{t("crm.accounting.close.colPhone")}</th>
+                  <th className="px-3 py-2 font-medium">{t("crm.accounting.close.colCountedBy")}</th>
+                  <th className="px-3 py-2 text-right font-medium">{t("crm.accounting.close.colExpected")}</th>
+                  <th className="px-3 py-2 text-right font-medium">{t("crm.accounting.close.colCounted")}</th>
+                  <th className="px-3 py-2 text-right font-medium">{t("crm.accounting.close.colDifference")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -223,7 +243,11 @@ function CashClose({ branchId }: { branchId: string | null }) {
                     <td className="px-3 py-2 text-right tabular-nums">{formatCurrency(t.expectedCash)}</td>
                     <td className="px-3 py-2 text-right tabular-nums">{formatCurrency(t.countedCash)}</td>
                     <td className={cn("px-3 py-2 text-right tabular-nums", t.variance === 0 ? "text-success" : "text-destructive")}>
-                      {t.variance === 0 ? "Matches" : `${t.variance > 0 ? "Over" : "Short"} ${formatCurrency(Math.abs(t.variance))}`}
+                      {t.variance === 0
+                        ? t("crm.accounting.close.matches")
+                        : t.variance > 0
+                          ? t("crm.accounting.close.overAmount", { amount: formatCurrency(Math.abs(t.variance)) })
+                          : t("crm.accounting.close.shortAmount", { amount: formatCurrency(Math.abs(t.variance)) })}
                     </td>
                   </tr>
                 ))}
@@ -237,6 +261,7 @@ function CashClose({ branchId }: { branchId: string | null }) {
 }
 
 function ProfitLossTab({ branchId }: { branchId: string | null }) {
+  const { t } = useI18n();
   const [range, setRange] = useState(monthRange);
   const { data } = useProfitLoss(branchId, range.from, range.to);
   return (
@@ -245,15 +270,15 @@ function ProfitLossTab({ branchId }: { branchId: string | null }) {
       <Card className="p-4">
         {data ? (
           <div>
-            <Row label={`Collected from ${data.orders} paid orders (excl. tips)`} value={formatCurrency(data.grossCollected)} />
-            <Row label="Tax collected" value={`− ${formatCurrency(data.taxCollected)}`} />
-            <Row label="Refunds" value={`− ${formatCurrency(data.refunds)}`} />
-            <Row strong label="Net sales" value={formatCurrency(data.netSales)} />
+            <Row label={t("crm.accounting.pl.collected", { count: data.orders })} value={formatCurrency(data.grossCollected)} />
+            <Row label={t("crm.accounting.pl.taxCollected")} value={`− ${formatCurrency(data.taxCollected)}`} />
+            <Row label={t("crm.accounting.pl.refunds")} value={`− ${formatCurrency(data.refunds)}`} />
+            <Row strong label={t("crm.accounting.pl.netSales")} value={formatCurrency(data.netSales)} />
             {data.expenses.map((e) => (
               <Row key={e.category} label={e.category} value={`− ${formatCurrency(e.amount)}`} />
             ))}
-            <Row label="Payroll (finalized runs)" value={`− ${formatCurrency(data.payrollCost)}`} />
-            <Row strong label="Net profit" value={formatCurrency(data.netProfit)} />
+            <Row label={t("crm.accounting.pl.payroll")} value={`− ${formatCurrency(data.payrollCost)}`} />
+            <Row strong label={t("crm.accounting.pl.netProfit")} value={formatCurrency(data.netProfit)} />
           </div>
         ) : (
           <Skeleton className="h-32" />
@@ -264,6 +289,7 @@ function ProfitLossTab({ branchId }: { branchId: string | null }) {
 }
 
 function GstTab({ branchId }: { branchId: string | null }) {
+  const { t } = useI18n();
   const [range, setRange] = useState(monthRange);
   const { data } = useGst(branchId, range.from, range.to);
   return (
@@ -273,7 +299,7 @@ function GstTab({ branchId }: { branchId: string | null }) {
         {data ? (
           <table className="w-full text-sm">
             <thead className="text-left text-xs text-muted-foreground">
-              <tr><th className="py-1">Rate</th><th>Taxable value</th><th>Tax</th><th className="text-right">Total</th></tr>
+              <tr><th className="py-1">{t("crm.accounting.gst.colRate")}</th><th>{t("crm.accounting.gst.colTaxable")}</th><th>{t("crm.accounting.gst.colTax")}</th><th className="text-right">{t("crm.accounting.gst.colTotal")}</th></tr>
             </thead>
             <tbody>
               {data.rows.map((r) => (
@@ -285,7 +311,7 @@ function GstTab({ branchId }: { branchId: string | null }) {
                 </tr>
               ))}
               <tr className="border-t border-border font-semibold">
-                <td className="py-1.5">Total</td>
+                <td className="py-1.5">{t("crm.common.total")}</td>
                 <td>{formatCurrency(data.totalTaxable)}</td>
                 <td>{formatCurrency(data.totalTax)}</td>
                 <td className="text-right">{formatCurrency(data.totalTaxable + data.totalTax)}</td>
@@ -296,8 +322,7 @@ function GstTab({ branchId }: { branchId: string | null }) {
           <Skeleton className="h-24" />
         )}
         <p className="mt-3 text-xs text-muted-foreground">
-          Based on paid orders in the range, with each bill&rsquo;s discounts applied pro-rata. Use it as a working
-          summary; have your accountant confirm filings.
+          {t("crm.accounting.gst.hint")}
         </p>
       </Card>
     </div>
@@ -305,6 +330,7 @@ function GstTab({ branchId }: { branchId: string | null }) {
 }
 
 function BranchesTab() {
+  const { t } = useI18n();
   const [range, setRange] = useState(monthRange);
   const { data } = useBranchOverview(range.from, range.to);
   return (
@@ -313,7 +339,7 @@ function BranchesTab() {
       <Card className="overflow-x-auto p-4">
         <table className="w-full text-sm">
           <thead className="text-left text-xs text-muted-foreground">
-            <tr><th className="py-1">Branch</th><th>Orders</th><th>Sales</th><th>Open</th><th>Low stock</th><th className="text-right">Inventory value</th></tr>
+            <tr><th className="py-1">{t("crm.accounting.branches.colBranch")}</th><th>{t("crm.accounting.branches.colOrders")}</th><th>{t("crm.accounting.branches.colSales")}</th><th>{t("crm.accounting.branches.colOpen")}</th><th>{t("crm.accounting.branches.colLowStock")}</th><th className="text-right">{t("crm.accounting.branches.colInventoryValue")}</th></tr>
           </thead>
           <tbody>
             {data?.map((b) => (
@@ -334,26 +360,27 @@ function BranchesTab() {
 }
 
 export default function AccountingPage() {
+  const { t } = useI18n();
   const { branchId } = useBranch();
   const [tab, setTab] = useState<Tab>("expenses");
   return (
     <div className="flex flex-col gap-6">
       <div>
-        <h1 className="text-[32px] font-semibold tracking-tight text-foreground">Accounting</h1>
-        <p className="text-sm text-muted-foreground">Expenses, cash close, profit &amp; loss, balance sheet, budgets, bank reconciliation, tax and branches</p>
+        <h1 className="text-[32px] font-semibold tracking-tight text-foreground">{t("crm.accounting.title")}</h1>
+        <p className="text-sm text-muted-foreground">{t("crm.accounting.subtitle")}</p>
       </div>
       <div className="flex flex-wrap gap-2">
-        {TABS.map((t) => (
+        {TABS.map((tabKey) => (
           <button
-            key={t}
+            key={tabKey}
             type="button"
-            onClick={() => setTab(t)}
+            onClick={() => setTab(tabKey)}
             className={cn(
               "rounded-full border px-3.5 py-1 text-xs capitalize transition-colors",
-              tab === t ? "border-primary bg-primary text-primary-foreground" : "border-border text-muted-foreground hover:bg-secondary",
+              tab === tabKey ? "border-primary bg-primary text-primary-foreground" : "border-border text-muted-foreground hover:bg-secondary",
             )}
           >
-            {t}
+            {t(TAB_LABEL_KEY[tabKey])}
           </button>
         ))}
       </div>

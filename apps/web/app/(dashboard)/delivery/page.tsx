@@ -20,19 +20,22 @@ import {
 import { ApiError } from "@/lib/api";
 import { formatCurrency } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { useI18n } from "@/lib/i18n/context";
 
 const STATUS_LABEL: Record<DeliveryStatus, string> = {
-  UNASSIGNED: "Unassigned",
-  ASSIGNED: "Rider assigned",
-  PICKED_UP: "Out for delivery",
-  DELIVERED: "Delivered",
-  FAILED: "Failed",
+  UNASSIGNED: "misc.delivery.status.unassigned",
+  ASSIGNED: "misc.delivery.status.assigned",
+  PICKED_UP: "misc.delivery.status.pickedUp",
+  DELIVERED: "misc.delivery.status.delivered",
+  FAILED: "misc.delivery.status.failed",
 };
 
 const time = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-const errMsg = (e: unknown) => (e instanceof ApiError ? e.message : "Something went wrong");
+const errMsg = (e: unknown, fallback: string) => (e instanceof ApiError ? e.message : fallback);
 
 function DeliveryCard({ order, branchId }: { order: DeliveryOrder; branchId: string | null }) {
+  const { t } = useI18n();
+  const somethingWrong = t("misc.err.somethingWrong");
   const { data: drivers } = useDrivers(branchId);
   const { assign, setStatus } = useDeliveryActions(branchId);
   const status = order.deliveryStatus ?? "UNASSIGNED";
@@ -44,23 +47,23 @@ function DeliveryCard({ order, branchId }: { order: DeliveryOrder; branchId: str
   const doAssign = (driverId: string, why?: string) =>
     assign.mutate(
       { orderId: order.id, driverId, reason: why },
-      { onSuccess: () => { setPending(null); setReason(""); }, onError: (err) => toast.error(errMsg(err)) },
+      { onSuccess: () => { setPending(null); setReason(""); }, onError: (err) => toast.error(errMsg(err, somethingWrong)) },
     );
   const move = (next: DeliveryStatus) =>
-    setStatus.mutate({ orderId: order.id, status: next }, { onError: (e) => toast.error(errMsg(e)) });
+    setStatus.mutate({ orderId: order.id, status: next }, { onError: (e) => toast.error(errMsg(e, somethingWrong)) });
 
   return (
     <Card className="flex flex-col gap-3 p-4">
       <div className="flex items-start justify-between gap-3">
         <div>
           <p className="text-sm font-semibold text-foreground">
-            #{order.orderNumber} · {order.guestName ?? "Guest"}
+            #{order.orderNumber} · {order.guestName ?? t("misc.delivery.guest")}
           </p>
           <p className="text-xs text-muted-foreground">
-            {order.deliveryAddress ?? "Address in notes"}
+            {order.deliveryAddress ?? t("misc.delivery.addressInNotes")}
             {order.deliveryPincode && ` · ${order.deliveryPincode}`}
           </p>
-          {order.deliveryPlace && <p className="text-xs text-foreground">Landmark: {order.deliveryPlace}</p>}
+          {order.deliveryPlace && <p className="text-xs text-foreground">{t("misc.delivery.landmark", { place: order.deliveryPlace })}</p>}
           {order.deliveryLat != null && order.deliveryLng != null && (
             <a
               href={`https://www.google.com/maps/search/?api=1&query=${order.deliveryLat},${order.deliveryLng}`}
@@ -68,10 +71,10 @@ function DeliveryCard({ order, branchId }: { order: DeliveryOrder; branchId: str
               rel="noopener noreferrer"
               className="block text-xs text-primary underline underline-offset-2"
             >
-              Customer shared their location — open map
+              {t("misc.delivery.sharedLocation")}
             </a>
           )}
-          {order.deliveryFailedReason && <p className="text-xs text-destructive">Not delivered: {order.deliveryFailedReason}</p>}
+          {order.deliveryFailedReason && <p className="text-xs text-destructive">{t("misc.delivery.notDelivered", { reason: order.deliveryFailedReason })}</p>}
           {order.deliveryPhone && (
             <a href={`tel:${order.deliveryPhone}`} className="text-xs text-primary underline underline-offset-2">
               {order.deliveryPhone}
@@ -79,20 +82,20 @@ function DeliveryCard({ order, branchId }: { order: DeliveryOrder; branchId: str
           )}
         </div>
         <span className="rounded-full bg-secondary px-2.5 py-1 text-xs font-medium text-foreground">
-          {STATUS_LABEL[status]}
+          {t(STATUS_LABEL[status])}
         </span>
       </div>
       <p className="text-xs text-muted-foreground">
-        {formatCurrency(order.totalAmount)} + {formatCurrency(order.deliveryFee)} delivery
+        {formatCurrency(order.totalAmount)} + {formatCurrency(order.deliveryFee)}{t("misc.delivery.deliveryFeeSuffix")}
         {order.deliveryZone && ` · ${order.deliveryZone.name}`}
-        {order.deliveryEtaAt && ` · ETA ${time(order.deliveryEtaAt)}`}
-        {order.scheduledFor && ` · scheduled ${time(order.scheduledFor)}`}
+        {order.deliveryEtaAt && ` · ${t("misc.delivery.eta", { time: time(order.deliveryEtaAt) })}`}
+        {order.scheduledFor && ` · ${t("misc.delivery.scheduled", { time: time(order.scheduledFor) })}`}
       </p>
       {order.notes && <p className="text-xs italic text-muted-foreground">{order.notes}</p>}
       <div className="flex flex-wrap items-center gap-2">
         {(status === "UNASSIGNED" || status === "ASSIGNED") && (
           <select
-            aria-label="Rider"
+            aria-label={t("misc.delivery.riderAria")}
             value=""
             onChange={(e) => {
               const id = e.target.value;
@@ -102,42 +105,42 @@ function DeliveryCard({ order, branchId }: { order: DeliveryOrder; branchId: str
             }}
             className="rounded-lg border border-border bg-background px-2 py-1.5 text-sm"
           >
-            <option value="">{order.driver ? "Reassign rider…" : "Assign rider…"}</option>
+            <option value="">{order.driver ? t("misc.delivery.reassignRider") : t("misc.delivery.assignRider")}</option>
             {drivers?.filter((d) => d.id !== order.driver?.id).map((d) => (
               <option key={d.id} value={d.id}>
-                {d.riderOnline ? "● On shift" : "○ Off shift"} · {d.name}
-                {d.activeDeliveries > 0 ? ` (${d.activeDeliveries} active)` : " (free)"}
+                {d.riderOnline ? t("misc.delivery.onShift") : t("misc.delivery.offShift")} · {d.name}
+                {d.activeDeliveries > 0 ? ` ${t("misc.delivery.activeCount", { count: d.activeDeliveries })}` : ` ${t("misc.delivery.free")}`}
               </option>
             ))}
           </select>
         )}
         {order.driver && status !== "UNASSIGNED" && (
-          <span className="text-xs font-medium text-foreground">Rider: {order.driver.name}</span>
+          <span className="text-xs font-medium text-foreground">{t("misc.delivery.riderPrefix", { name: order.driver.name })}</span>
         )}
-        {status === "UNASSIGNED" && <span className="text-xs font-medium text-muted-foreground">Unassigned</span>}
-        {status === "ASSIGNED" && <Button size="sm" onClick={() => move("PICKED_UP")}>Picked up</Button>}
-        {status === "PICKED_UP" && <Button size="sm" onClick={() => move("DELIVERED")}>Delivered</Button>}
+        {status === "UNASSIGNED" && <span className="text-xs font-medium text-muted-foreground">{t("misc.delivery.unassigned")}</span>}
+        {status === "ASSIGNED" && <Button size="sm" onClick={() => move("PICKED_UP")}>{t("misc.delivery.pickedUp")}</Button>}
+        {status === "PICKED_UP" && <Button size="sm" onClick={() => move("DELIVERED")}>{t("misc.delivery.delivered")}</Button>}
         {status !== "DELIVERED" && status !== "FAILED" && (
           <Button size="sm" variant="outline" onClick={() => move("FAILED")}>
-            Mark failed
+            {t("misc.delivery.markFailed")}
           </Button>
         )}
       </div>
       {pending && (
         <div className="flex flex-wrap items-center gap-2 rounded-lg border border-border bg-muted/40 p-2">
-          <Input aria-label="Reason for reassigning" className="h-8 min-w-48 flex-1" placeholder={`Why move this to ${chosen?.name ?? "another rider"}? (required)`} value={reason} onChange={(e) => setReason(e.target.value)} autoFocus />
-          <Button size="sm" disabled={reason.trim().length < 3 || assign.isPending} onClick={() => doAssign(pending, reason)}>Reassign</Button>
-          <Button size="sm" variant="outline" onClick={() => { setPending(null); setReason(""); }}>Cancel</Button>
+          <Input aria-label={t("misc.delivery.reasonAria")} className="h-8 min-w-48 flex-1" placeholder={t("misc.delivery.reasonPlaceholder", { name: chosen?.name ?? t("misc.delivery.anotherRider") })} value={reason} onChange={(e) => setReason(e.target.value)} autoFocus />
+          <Button size="sm" disabled={reason.trim().length < 3 || assign.isPending} onClick={() => doAssign(pending, reason)}>{t("misc.delivery.reassign")}</Button>
+          <Button size="sm" variant="outline" onClick={() => { setPending(null); setReason(""); }}>{t("common.cancel")}</Button>
         </div>
       )}
       {(order.driver || showHistory) && (
         <div className="text-xs">
-          <button type="button" className="text-primary underline underline-offset-2" onClick={() => setShowHistory((v) => !v)}>{showHistory ? "Hide rider history" : "Rider history"}</button>
+          <button type="button" className="text-primary underline underline-offset-2" onClick={() => setShowHistory((v) => !v)}>{showHistory ? t("misc.delivery.hideRiderHistory") : t("misc.delivery.riderHistory")}</button>
           {showHistory && (
             <ul className="mt-1 flex flex-col gap-0.5 text-muted-foreground">
-              {(history ?? []).length === 0 && <li>No rider changes yet.</li>}
+              {(history ?? []).length === 0 && <li>{t("misc.delivery.noRiderChanges")}</li>}
               {(history ?? []).map((h) => (
-                <li key={h.id}>{time(h.at)} · {h.from ?? "Unassigned"} → {h.to ?? "Unassigned"} · by {h.by}{h.reason ? ` · ${h.reason}` : ""}</li>
+                <li key={h.id}>{t("misc.delivery.historyLine", { time: time(h.at), from: h.from ?? t("misc.delivery.unassigned"), to: h.to ?? t("misc.delivery.unassigned"), by: h.by })}{h.reason ? ` · ${h.reason}` : ""}</li>
               ))}
             </ul>
           )}
@@ -148,13 +151,15 @@ function DeliveryCard({ order, branchId }: { order: DeliveryOrder; branchId: str
 }
 
 function ZonesTab({ branchId }: { branchId: string | null }) {
+  const { t } = useI18n();
+  const somethingWrong = t("misc.err.somethingWrong");
   const { data: zones, isLoading } = useZones(branchId);
   const { create, remove, update } = useZoneActions(branchId);
   const [form, setForm] = useState({ name: "", fee: "40", minOrderAmount: "0", etaMinutes: "45", pincodes: "" });
 
   const submit = () => {
     const pincodes = form.pincodes.split(/[\s,]+/).filter(Boolean);
-    if (!form.name.trim() || pincodes.length === 0) return toast.error("Enter a name and at least one pincode");
+    if (!form.name.trim() || pincodes.length === 0) return toast.error(t("misc.delivery.zoneErrRequired"));
     create.mutate(
       {
         name: form.name.trim(),
@@ -166,10 +171,10 @@ function ZonesTab({ branchId }: { branchId: string | null }) {
       },
       {
         onSuccess: () => {
-          toast.success("Zone added");
+          toast.success(t("misc.delivery.zoneAdded"));
           setForm({ ...form, name: "", pincodes: "" });
         },
-        onError: (e) => toast.error(errMsg(e)),
+        onError: (e) => toast.error(errMsg(e, somethingWrong)),
       },
     );
   };
@@ -177,16 +182,15 @@ function ZonesTab({ branchId }: { branchId: string | null }) {
   return (
     <div className="flex flex-col gap-4">
       <Card className="grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-5">
-        <Input placeholder="Zone name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
-        <Input placeholder="Fee" inputMode="decimal" value={form.fee} onChange={(e) => setForm({ ...form, fee: e.target.value })} />
-        <Input placeholder="Min order" inputMode="decimal" value={form.minOrderAmount} onChange={(e) => setForm({ ...form, minOrderAmount: e.target.value })} />
-        <Input placeholder="ETA (min)" inputMode="numeric" value={form.etaMinutes} onChange={(e) => setForm({ ...form, etaMinutes: e.target.value })} />
-        <Input placeholder="Pincodes, comma separated" value={form.pincodes} onChange={(e) => setForm({ ...form, pincodes: e.target.value })} />
+        <Input placeholder={t("misc.delivery.zoneName")} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+        <Input placeholder={t("misc.delivery.zoneFee")} inputMode="decimal" value={form.fee} onChange={(e) => setForm({ ...form, fee: e.target.value })} />
+        <Input placeholder={t("misc.delivery.zoneMinOrder")} inputMode="decimal" value={form.minOrderAmount} onChange={(e) => setForm({ ...form, minOrderAmount: e.target.value })} />
+        <Input placeholder={t("misc.delivery.zoneEta")} inputMode="numeric" value={form.etaMinutes} onChange={(e) => setForm({ ...form, etaMinutes: e.target.value })} />
+        <Input placeholder={t("misc.delivery.zonePincodes")} value={form.pincodes} onChange={(e) => setForm({ ...form, pincodes: e.target.value })} />
         <div className="sm:col-span-2 lg:col-span-5">
-          <Button onClick={submit} disabled={create.isPending}>Add zone</Button>
+          <Button onClick={submit} disabled={create.isPending}>{t("misc.delivery.addZone")}</Button>
           <p className="mt-2 text-xs text-muted-foreground">
-            Until you add a zone, delivery orders are accepted from anywhere with no fee. Once a zone exists, only
-            its pincodes can order delivery.
+            {t("misc.delivery.zonesHint")}
           </p>
         </div>
       </Card>
@@ -199,7 +203,7 @@ function ZonesTab({ branchId }: { branchId: string | null }) {
               <div>
                 <p className={cn("font-medium", !z.isActive && "text-muted-foreground line-through")}>{z.name}</p>
                 <p className="text-xs text-muted-foreground">
-                  {formatCurrency(z.fee)} fee · min {formatCurrency(z.minOrderAmount)} · {z.etaMinutes} min ·{" "}
+                  {t("misc.delivery.zoneMeta", { fee: formatCurrency(z.fee), min: formatCurrency(z.minOrderAmount), minutes: z.etaMinutes })}
                   {z.pincodes.join(", ")}
                 </p>
               </div>
@@ -207,22 +211,22 @@ function ZonesTab({ branchId }: { branchId: string | null }) {
                 <Button
                   size="sm"
                   variant="outline"
-                  onClick={() => update.mutate({ id: z.id, dto: { isActive: !z.isActive } }, { onError: (e) => toast.error(errMsg(e)) })}
+                  onClick={() => update.mutate({ id: z.id, dto: { isActive: !z.isActive } }, { onError: (e) => toast.error(errMsg(e, somethingWrong)) })}
                 >
-                  {z.isActive ? "Disable" : "Enable"}
+                  {z.isActive ? t("misc.delivery.disable") : t("misc.delivery.enable")}
                 </Button>
                 <Button
                   size="sm"
                   variant="outline"
-                  onClick={() => confirm(`Delete zone ${z.name}?`) && remove.mutate(z.id)}
+                  onClick={() => confirm(t("misc.delivery.deleteZoneConfirm", { name: z.name })) && remove.mutate(z.id)}
                 >
-                  Delete
+                  {t("misc.delivery.deleteZoneConfirmShort")}
                 </Button>
               </div>
             </div>
           ))
         ) : (
-          <p className="p-6 text-center text-sm text-muted-foreground">No delivery zones yet.</p>
+          <p className="p-6 text-center text-sm text-muted-foreground">{t("misc.delivery.noZones")}</p>
         )}
       </Card>
     </div>
@@ -230,17 +234,18 @@ function ZonesTab({ branchId }: { branchId: string | null }) {
 }
 
 function RidersPanel({ branchId }: { branchId: string | null }) {
+  const { t } = useI18n();
   const { data: drivers, dataUpdatedAt } = useDrivers(branchId);
   if (!drivers || drivers.length === 0) return null;
   const ago = (iso: string | null) => {
-    if (!iso) return "no location yet";
+    if (!iso) return t("misc.delivery.noLocationYet");
     const m = Math.max(Math.round((dataUpdatedAt - new Date(iso).getTime()) / 60_000), 0);
-    return m < 1 ? "just now" : m < 60 ? `${m} min ago` : `${Math.round(m / 60)} h ago`;
+    return m < 1 ? t("misc.delivery.justNow") : m < 60 ? t("misc.delivery.minutesAgo", { minutes: m }) : t("misc.delivery.hoursAgo", { hours: Math.round(m / 60) });
   };
   return (
     <section aria-labelledby="riders-h" className="flex flex-col gap-2">
       <h2 id="riders-h" className="text-sm font-medium text-foreground">
-        Riders ({drivers.filter((d) => d.riderOnline).length} online)
+        {t("misc.delivery.ridersTitle", { count: drivers.filter((d) => d.riderOnline).length })}
       </h2>
       <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
         {drivers.map((d) => (
@@ -253,7 +258,7 @@ function RidersPanel({ branchId }: { branchId: string | null }) {
                 {d.name}
               </p>
               <p className="truncate text-xs text-muted-foreground">
-                {d.riderOnline ? "Online" : "Offline"} · {d.activeDeliveries} active
+                {d.riderOnline ? t("misc.delivery.online") : t("misc.delivery.offline")} · {t("misc.delivery.activeDeliveriesCount", { count: d.activeDeliveries })}
                 {d.riderOnline && ` · ${ago(d.riderLocationAt)}`}
               </p>
             </div>
@@ -264,7 +269,7 @@ function RidersPanel({ branchId }: { branchId: string | null }) {
                 rel="noopener noreferrer"
                 className="shrink-0 text-xs text-primary underline underline-offset-2"
               >
-                Map
+                {t("misc.delivery.map")}
               </a>
             )}
           </li>
@@ -274,7 +279,14 @@ function RidersPanel({ branchId }: { branchId: string | null }) {
   );
 }
 
+const TAB_KEYS = {
+  active: "misc.delivery.tab.active",
+  history: "misc.delivery.tab.history",
+  zones: "misc.delivery.tab.zones",
+} as const;
+
 export default function DeliveryPage() {
+  const { t } = useI18n();
   const { branchId } = useBranch();
   const [tab, setTab] = useState<"active" | "history" | "zones">("active");
   const { data: orders, isLoading } = useDeliveries(branchId, tab === "history");
@@ -282,22 +294,22 @@ export default function DeliveryPage() {
   return (
     <div className="flex flex-col gap-6">
       <div>
-        <h1 className="text-[32px] font-semibold tracking-tight text-foreground">Delivery</h1>
-        <p className="text-sm text-muted-foreground">Assign drivers, track deliveries, and manage zones</p>
+        <h1 className="text-[32px] font-semibold tracking-tight text-foreground">{t("misc.delivery.title")}</h1>
+        <p className="text-sm text-muted-foreground">{t("misc.delivery.subtitle")}</p>
       </div>
       <RidersPanel branchId={branchId} />
       <div className="flex gap-2">
-        {(["active", "history", "zones"] as const).map((t) => (
+        {(["active", "history", "zones"] as const).map((tb) => (
           <button
-            key={t}
+            key={tb}
             type="button"
-            onClick={() => setTab(t)}
+            onClick={() => setTab(tb)}
             className={cn(
               "rounded-full border px-3.5 py-1 text-xs capitalize transition-colors",
-              tab === t ? "border-primary bg-primary text-primary-foreground" : "border-border text-muted-foreground hover:bg-secondary",
+              tab === tb ? "border-primary bg-primary text-primary-foreground" : "border-border text-muted-foreground hover:bg-secondary",
             )}
           >
-            {t}
+            {t(TAB_KEYS[tb])}
           </button>
         ))}
       </div>
@@ -313,7 +325,7 @@ export default function DeliveryPage() {
         </div>
       ) : (
         <Card className="p-8 text-center text-sm text-muted-foreground">
-          {tab === "active" ? "No active deliveries." : "No completed deliveries yet."}
+          {tab === "active" ? t("misc.delivery.noActive") : t("misc.delivery.noCompleted")}
         </Card>
       )}
     </div>

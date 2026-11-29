@@ -2,6 +2,7 @@
 
 import { PERMISSIONS } from "@nodedr-restaurant/types";
 import { Checkbox } from "@/components/ui/checkbox";
+import { useI18n } from "@/lib/i18n/context";
 
 // Computed once at module load — PERMISSIONS is a static const, no need to
 // re-group on every render.
@@ -25,12 +26,13 @@ export function PermissionChecklist({
   selected: string[];
   onToggle: (key: string) => void;
 }) {
+  const { t } = useI18n();
   return (
     <div className="flex max-h-72 flex-col gap-4 overflow-y-auto rounded-lg border border-border p-3">
       {GROUPED_PERMISSIONS.map(([category, permissions]) => (
         <div key={category} className="flex flex-col gap-2">
           <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
-            {category}
+            {t(`set.permCategory.${category}`)}
           </p>
           {permissions.map((permission) => (
             <label
@@ -41,7 +43,7 @@ export function PermissionChecklist({
                 checked={selected.includes(permission.key)}
                 onCheckedChange={() => onToggle(permission.key)}
               />
-              {permission.label}
+              {t(`set.perm.${permission.key}`)}
             </label>
           ))}
         </div>

@@ -18,6 +18,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useBranch } from "@/hooks/use-branch";
 import { useReservations, useUpdateReservationStatus, type Reservation } from "@/hooks/use-reservations";
 import { useFloors } from "@/hooks/use-tables";
+import { useI18n } from "@/lib/i18n/context";
 import { cn } from "@/lib/utils";
 
 const STATUS_STYLES: Record<ReservationStatusDto, string> = {
@@ -29,6 +30,21 @@ const STATUS_STYLES: Record<ReservationStatusDto, string> = {
   NO_SHOW: "bg-destructive/10 text-destructive",
 };
 
+const STATUS_KEY: Record<string, string> = {
+  RESERVED: "crm.status.RESERVED",
+  CONFIRMED: "crm.status.CONFIRMED",
+  ARRIVED: "crm.status.ARRIVED",
+  COMPLETED: "crm.status.COMPLETED",
+  CANCELLED: "crm.status.CANCELLED",
+  NO_SHOW: "crm.status.NO_SHOW",
+};
+
+const CHANNEL_KEYS: { key: "all" | "ONLINE" | "STAFF"; labelKey: string }[] = [
+  { key: "all", labelKey: "crm.reservations.filter.all" },
+  { key: "ONLINE", labelKey: "crm.reservations.filter.online" },
+  { key: "STAFF", labelKey: "crm.reservations.filter.offline" },
+];
+
 const STATUS_FLOW: ReservationStatusDto[] = [
   "RESERVED",
   "CONFIRMED",
@@ -39,6 +55,7 @@ const STATUS_FLOW: ReservationStatusDto[] = [
 ];
 
 export default function ReservationsPage() {
+  const { t } = useI18n();
   const { branchId } = useBranch();
   const { data: reservations, isLoading } = useReservations(branchId);
   const { data: floors } = useFloors(branchId);
@@ -53,9 +70,9 @@ export default function ReservationsPage() {
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-[32px] font-semibold tracking-tight text-foreground">
-            Reservations
+            {t("crm.reservations.title")}
           </h1>
-          <p className="text-sm text-muted-foreground">Upcoming bookings across all floors</p>
+          <p className="text-sm text-muted-foreground">{t("crm.reservations.subtitle")}</p>
         </div>
         <AddReservationDialog branchId={branchId} tables={tables} />
       </div>
@@ -68,13 +85,7 @@ export default function ReservationsPage() {
       />
 
       <div className="flex flex-wrap gap-2">
-        {(
-          [
-            ["all", "All"],
-            ["ONLINE", "Online"],
-            ["STAFF", "Offline / walk-in"],
-          ] as const
-        ).map(([key, label]) => (
+        {CHANNEL_KEYS.map(({ key, labelKey }) => (
           <button
             key={key}
             type="button"
@@ -86,7 +97,7 @@ export default function ReservationsPage() {
                 : "border-border text-muted-foreground hover:bg-secondary",
             )}
           >
-            {label}
+            {t(labelKey)}
           </button>
         ))}
       </div>
@@ -105,7 +116,7 @@ export default function ReservationsPage() {
                 type="button"
                 onClick={() => setSelected(r)}
                 className="flex flex-col text-left transition hover:opacity-80"
-                title="Manage booking"
+                title={t("crm.reservations.manageTitle")}
               >
                 <span className="flex items-center gap-2 text-sm font-medium text-foreground">
                   {r.customerName}
@@ -113,8 +124,8 @@ export default function ReservationsPage() {
                 </span>
                 <span className="flex items-center gap-2 text-xs text-muted-foreground">
                   <Users className="h-3 w-3" />
-                  {r.guestCount} guests
-                  {r.table && <> · {r.table.name ?? `Table ${r.table.number}`}</>}
+                  {t("crm.reservations.guests", { count: r.guestCount })}
+                  {r.table && <> · {r.table.name ?? t("crm.common.tableN", { number: r.table.number })}</>}
                   {r.phone && <> · {r.phone}</>}
                 </span>
               </button>
@@ -133,7 +144,7 @@ export default function ReservationsPage() {
                       variant="secondary"
                       size="icon-sm"
                       className="text-success hover:bg-success/10"
-                      title="Accept reservation"
+                      title={t("crm.reservations.accept")}
                       onClick={() => updateStatus.mutate({ id: r.id, status: "CONFIRMED" })}
                     >
                       <Check className="h-4 w-4" />
@@ -142,7 +153,7 @@ export default function ReservationsPage() {
                       variant="secondary"
                       size="icon-sm"
                       className="text-destructive hover:bg-destructive/10"
-                      title="Reject reservation"
+                      title={t("crm.reservations.reject")}
                       onClick={() => updateStatus.mutate({ id: r.id, status: "CANCELLED" })}
                     >
                       <X className="h-4 w-4" />
@@ -156,7 +167,7 @@ export default function ReservationsPage() {
                       STATUS_STYLES[r.status],
                     )}
                   >
-                    {r.status.replace("_", " ")}
+                    {t(STATUS_KEY[r.status])}
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end">
                     {STATUS_FLOW.map((status) => (
@@ -165,7 +176,7 @@ export default function ReservationsPage() {
                         disabled={status === r.status}
                         onClick={() => updateStatus.mutate({ id: r.id, status })}
                       >
-                        {status.replace("_", " ")}
+                        {t(STATUS_KEY[status])}
                       </DropdownMenuItem>
                     ))}
                   </DropdownMenuContent>
@@ -175,9 +186,9 @@ export default function ReservationsPage() {
           ))
         ) : (
           <div className="flex flex-col items-center gap-2 py-16 text-center">
-            <p className="text-sm font-medium text-foreground">No reservations yet</p>
+            <p className="text-sm font-medium text-foreground">{t("crm.reservations.emptyTitle")}</p>
             <p className="text-sm text-muted-foreground">
-              Add a booking to hold a table for a guest.
+              {t("crm.reservations.emptyBody")}
             </p>
           </div>
         )}

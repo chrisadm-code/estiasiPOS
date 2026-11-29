@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Logo } from "@/components/layout/logo";
 import { Button } from "@/components/ui/button";
+import { useI18n } from "@/lib/i18n/context";
 
 // Shown at "/" once this self-hosted instance already has a restaurant set
 // up (see useSetupStatus / MarketingHomePage) — the full marketing pitch
@@ -8,6 +9,7 @@ import { Button } from "@/components/ui/button";
 // should get a returning staff member to Sign in fast, with a way to reach
 // the docs, not a repeat of the product's own sales page.
 export function ClaimedLanding() {
+  const { t } = useI18n();
   return (
     <div className="flex min-h-full flex-col items-center justify-center px-4 py-24 text-center sm:px-6">
       <Logo size={44} />
@@ -15,14 +17,14 @@ export function ClaimedLanding() {
         OrderRestro
       </h1>
       <p className="mt-2 max-w-sm text-sm text-muted-foreground">
-        This instance is already set up. Sign in to your dashboard, or check the docs.
+        {t("crm.mk.claimed.alreadySetUp")}
       </p>
       <div className="mt-8 flex items-center gap-3">
         <Button size="lg" nativeButton={false} render={<Link href="/login" />}>
-          Sign in
+          {t("crm.mk.signIn")}
         </Button>
         <Button variant="outline" size="lg" nativeButton={false} render={<Link href="/docs" />}>
-          View documentation
+          {t("crm.mk.claimed.viewDocs")}
         </Button>
       </div>
     </div>

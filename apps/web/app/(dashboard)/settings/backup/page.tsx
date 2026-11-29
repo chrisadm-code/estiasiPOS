@@ -30,6 +30,7 @@ import {
   type BackupStatusValue,
 } from "@/hooks/use-backups";
 import { ApiError } from "@/lib/api";
+import { useI18n } from "@/lib/i18n/context";
 
 const STATUS_VARIANT: Record<BackupStatusValue, "outline" | "secondary" | "destructive"> = {
   PENDING: "outline",
@@ -64,6 +65,7 @@ const EMPTY_CONFIG_FORM: ConfigFormState = {
 };
 
 export default function BackupPage() {
+  const { t } = useI18n();
   const { data: status, isLoading: statusLoading } = useBackupStatus();
   const { data: backups, isLoading: backupsLoading } = useBackups();
   const setConfig = useSetBackupConfig();
@@ -105,41 +107,41 @@ export default function BackupPage() {
       },
       {
         onSuccess: () => {
-          toast.success("Backup connection saved");
+          toast.success(t("set.backup.connectionSaved"));
           setShowConfigForm(false);
         },
         onError: (err) =>
           toast.error(
-            err instanceof ApiError ? err.message : "Could not connect to that bucket",
+            err instanceof ApiError ? err.message : t("set.backup.couldNotConnect"),
           ),
       },
     );
   };
 
   const onDisconnect = () => {
-    if (!confirm("Disconnect S3 backups? Scheduled backups will stop until reconnected.")) {
+    if (!confirm(t("set.backup.disconnectConfirm"))) {
       return;
     }
     clearConfig.mutate(undefined, {
-      onSuccess: () => toast.success("Backup connection removed"),
+      onSuccess: () => toast.success(t("set.backup.connectionRemoved")),
       onError: (err) =>
-        toast.error(err instanceof ApiError ? err.message : "Could not disconnect"),
+        toast.error(err instanceof ApiError ? err.message : t("set.backup.couldNotDisconnect")),
     });
   };
 
   const onTrigger = () => {
     triggerBackup.mutate(undefined, {
-      onSuccess: () => toast.success("Backup started"),
+      onSuccess: () => toast.success(t("set.backup.backupStarted")),
       onError: (err) =>
-        toast.error(err instanceof ApiError ? err.message : "Could not start backup"),
+        toast.error(err instanceof ApiError ? err.message : t("set.backup.couldNotStart")),
     });
   };
 
   return (
     <div className="flex flex-col gap-6">
       <div>
-        <h1 className="text-[32px] font-semibold tracking-tight text-foreground">Settings</h1>
-        <p className="text-sm text-muted-foreground">Restaurant, branch, and staff configuration</p>
+        <h1 className="text-[32px] font-semibold tracking-tight text-foreground">{t("set.title")}</h1>
+        <p className="text-sm text-muted-foreground">{t("set.subtitle")}</p>
       </div>
 
       <SettingsTabs />
@@ -147,29 +149,22 @@ export default function BackupPage() {
       <Card className="flex flex-col gap-3 p-6">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
-            <h2 className="text-[18px] font-medium text-foreground">Download a backup</h2>
-            <p className="text-sm text-muted-foreground">
-              Save a complete copy of the database and uploaded files (menu photos, logos) to
-              this computer as a .zip. No cloud bucket needed — keep it on a USB drive or
-              private cloud folder. Contains customer and sales data, so store it safely.
-            </p>
+            <h2 className="text-[18px] font-medium text-foreground">{t("set.backup.downloadTitle")}</h2>
+            <p className="text-sm text-muted-foreground">{t("set.backup.downloadHelp")}</p>
           </div>
-          <Button nativeButton={false} render={<a href={LOCAL_BACKUP_URL} download />}>Download backup now</Button>
+          <Button nativeButton={false} render={<a href={LOCAL_BACKUP_URL} download />}>{t("set.backup.downloadNow")}</Button>
         </div>
       </Card>
 
       <Card className="flex flex-col gap-4 p-6">
         <div className="flex items-start justify-between gap-4">
           <div>
-            <h2 className="text-[18px] font-medium text-foreground">Backup &amp; restore</h2>
-            <p className="text-sm text-muted-foreground">
-              Full database and uploaded-file backups to any S3-compatible bucket. This is
-              instance-wide — it covers every restaurant hosted on this server, not just yours.
-            </p>
+            <h2 className="text-[18px] font-medium text-foreground">{t("set.backup.title")}</h2>
+            <p className="text-sm text-muted-foreground">{t("set.backup.help")}</p>
           </div>
           {status ? (
             <Badge variant={status.configured ? "secondary" : "outline"}>
-              {status.configured ? "Configured" : "Not configured"}
+              {status.configured ? t("set.backup.configured") : t("set.backup.notConfigured")}
             </Badge>
           ) : null}
         </div>
@@ -178,13 +173,10 @@ export default function BackupPage() {
           <Skeleton className="h-32 rounded-lg" />
         ) : !status?.configured || showConfigForm ? (
           <form onSubmit={onSaveConfig} className="flex flex-col gap-4">
-            <p className="text-sm text-muted-foreground">
-              Connect any S3-compatible bucket (AWS S3, MinIO, RustFS, R2, …) to enable
-              automatic backups. Runs on its own schedule from here on.
-            </p>
+            <p className="text-sm text-muted-foreground">{t("set.backup.connectHelp")}</p>
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
               <div className="flex flex-col gap-2">
-                <Label htmlFor="b-endpoint">Endpoint URL</Label>
+                <Label htmlFor="b-endpoint">{t("set.backup.endpoint")}</Label>
                 <Input
                   id="b-endpoint"
                   placeholder="https://s3.example.com"
@@ -194,7 +186,7 @@ export default function BackupPage() {
                 />
               </div>
               <div className="flex flex-col gap-2">
-                <Label htmlFor="b-bucket">Bucket</Label>
+                <Label htmlFor="b-bucket">{t("set.backup.bucket")}</Label>
                 <Input
                   id="b-bucket"
                   value={configForm.bucket}
@@ -203,7 +195,7 @@ export default function BackupPage() {
                 />
               </div>
               <div className="flex flex-col gap-2">
-                <Label htmlFor="b-key">Access key ID</Label>
+                <Label htmlFor="b-key">{t("set.backup.accessKeyId")}</Label>
                 <Input
                   id="b-key"
                   value={configForm.accessKeyId}
@@ -212,7 +204,7 @@ export default function BackupPage() {
                 />
               </div>
               <div className="flex flex-col gap-2">
-                <Label htmlFor="b-secret">Secret access key</Label>
+                <Label htmlFor="b-secret">{t("set.backup.secretKey")}</Label>
                 <Input
                   id="b-secret"
                   type="password"
@@ -224,7 +216,7 @@ export default function BackupPage() {
                 />
               </div>
               <div className="flex flex-col gap-2">
-                <Label htmlFor="b-region">Region</Label>
+                <Label htmlFor="b-region">{t("set.backup.region")}</Label>
                 <Input
                   id="b-region"
                   placeholder="auto"
@@ -234,7 +226,7 @@ export default function BackupPage() {
               </div>
               <div className="flex gap-4">
                 <div className="flex flex-1 flex-col gap-2">
-                  <Label htmlFor="b-interval">Backup every (days)</Label>
+                  <Label htmlFor="b-interval">{t("set.backup.everyDays")}</Label>
                   <Input
                     id="b-interval"
                     type="number"
@@ -247,7 +239,7 @@ export default function BackupPage() {
                   />
                 </div>
                 <div className="flex flex-1 flex-col gap-2">
-                  <Label htmlFor="b-retain">Keep last (backups)</Label>
+                  <Label htmlFor="b-retain">{t("set.backup.keepLast")}</Label>
                   <Input
                     id="b-retain"
                     type="number"
@@ -263,7 +255,7 @@ export default function BackupPage() {
             </div>
             <div className="flex items-center gap-2">
               <Button type="submit" disabled={setConfig.isPending}>
-                {setConfig.isPending ? "Testing connection…" : "Connect & save"}
+                {setConfig.isPending ? t("set.backup.testingConnection") : t("set.backup.connectSave")}
               </Button>
               {status?.configured ? (
                 <Button
@@ -271,7 +263,7 @@ export default function BackupPage() {
                   variant="ghost"
                   onClick={() => setShowConfigForm(false)}
                 >
-                  Cancel
+                  {t("set.cancel")}
                 </Button>
               ) : null}
             </div>
@@ -285,15 +277,15 @@ export default function BackupPage() {
                   <span className="text-muted-foreground">at {status.endpoint}</span>
                 </p>
                 <p className="text-xs text-muted-foreground">
-                  Key {status.accessKeyIdMasked} ·{" "}
+                  {t("set.backup.keyPrefix")} {status.accessKeyIdMasked} ·{" "}
                   {status.source === "environment"
-                    ? "configured via environment variables"
-                    : "configured here"}
+                    ? t("set.backup.viaEnv")
+                    : t("set.backup.configuredHere")}
                 </p>
               </div>
               <div className="flex gap-2">
                 <Button size="sm" variant="outline" onClick={openConfigForm}>
-                  Change
+                  {t("set.backup.change")}
                 </Button>
                 {status.source === "database" ? (
                   <Button
@@ -302,25 +294,25 @@ export default function BackupPage() {
                     disabled={clearConfig.isPending}
                     onClick={onDisconnect}
                   >
-                    Disconnect
+                    {t("set.backup.disconnect")}
                   </Button>
                 ) : null}
               </div>
             </div>
 
             <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
-              <Stat label="Runs every" value={`${status.intervalDays} days`} />
-              <Stat label="Keeps" value={`${status.retainCount} backups`} />
+              <Stat label={t("set.backup.runsEvery")} value={t("set.backup.daysValue", { count: status.intervalDays })} />
+              <Stat label={t("set.backup.keeps")} value={t("set.backup.backupsValue", { count: status.retainCount })} />
               <Stat
-                label="Last backup"
+                label={t("set.backup.lastBackup")}
                 value={
                   status.lastBackup
                     ? new Date(status.lastBackup.createdAt).toLocaleString()
-                    : "Never"
+                    : t("set.never")
                 }
               />
               <Stat
-                label="Next scheduled"
+                label={t("set.backup.nextScheduled")}
                 value={
                   status.nextScheduledAt
                     ? new Date(status.nextScheduledAt).toLocaleString()
@@ -331,7 +323,7 @@ export default function BackupPage() {
 
             <div>
               <Button onClick={onTrigger} disabled={triggerBackup.isPending}>
-                {triggerBackup.isPending ? "Starting…" : "Back up now"}
+                {triggerBackup.isPending ? t("set.backup.starting") : t("set.backup.backUpNow")}
               </Button>
             </div>
           </div>
@@ -339,7 +331,7 @@ export default function BackupPage() {
       </Card>
 
       <Card className="flex flex-col gap-4 p-6">
-        <h2 className="text-[18px] font-medium text-foreground">History</h2>
+        <h2 className="text-[18px] font-medium text-foreground">{t("set.backup.history")}</h2>
 
         {backupsLoading ? (
           <div className="flex flex-col gap-2">
@@ -351,10 +343,10 @@ export default function BackupPage() {
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Started</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead>Size</TableHead>
-                <TableHead className="text-right">Actions</TableHead>
+                <TableHead>{t("set.backup.started")}</TableHead>
+                <TableHead>{t("set.status")}</TableHead>
+                <TableHead>{t("set.backup.size")}</TableHead>
+                <TableHead className="text-right">{t("set.actions")}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -363,11 +355,11 @@ export default function BackupPage() {
                   <TableCell className="font-medium text-foreground">
                     {new Date(b.createdAt).toLocaleString()}
                     <div className="text-xs font-normal text-muted-foreground">
-                      {b.triggeredById ? "Manual" : "Scheduled"}
+                      {b.triggeredById ? t("set.backup.manual") : t("set.backup.scheduled")}
                     </div>
                   </TableCell>
                   <TableCell>
-                    <Badge variant={STATUS_VARIANT[b.status]}>{b.status}</Badge>
+                    <Badge variant={STATUS_VARIANT[b.status]}>{t(`set.backup.status.${b.status}`)}</Badge>
                     {b.status === "FAILED" && b.failureReason ? (
                       <div className="mt-1 max-w-xs truncate text-xs text-destructive" title={b.failureReason}>
                         {b.failureReason}
@@ -385,11 +377,11 @@ export default function BackupPage() {
                           variant="ghost"
                           nativeButton={false} render={<a href={backupDownloadUrl(b.id)} />}
                         >
-                          Download
+                          {t("set.backup.download")}
                         </Button>
                       ) : (
                         <Button size="sm" variant="ghost" disabled>
-                          Download
+                          {t("set.backup.download")}
                         </Button>
                       )}
                       <Button
@@ -398,7 +390,7 @@ export default function BackupPage() {
                         disabled={b.status !== "VERIFIED"}
                         onClick={() => setRestoreTarget(b)}
                       >
-                        Restore
+                        {t("set.backup.restore")}
                       </Button>
                     </div>
                   </TableCell>
@@ -408,10 +400,8 @@ export default function BackupPage() {
           </Table>
         ) : (
           <div className="flex flex-col items-center gap-2 py-16 text-center">
-            <p className="text-sm font-medium text-foreground">No backups yet</p>
-            <p className="text-sm text-muted-foreground">
-              Connect a bucket above and back up now to get started.
-            </p>
+            <p className="text-sm font-medium text-foreground">{t("set.backup.emptyTitle")}</p>
+            <p className="text-sm text-muted-foreground">{t("set.backup.emptyHelp")}</p>
           </div>
         )}
       </Card>

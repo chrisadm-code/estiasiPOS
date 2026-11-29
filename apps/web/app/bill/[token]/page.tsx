@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { api, ApiError } from "@/lib/api";
 import { formatCurrency } from "@/lib/format";
 import { buildUpiUri } from "@/lib/upi";
+import { useI18n } from "@/lib/i18n/context";
 
 interface PublicBillResponse {
   restaurantName: string;
@@ -44,6 +45,7 @@ interface PublicBillResponse {
 // is the only credential and resolves to one order (see PublicBillService).
 export default function PublicBillPage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = use(params);
+  const { t } = useI18n();
 
   const { data, isLoading, error } = useQuery({
     queryKey: ["public-bill", token],
@@ -55,11 +57,11 @@ export default function PublicBillPage({ params }: { params: Promise<{ token: st
     return (
       <div className="flex min-h-screen flex-col items-center justify-center gap-2 bg-background px-6 text-center">
         <ReceiptText className="h-10 w-10 text-muted-foreground" />
-        <p className="text-lg font-medium text-foreground">This bill link is not available</p>
+        <p className="text-lg font-medium text-foreground">{t("misc.bill.notAvailable")}</p>
         <p className="text-sm text-muted-foreground">
           {error instanceof ApiError
             ? error.message
-            : "Ask the restaurant staff to share the bill again."}
+            : t("misc.bill.askStaff")}
         </p>
       </div>
     );
@@ -106,7 +108,7 @@ export default function PublicBillPage({ params }: { params: Promise<{ token: st
           <div className="flex flex-col gap-6">
             <div className="flex items-center justify-between rounded-2xl border border-border p-4">
               <div>
-                <p className="text-sm font-medium text-foreground">Order #{order.orderNumber}</p>
+                <p className="text-sm font-medium text-foreground">{t("misc.bill.orderNumber", { number: order.orderNumber })}</p>
                 <p className="text-xs text-muted-foreground">
                   {new Date(order.createdAt).toLocaleString()}
                   {order.table ? ` · ${order.table.label}` : ""}
@@ -119,7 +121,7 @@ export default function PublicBillPage({ params }: { params: Promise<{ token: st
                     : "rounded-full bg-success/10 px-3 py-1 text-xs font-medium text-success"
                 }
               >
-                {order.isProvisional ? "Payment pending" : "Paid"}
+                {order.isProvisional ? t("misc.bill.paymentPending") : t("misc.bill.paid")}
               </span>
             </div>
 
@@ -127,9 +129,9 @@ export default function PublicBillPage({ params }: { params: Promise<{ token: st
               <table className="w-full text-sm">
                 <thead>
                   <tr className="border-b border-border text-xs uppercase text-muted-foreground">
-                    <th className="px-4 py-2 text-left">Item</th>
-                    <th className="px-4 py-2 text-right">Qty</th>
-                    <th className="px-4 py-2 text-right">Amount</th>
+                    <th className="px-4 py-2 text-left">{t("misc.bill.colItem")}</th>
+                    <th className="px-4 py-2 text-right">{t("misc.bill.colQty")}</th>
+                    <th className="px-4 py-2 text-right">{t("misc.bill.colAmount")}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -156,33 +158,33 @@ export default function PublicBillPage({ params }: { params: Promise<{ token: st
             </div>
 
             <div className="flex flex-col gap-1.5 rounded-2xl border border-border p-4 text-sm">
-              <Row label="Subtotal" value={formatCurrency(order.subtotal, currency)} />
+              <Row label={t("misc.bill.subtotal")} value={formatCurrency(order.subtotal, currency)} />
               {order.discountAmount > 0 && (
-                <Row label="Discount" value={`- ${formatCurrency(order.discountAmount, currency)}`} />
+                <Row label={t("misc.bill.discount")} value={`- ${formatCurrency(order.discountAmount, currency)}`} />
               )}
               {order.loyaltyDiscountAmount > 0 && (
                 <Row
-                  label="Loyalty"
+                  label={t("misc.bill.loyalty")}
                   value={`- ${formatCurrency(order.loyaltyDiscountAmount, currency)}`}
                 />
               )}
               {order.taxAmount > 0 && (
-                <Row label="Tax" value={formatCurrency(order.taxAmount, currency)} />
+                <Row label={t("misc.bill.tax")} value={formatCurrency(order.taxAmount, currency)} />
               )}
               {order.tipAmount > 0 && (
-                <Row label="Tip" value={formatCurrency(order.tipAmount, currency)} />
+                <Row label={t("misc.bill.tip")} value={formatCurrency(order.tipAmount, currency)} />
               )}
               <div className="my-1 border-t border-border" />
               <Row
-                label={order.isProvisional ? "Total due" : "Grand total"}
+                label={order.isProvisional ? t("misc.bill.totalDue") : t("misc.bill.grandTotal")}
                 value={formatCurrency(order.totalAmount, currency)}
                 strong
               />
               {order.amountPaid > 0 && (
                 <>
-                  <Row label="Paid" value={formatCurrency(order.amountPaid, currency)} />
+                  <Row label={t("misc.bill.paidLabel")} value={formatCurrency(order.amountPaid, currency)} />
                   <Row
-                    label="Balance due"
+                    label={t("misc.bill.balanceDue")}
                     value={formatCurrency(order.balanceDue, currency)}
                     strong
                   />
@@ -196,12 +198,12 @@ export default function PublicBillPage({ params }: { params: Promise<{ token: st
                 className="flex items-center justify-center gap-2 rounded-2xl bg-primary px-4 py-3 text-sm font-medium text-primary-foreground print:hidden"
               >
                 <Receipt className="h-4 w-4" />
-                Pay {formatCurrency(order.balanceDue, currency)} via UPI
+                {t("misc.bill.payUpi", { amount: formatCurrency(order.balanceDue, currency) })}
               </a>
             )}
 
             <Button variant="outline" className="h-11 print:hidden" onClick={() => window.print()}>
-              Print / Save as PDF
+              {t("misc.bill.printPdf")}
             </Button>
           </div>
         )}

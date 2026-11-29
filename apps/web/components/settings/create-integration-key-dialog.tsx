@@ -12,6 +12,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useBranch } from "@/hooks/use-branch";
 import { useCreateIntegrationApiKey } from "@/hooks/use-api-keys";
 import { ApiError } from "@/lib/api";
+import { useI18n } from "@/lib/i18n/context";
 
 const ALL_LOCATIONS = "__all__";
 
@@ -24,6 +25,7 @@ export function CreateIntegrationKeyDialog({
   onClose: () => void;
   onCreated: (token: string) => void;
 }) {
+  const { t } = useI18n();
   const { branches } = useBranch();
   const [name, setName] = useState("");
   const [branchId, setBranchId] = useState<string>(ALL_LOCATIONS);
@@ -37,14 +39,14 @@ export function CreateIntegrationKeyDialog({
   const onSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (scopes.length === 0) {
-      toast.error("Select at least one permission this key should have");
+      toast.error(t("set.ikey.selectPermission"));
       return;
     }
     createKey.mutate(
       { name: name.trim(), branchId: branchId === ALL_LOCATIONS ? undefined : branchId, scopes },
       {
         onSuccess: (created) => onCreated(created.token),
-        onError: (err) => toast.error(err instanceof ApiError ? err.message : "Could not create API key"),
+        onError: (err) => toast.error(err instanceof ApiError ? err.message : t("set.keys.couldNotCreate")),
       },
     );
   };
@@ -54,35 +56,35 @@ export function CreateIntegrationKeyDialog({
       <DialogContent className="sm:max-w-md">
         <form onSubmit={onSubmit} className="flex flex-col gap-4">
           <DialogHeader>
-            <DialogTitle>New integration API key</DialogTitle>
+            <DialogTitle>{t("set.ikey.title")}</DialogTitle>
           </DialogHeader>
 
           <div className="flex flex-col gap-2">
-            <Label htmlFor="ik-name">Name</Label>
+            <Label htmlFor="ik-name">{t("set.name")}</Label>
             <Input
               id="ik-name"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="e.g. Our website ordering widget"
+              placeholder={t("set.ikey.namePlaceholder")}
               required
               autoFocus
             />
           </div>
 
           <div className="flex flex-col gap-2">
-            <Label htmlFor="ik-branch">Location</Label>
+            <Label htmlFor="ik-branch">{t("set.apiKeys.location")}</Label>
             <Select value={branchId} onValueChange={(v) => setBranchId(v ?? ALL_LOCATIONS)}>
               <SelectTrigger id="ik-branch">
-                <SelectValue placeholder="All locations">
+                <SelectValue placeholder={t("set.apiKeys.allLocations")}>
                   {(value: string | null) =>
                     !value || value === ALL_LOCATIONS
-                      ? "All locations"
-                      : (branches.find((b) => b.id === value)?.name ?? "All locations")
+                      ? t("set.apiKeys.allLocations")
+                      : (branches.find((b) => b.id === value)?.name ?? t("set.apiKeys.allLocations"))
                   }
                 </SelectValue>
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value={ALL_LOCATIONS}>All locations</SelectItem>
+                <SelectItem value={ALL_LOCATIONS}>{t("set.apiKeys.allLocations")}</SelectItem>
                 {branches.map((b) => (
                   <SelectItem key={b.id} value={b.id}>
                     {b.name}
@@ -90,14 +92,11 @@ export function CreateIntegrationKeyDialog({
                 ))}
               </SelectContent>
             </Select>
-            <p className="text-xs text-muted-foreground">
-              Scope this key to one location, or leave it as all locations for a key a central booking widget can use
-              across every branch.
-            </p>
+            <p className="text-xs text-muted-foreground">{t("set.ikey.locationHelp")}</p>
           </div>
 
           <div className="flex flex-col gap-2">
-            <Label>Permissions</Label>
+            <Label>{t("set.apiKeys.permissions")}</Label>
             <div className="flex flex-col gap-2 rounded-lg border border-border p-3">
               {INTEGRATION_SCOPES.map((scope) => (
                 <label key={scope.key} className="flex items-start gap-2 text-sm text-foreground">
@@ -107,8 +106,8 @@ export function CreateIntegrationKeyDialog({
                     className="mt-0.5"
                   />
                   <span>
-                    {scope.label}
-                    <span className="block text-xs font-normal text-muted-foreground">{scope.description}</span>
+                    {t(`set.scope.${scope.key}`)}
+                    <span className="block text-xs font-normal text-muted-foreground">{t(`set.scope.${scope.key}.desc`)}</span>
                   </span>
                 </label>
               ))}
@@ -117,10 +116,10 @@ export function CreateIntegrationKeyDialog({
 
           <DialogFooter>
             <Button type="button" variant="outline" onClick={onClose} disabled={createKey.isPending}>
-              Cancel
+              {t("set.cancel")}
             </Button>
             <Button type="submit" disabled={createKey.isPending}>
-              {createKey.isPending ? "Creating…" : "Create key"}
+              {createKey.isPending ? t("set.keys.creating") : t("set.keys.createKey")}
             </Button>
           </DialogFooter>
         </form>

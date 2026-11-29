@@ -21,25 +21,25 @@ import {
   type IntegrationStatus,
 } from "@/hooks/use-integration-hub";
 import { ApiError } from "@/lib/api";
+import { useI18n } from "@/lib/i18n/context";
 
 // Status is always words plus an icon, never colour alone.
-const STATUS: Record<IntegrationStatus, { label: string; Icon: typeof CheckCircle2; tone: string }> = {
-  NOT_CONNECTED: { label: "Not connected", Icon: CircleDashed, tone: "text-muted-foreground" },
-  PENDING_CONFIGURATION: { label: "Pending configuration", Icon: AlertTriangle, tone: "text-warning" },
-  CONNECTED: { label: "Connected", Icon: CheckCircle2, tone: "text-success" },
-  SYNC_ERROR: { label: "Synchronization error", Icon: ShieldAlert, tone: "text-destructive" },
-  AUTH_EXPIRED: { label: "Authentication expired", Icon: ShieldAlert, tone: "text-destructive" },
-  DISABLED: { label: "Disabled", Icon: PauseCircle, tone: "text-muted-foreground" },
+const STATUS: Record<IntegrationStatus, { label: string; labelKey: string; Icon: typeof CheckCircle2; tone: string }> = {
+  NOT_CONNECTED: { label: "Not connected", labelKey: "set.int.statusNotConnected", Icon: CircleDashed, tone: "text-muted-foreground" },
+  PENDING_CONFIGURATION: { label: "Pending configuration", labelKey: "set.int.statusPending", Icon: AlertTriangle, tone: "text-warning" },
+  CONNECTED: { label: "Connected", labelKey: "set.int.statusConnected", Icon: CheckCircle2, tone: "text-success" },
+  SYNC_ERROR: { label: "Synchronization error", labelKey: "set.int.statusSyncError", Icon: ShieldAlert, tone: "text-destructive" },
+  AUTH_EXPIRED: { label: "Authentication expired", labelKey: "set.int.statusAuthExpired", Icon: ShieldAlert, tone: "text-destructive" },
+  DISABLED: { label: "Disabled", labelKey: "set.int.statusDisabled", Icon: PauseCircle, tone: "text-muted-foreground" },
 };
 
-const when = (s: string | null) => (s ? new Date(s).toLocaleString() : "Never");
-
 function StatusBadge({ status }: { status: IntegrationStatus }) {
-  const { label, Icon, tone } = STATUS[status];
+  const { t } = useI18n();
+  const { labelKey, Icon, tone } = STATUS[status];
   return (
     <span className={`inline-flex items-center gap-1.5 text-sm font-medium ${tone}`}>
       <Icon className="h-4 w-4" aria-hidden />
-      {label}
+      {t(labelKey)}
     </span>
   );
 }
@@ -54,13 +54,14 @@ const SAMPLE_PAYLOAD = `{
 }`;
 
 function CopyButton({ text, label }: { text: string; label: string }) {
+  const { t } = useI18n();
   const [done, setDone] = useState(false);
   return (
     <Button
       type="button"
       size="sm"
       variant="outline"
-      aria-label={`Copy ${label}`}
+      aria-label={`${t("set.copy")} ${label}`}
       onClick={() => {
         void navigator.clipboard?.writeText(text).then(() => {
           setDone(true);
@@ -69,46 +70,45 @@ function CopyButton({ text, label }: { text: string; label: string }) {
       }}
     >
       <Copy className="mr-1.5 h-3.5 w-3.5" aria-hidden />
-      {done ? "Copied" : "Copy"}
+      {done ? t("set.copied") : t("set.copy")}
     </Button>
   );
 }
 
 function WebhookDetails({ p }: { p: IntegrationProviderInfo }) {
+  const { t } = useI18n();
   if (!p.webhookPath) return null;
   const url = `${typeof window === "undefined" ? "" : window.location.origin}${p.webhookPath}`;
   return (
     <details className="rounded-lg border border-border bg-secondary/40 p-3 text-xs">
-      <summary className="cursor-pointer font-medium text-foreground">Webhook setup</summary>
+      <summary className="cursor-pointer font-medium text-foreground">{t("set.int.webhookSetup")}</summary>
       <div className="mt-2 flex flex-col gap-2 text-muted-foreground">
-        <p>
-          Give your aggregator (UrbanPiper, Petpooja, Dotpe…) or {p.name} merchant webhook this URL. The server must be
-          reachable from the internet (a Cloudflare Tunnel works).
-        </p>
+        <p>{t("set.int.webhookIntro", { name: p.name })}</p>
         <div className="flex items-center gap-2">
           <code className="min-w-0 flex-1 break-all rounded bg-background px-2 py-1 text-foreground">{url}</code>
-          <CopyButton text={url} label="webhook URL" />
+          <CopyButton text={url} label={t("set.int.webhookUrl")} />
         </div>
         <p>
-          Send <code>POST</code> JSON with headers <code>X-OrderRestro-Timestamp</code> (unix seconds) and{" "}
-          <code>X-OrderRestro-Signature: sha256=HMAC_SHA256(secret, timestamp + &quot;.&quot; + body)</code>. Items are matched by
-          menu item name or id; prices always come from your menu. Send <code>{`{"event":"ping"}`}</code> to test —
-          this card turns Connected only when a correctly signed event arrives.
+          {t("set.int.webhookSendBefore")} <code>POST</code> {t("set.int.webhookSendHeaders")} <code>X-OrderRestro-Timestamp</code>{" "}
+          {t("set.int.webhookAnd")} <code>X-OrderRestro-Signature: sha256=HMAC_SHA256(secret, timestamp + &quot;.&quot; + body)</code>.{" "}
+          {t("set.int.webhookMatching")} <code>{`{"event":"ping"}`}</code> {t("set.int.webhookPingAfter")}
         </p>
         <pre className="overflow-x-auto rounded bg-background p-2 text-foreground">{SAMPLE_PAYLOAD}</pre>
-        <p>Orders arrive as online orders waiting for acceptance. Cancel with <code>order.cancelled</code>. Full reference: docs/INTEGRATIONS.md.</p>
+        <p>{t("set.int.webhookOutroBefore")} <code>order.cancelled</code>. {t("set.int.webhookOutroAfter")}</p>
       </div>
     </details>
   );
 }
 
 function ProviderCard({ p, onConfigure }: { p: IntegrationProviderInfo; onConfigure: () => void }) {
+  const { t } = useI18n();
   const { test, setEnabled, disconnect } = useIntegrationActions();
   const { note, clear, toast } = useNoteToast();
   const [showLog, setShowLog] = useState(false);
   const logs = useIntegrationLogs(showLog ? p.key : null);
   const c = p.connection;
-  const fail = (e: unknown) => toast.error(e instanceof ApiError ? e.message : "Something went wrong");
+  const fail = (e: unknown) => toast.error(e instanceof ApiError ? e.message : t("set.somethingWentWrong"));
+  const when = (s: string | null) => (s ? new Date(s).toLocaleString() : t("set.never"));
   const unsupported = !p.capabilities.receiveOrders && !p.capabilities.webhooks;
 
   return (
@@ -121,7 +121,7 @@ function ProviderCard({ p, onConfigure }: { p: IntegrationProviderInfo; onConfig
         {c && (
           <div className="flex shrink-0 items-center gap-2">
             <Label htmlFor={`en-${p.key}`} className="text-xs text-muted-foreground">
-              {c.enabled ? "Enabled" : "Disabled"}
+              {c.enabled ? t("set.int.enabled") : t("set.int.disabled")}
             </Label>
             <Switch
               id={`en-${p.key}`}
@@ -137,7 +137,7 @@ function ProviderCard({ p, onConfigure }: { p: IntegrationProviderInfo; onConfig
 
       {unsupported && (
         <p className="rounded-lg bg-secondary/60 px-3 py-2 text-xs text-muted-foreground">
-          Live order sync is not active for {p.name}. {p.requirements}
+          {t("set.int.unsupported", { name: p.name })} {p.requirements}
         </p>
       )}
 
@@ -145,11 +145,11 @@ function ProviderCard({ p, onConfigure }: { p: IntegrationProviderInfo; onConfig
 
       {c && (
         <dl className="grid grid-cols-1 gap-x-4 gap-y-1 text-xs sm:grid-cols-2">
-          <div className="flex gap-1.5"><dt className="text-muted-foreground">{p.accountIdLabel ?? "Account"}:</dt><dd className="min-w-0 break-words text-foreground">{c.externalAccountId ?? "—"}</dd></div>
-          <div className="flex gap-1.5"><dt className="text-muted-foreground">Last checked:</dt><dd className="text-foreground">{when(c.lastSyncAt)}</dd></div>
-          <div className="flex gap-1.5"><dt className="text-muted-foreground">Last success:</dt><dd className="text-foreground">{when(c.lastSuccessAt)}</dd></div>
+          <div className="flex gap-1.5"><dt className="text-muted-foreground">{p.accountIdLabel ?? t("set.int.account")}:</dt><dd className="min-w-0 break-words text-foreground">{c.externalAccountId ?? "—"}</dd></div>
+          <div className="flex gap-1.5"><dt className="text-muted-foreground">{t("set.int.lastChecked")}</dt><dd className="text-foreground">{when(c.lastSyncAt)}</dd></div>
+          <div className="flex gap-1.5"><dt className="text-muted-foreground">{t("set.int.lastSuccess")}</dt><dd className="text-foreground">{when(c.lastSuccessAt)}</dd></div>
           {c.lastError && (
-            <div className="flex gap-1.5 sm:col-span-2"><dt className="text-muted-foreground">Last error:</dt><dd className="min-w-0 break-words text-destructive">{c.lastError}</dd></div>
+            <div className="flex gap-1.5 sm:col-span-2"><dt className="text-muted-foreground">{t("set.int.lastError")}</dt><dd className="min-w-0 break-words text-destructive">{c.lastError}</dd></div>
           )}
         </dl>
       )}
@@ -157,7 +157,7 @@ function ProviderCard({ p, onConfigure }: { p: IntegrationProviderInfo; onConfig
       <StatusNote note={note} onClear={clear} />
 
       <div className="flex flex-wrap items-center gap-2">
-        <Button size="sm" onClick={onConfigure}>{c ? "Configure" : "Connect"}</Button>
+        <Button size="sm" onClick={onConfigure}>{c ? t("set.int.configure") : t("set.int.connect")}</Button>
         {c && (
           <>
             <Button
@@ -171,10 +171,10 @@ function ProviderCard({ p, onConfigure }: { p: IntegrationProviderInfo; onConfig
                 })
               }
             >
-              {test.isPending ? "Checking…" : p.webhookPath ? "Check status" : "Test connection"}
+              {test.isPending ? t("set.int.checking") : p.webhookPath ? t("set.int.checkStatus") : t("set.int.testConnection")}
             </Button>
             <Button size="sm" variant="ghost" onClick={() => setShowLog((v) => !v)} aria-expanded={showLog}>
-              Activity
+              {t("set.int.activity")}
             </Button>
             <Button
               size="sm"
@@ -182,11 +182,11 @@ function ProviderCard({ p, onConfigure }: { p: IntegrationProviderInfo; onConfig
               className="text-destructive hover:text-destructive"
               disabled={disconnect.isPending}
               onClick={() => {
-                if (!confirm(`Disconnect ${p.name}? The saved credentials and activity log are deleted.`)) return;
+                if (!confirm(t("set.int.disconnectConfirm", { name: p.name }))) return;
                 disconnect.mutate(p.key, { onError: fail });
               }}
             >
-              Disconnect
+              {t("set.int.disconnect")}
             </Button>
           </>
         )}
@@ -194,8 +194,8 @@ function ProviderCard({ p, onConfigure }: { p: IntegrationProviderInfo; onConfig
 
       {showLog && (
         <ul className="flex max-h-48 flex-col divide-y divide-border overflow-y-auto rounded-lg border border-border text-xs">
-          {logs.isLoading && <li className="p-2 text-muted-foreground">Loading…</li>}
-          {logs.data?.length === 0 && <li className="p-2 text-muted-foreground">No activity yet.</li>}
+          {logs.isLoading && <li className="p-2 text-muted-foreground">{t("set.int.loading")}</li>}
+          {logs.data?.length === 0 && <li className="p-2 text-muted-foreground">{t("set.int.noActivity")}</li>}
           {logs.data?.map((l) => (
             <li key={l.id} className="flex gap-2 p-2">
               <span className="shrink-0 text-muted-foreground">{new Date(l.createdAt).toLocaleString()}</span>
@@ -210,6 +210,7 @@ function ProviderCard({ p, onConfigure }: { p: IntegrationProviderInfo; onConfig
 }
 
 function ConfigureDialog({ p, onClose }: { p: IntegrationProviderInfo; onClose: () => void }) {
+  const { t } = useI18n();
   const { save } = useIntegrationActions();
   const { note, clear, toast } = useNoteToast();
   const [account, setAccount] = useState(p.connection?.externalAccountId ?? "");
@@ -220,18 +221,18 @@ function ConfigureDialog({ p, onClose }: { p: IntegrationProviderInfo; onClose: 
     const credentials = Object.fromEntries(Object.entries(values).filter(([, v]) => v.trim() !== ""));
     save.mutate(
       { provider: p.key, externalAccountId: account || undefined, credentials },
-      { onSuccess: onClose, onError: (err) => toast.error(err instanceof ApiError ? err.message : "Could not save") },
+      { onSuccess: onClose, onError: (err) => toast.error(err instanceof ApiError ? err.message : t("set.couldNotSave")) },
     );
   };
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{p.connection ? "Configure" : "Connect"} {p.name}</DialogTitle>
+          <DialogTitle>{p.connection ? t("set.int.configure") : t("set.int.connect")} {p.name}</DialogTitle>
         </DialogHeader>
         <p className="text-xs text-muted-foreground">
-          Use the credentials {p.name} issued to <span className="font-medium text-foreground">your</span> restaurant.
-          They are stored encrypted and are never shown again, so copy a generated secret into your aggregator now.
+          {t("set.int.credentialsBefore", { name: p.name })} <span className="font-medium text-foreground">{t("set.int.your")}</span>{" "}
+          {t("set.int.credentialsAfter")}
         </p>
         <form onSubmit={submit} className="flex flex-col gap-3" autoComplete="off">
           {p.accountIdLabel && (
@@ -246,7 +247,7 @@ function ConfigureDialog({ p, onClose }: { p: IntegrationProviderInfo; onClose: 
               <div key={f.key} className="flex flex-col gap-1.5">
                 <Label htmlFor={`hub-${f.key}`}>
                   {f.label}
-                  {f.required ? "" : " (optional)"}
+                  {f.required ? "" : t("set.optionalSuffix")}
                 </Label>
                 {f.help && <p className="text-xs text-muted-foreground">{f.help}</p>}
                 {f.key === "webhookSecret" && (
@@ -262,9 +263,9 @@ function ConfigureDialog({ p, onClose }: { p: IntegrationProviderInfo; onClose: 
                         setValues({ ...values, [f.key]: v });
                       }}
                     >
-                      Generate secret
+                      {t("set.int.generateSecret")}
                     </Button>
-                    {values[f.key] && <CopyButton text={values[f.key]} label="secret" />}
+                    {values[f.key] && <CopyButton text={values[f.key]} label={t("set.int.secret")} />}
                   </div>
                 )}
                 <Input
@@ -272,7 +273,7 @@ function ConfigureDialog({ p, onClose }: { p: IntegrationProviderInfo; onClose: 
                   type={f.secret && f.key !== "webhookSecret" ? "password" : "text"}
                   autoComplete="off"
                   maxLength={500}
-                  placeholder={isSet ? "Saved — leave blank to keep" : ""}
+                  placeholder={isSet ? t("set.int.savedKeepBlank") : ""}
                   value={values[f.key] ?? ""}
                   onChange={(e) => setValues({ ...values, [f.key]: e.target.value })}
                 />
@@ -281,8 +282,8 @@ function ConfigureDialog({ p, onClose }: { p: IntegrationProviderInfo; onClose: 
           })}
           <StatusNote note={note} onClear={clear} />
           <DialogFooter>
-            <Button type="button" variant="outline" onClick={onClose}>Cancel</Button>
-            <Button type="submit" disabled={save.isPending}>{save.isPending ? "Saving…" : "Save"}</Button>
+            <Button type="button" variant="outline" onClick={onClose}>{t("set.cancel")}</Button>
+            <Button type="submit" disabled={save.isPending}>{save.isPending ? t("set.saving") : t("set.save")}</Button>
           </DialogFooter>
         </form>
       </DialogContent>
@@ -291,6 +292,7 @@ function ConfigureDialog({ p, onClose }: { p: IntegrationProviderInfo; onClose: 
 }
 
 function LinkCard({ href, icon: Icon, title, text }: { href: string; icon: typeof Webhook; title: string; text: string }) {
+  const { t } = useI18n();
   return (
     <Link
       href={href}
@@ -300,13 +302,14 @@ function LinkCard({ href, icon: Icon, title, text }: { href: string; icon: typeo
       <div className="min-w-0">
         <h3 className="text-[18px] font-medium text-foreground">{title}</h3>
         <p className="text-sm text-muted-foreground">{text}</p>
-        <span className="mt-2 inline-block text-sm font-medium text-primary group-hover:underline">Open</span>
+        <span className="mt-2 inline-block text-sm font-medium text-primary group-hover:underline">{t("set.int.open")}</span>
       </div>
     </Link>
   );
 }
 
 export default function IntegrationsPage() {
+  const { t } = useI18n();
   const { data, isLoading, isError, error } = useIntegrationHub();
   const [configuring, setConfiguring] = useState<string | null>(null);
   const delivery = data?.filter((p) => p.category === "FOOD_DELIVERY") ?? [];
@@ -315,13 +318,13 @@ export default function IntegrationsPage() {
   return (
     <div className="flex flex-col gap-6">
       <div>
-        <h1 className="text-[32px] font-semibold tracking-tight text-foreground">Settings</h1>
-        <p className="text-sm text-muted-foreground">Connect OrderRestro to the platforms you use</p>
+        <h1 className="text-[32px] font-semibold tracking-tight text-foreground">{t("set.title")}</h1>
+        <p className="text-sm text-muted-foreground">{t("set.int.subtitle")}</p>
       </div>
       <SettingsTabs />
 
       <section aria-labelledby="int-delivery" className="flex flex-col gap-3">
-        <h2 id="int-delivery" className="text-[20px] font-medium text-foreground">Food delivery platforms</h2>
+        <h2 id="int-delivery" className="text-[20px] font-medium text-foreground">{t("set.int.deliveryTitle")}</h2>
         {delivery.find((p) => p.webhookPath)?.requirements && (
           <p className="text-sm text-muted-foreground">{delivery.find((p) => p.webhookPath)?.requirements}</p>
         )}
@@ -329,7 +332,7 @@ export default function IntegrationsPage() {
           <Skeleton className="h-40 rounded-2xl" />
         ) : isError ? (
           <p role="alert" className="text-sm text-destructive">
-            {error instanceof ApiError ? error.message : "Could not load integrations"}
+            {error instanceof ApiError ? error.message : t("set.int.loadError")}
           </p>
         ) : (
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
@@ -341,16 +344,16 @@ export default function IntegrationsPage() {
       </section>
 
       <section aria-labelledby="int-dev" className="flex flex-col gap-3">
-        <h2 id="int-dev" className="text-[20px] font-medium text-foreground">Automation, webhooks and custom API</h2>
+        <h2 id="int-dev" className="text-[20px] font-medium text-foreground">{t("set.int.automationTitle")}</h2>
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-          <LinkCard href="/settings/webhooks" icon={Webhook} title="Outgoing webhooks" text="Send signed order and reservation events to your own systems, with delivery history and retries." />
-          <LinkCard href="/settings/api-keys" icon={KeyRound} title="API access" text="Create scoped, expiring API keys so your website or other software can place and read orders." />
+          <LinkCard href="/settings/webhooks" icon={Webhook} title={t("set.int.webhooksCardTitle")} text={t("set.int.webhooksCardText")} />
+          <LinkCard href="/settings/api-keys" icon={KeyRound} title={t("set.int.apiCardTitle")} text={t("set.int.apiCardText")} />
         </div>
       </section>
 
       <p className="flex items-start gap-2 text-xs text-muted-foreground">
         <Link2 className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
-        Payment gateway, accounting, marketing and messaging connectors are not built yet, so they are not listed here.
+        {t("set.int.notBuiltNote")}
       </p>
 
       {current && <ConfigureDialog key={current.key} p={current} onClose={() => setConfiguring(null)} />}

@@ -63,12 +63,21 @@ interface PublicStatus {
 }
 
 const ITEM_STATUS_LABEL: Record<string, string> = {
-  NEW: "Received",
-  ACCEPTED: "Received",
-  PREPARING: "Being prepared",
-  READY: "Ready",
-  SERVED: "Served",
-  CANCELLED: "Cancelled",
+  NEW: "misc.order.status.new",
+  ACCEPTED: "misc.order.status.new",
+  PREPARING: "misc.order.status.preparing",
+  READY: "misc.order.status.ready",
+  SERVED: "misc.order.status.served",
+  CANCELLED: "misc.order.status.cancelled",
+};
+
+const KITCHEN_STATE_LABEL: Record<string, string> = {
+  WAITING_PAYMENT: "misc.order.kitchen.waiting",
+  SENT: "misc.order.kitchen.sent",
+  NEW: "misc.order.kitchen.new",
+  PREPARING: "misc.order.kitchen.preparing",
+  READY: "misc.order.kitchen.ready",
+  SERVED: "misc.order.kitchen.served",
 };
 
 interface PublicMenuCategory {
@@ -128,7 +137,7 @@ export default function PublicMenuPage({
       grantRef.current = null;
       setGrant(null);
       setAccess(null);
-      setSessionMsg(e instanceof ApiError ? e.message : "Your table session has ended. Please ask the staff for a new table code.");
+      setSessionMsg(e instanceof ApiError ? e.message : t("misc.order.sessionEnded"));
       return true;
     }
     return false;
@@ -144,7 +153,7 @@ export default function PublicMenuPage({
       setSessionMsg(null);
       setCodeDraft("");
     } catch (e) {
-      setCodeError(e instanceof ApiError ? e.message : "Could not check the code. Please try again.");
+      setCodeError(e instanceof ApiError ? e.message : t("misc.order.codeCheckFailed"));
     }
     setJoining(false);
   };
@@ -164,7 +173,7 @@ export default function PublicMenuPage({
         setGrant(r.token);
         setSessionMsg(null);
       } catch (e) {
-        if (alive) setScanMsg(e instanceof ApiError ? e.message : "Could not join the table. Please scan the code on the table screen again.");
+        if (alive) setScanMsg(e instanceof ApiError ? e.message : t("misc.order.joinFailed"));
       }
       try { window.history.replaceState(null, "", window.location.pathname); } catch { /* ignore */ }
     })();
@@ -478,20 +487,20 @@ export default function PublicMenuPage({
       </main>
 
       {data?.session?.required && !grant && access && (
-        <p className="mx-auto max-w-lg px-5 pt-4 text-sm text-muted-foreground" data-testid="tap-verified">Your table is verified. Your first order opens the table.</p>
+        <p className="mx-auto max-w-lg px-5 pt-4 text-sm text-muted-foreground" data-testid="tap-verified">{t("misc.order.verifiedFirstOrder")}</p>
       )}
 
       {data?.session?.required && !grant && !access && (
-        <section aria-label="Table code" className="mx-auto max-w-lg px-5 pt-4">
+        <section aria-label={t("misc.order.tableCode")} className="mx-auto max-w-lg px-5 pt-4">
           <div className="rounded-2xl border border-primary/40 bg-primary/5 p-4">
-            <h2 className="text-base font-semibold text-foreground">Scan the code on your table to order</h2>
-            <p className="mt-1 text-sm text-muted-foreground">You can look at the menu now. To order, scan the QR shown on your table&rsquo;s screen, or enter the 6-character table code if the staff gave you one.</p>
+            <h2 className="text-base font-semibold text-foreground">{t("misc.order.scanTitle")}</h2>
+            <p className="mt-1 text-sm text-muted-foreground">{t("misc.order.scanBody")}</p>
             {scanMsg && <p role="alert" className="mt-2 text-sm text-destructive">{scanMsg}</p>}
             {sessionMsg && <p role="alert" className="mt-2 text-sm text-destructive">{sessionMsg}</p>}
             <form className="mt-3 flex gap-2" onSubmit={(e) => { e.preventDefault(); if (codeDraft.trim().length >= 6) void joinTable(); }}>
-              <label className="sr-only" htmlFor="table-code">Table code</label>
+              <label className="sr-only" htmlFor="table-code">{t("misc.order.tableCode")}</label>
               <input id="table-code" value={codeDraft} onChange={(e) => setCodeDraft(e.target.value.toUpperCase())} maxLength={8} autoCapitalize="characters" autoComplete="off" spellCheck={false} inputMode="text" className="h-12 min-w-0 flex-1 rounded-xl border border-input bg-background px-3 text-center text-xl font-semibold uppercase tracking-[0.3em]" placeholder="ABC234" />
-              <Button type="submit" className="h-12" disabled={joining || codeDraft.trim().length < 6}>{joining ? "Checking…" : "Join table"}</Button>
+              <Button type="submit" className="h-12" disabled={joining || codeDraft.trim().length < 6}>{joining ? t("misc.order.checking") : t("misc.order.joinTable")}</Button>
             </form>
             {codeError && <p role="alert" className="mt-2 text-sm text-destructive">{codeError}</p>}
           </div>
@@ -503,34 +512,34 @@ export default function PublicMenuPage({
           {status.order && (
             <div className="mb-4 rounded-2xl border border-border p-4">
               <p className="text-sm font-medium text-foreground">
-                Your order #{status.order.orderNumber}
-                {status.order.acceptance === "PENDING" && " — waiting for the restaurant to confirm"}
+                {t("misc.order.yourOrder", { number: status.order.orderNumber })}
+                {status.order.acceptance === "PENDING" && t("misc.order.waitingConfirm")}
               </p>
               {status.order.paged && (
-                <p role="alert" className="mt-2 rounded-xl bg-success/15 px-3 py-2 text-sm font-semibold text-foreground">Your food is ready. Please collect it now.</p>
+                <p role="alert" className="mt-2 rounded-xl bg-success/15 px-3 py-2 text-sm font-semibold text-foreground">{t("misc.order.foodReady")}</p>
               )}
               <p className="mt-2 text-sm text-foreground" data-testid="order-state">
                 {status.order.paid
-                  ? "Paid. "
+                  ? t("misc.order.paid")
                   : status.order.payIntent === "CASH"
-                    ? "Not paid yet: please pay at the register and tell them your order number. "
+                    ? t("misc.order.notPaidCash")
                     : status.order.heldForPayment
-                      ? "Waiting for your payment. "
+                      ? t("misc.order.waitingPayment")
                       : ""}
-                {{ WAITING_PAYMENT: "The kitchen will start as soon as the payment is confirmed.", SENT: "Sent to the kitchen.", NEW: "The kitchen has your order.", PREPARING: "Being prepared.", READY: "Ready, please collect it.", SERVED: "Served. Enjoy!" }[status.order.kitchen]}
+                {t(KITCHEN_STATE_LABEL[status.order.kitchen])}
               </p>
               {status.order.paid && <div className="mt-3"><RatingCard orderId={status.order.id} /></div>}
               {!status.order.paid && status.order.payIntent === "ONLINE" && (
                 <div className="mt-3 flex flex-col gap-2">
                   {(status.order.lastPayment === "FAILED" || status.order.lastPayment === "EXPIRED") && (
-                    <p role="alert" className="text-sm text-destructive">Your payment did not go through. You have not been charged for it.</p>
+                    <p role="alert" className="text-sm text-destructive">{t("misc.order.paymentFailed")}</p>
                   )}
                   {status.order.lastPayment === "NEEDS_REVIEW" && (
-                    <p role="alert" className="text-sm text-destructive">We received a payment but could not match it to your order. Please ask the staff.</p>
+                    <p role="alert" className="text-sm text-destructive">{t("misc.order.paymentNeedsReview")}</p>
                   )}
                   <div className="flex flex-wrap gap-2">
-                    <Button size="sm" onClick={() => void startOnlinePayment(status.order!.id)}>{status.order.lastPayment === "FAILED" || status.order.lastPayment === "EXPIRED" ? "Try paying again" : "Pay now"}</Button>
-                    <Button size="sm" variant="outline" disabled={payAtRegister.isPending} onClick={() => payAtRegister.mutate(status.order!.id)}>Pay at the register instead</Button>
+                    <Button size="sm" onClick={() => void startOnlinePayment(status.order!.id)}>{status.order.lastPayment === "FAILED" || status.order.lastPayment === "EXPIRED" ? t("misc.order.tryPayAgain") : t("misc.order.payNow")}</Button>
+                    <Button size="sm" variant="outline" disabled={payAtRegister.isPending} onClick={() => payAtRegister.mutate(status.order!.id)}>{t("misc.order.payAtRegisterInstead")}</Button>
                   </div>
                   {payError && <p role="alert" className="text-sm text-destructive">{payError}</p>}
                 </div>
@@ -541,7 +550,7 @@ export default function PublicMenuPage({
                     <span>
                       {i.quantity} × {i.nameSnapshot}
                     </span>
-                    <span>{ITEM_STATUS_LABEL[i.status] ?? i.status}</span>
+                    <span>{ITEM_STATUS_LABEL[i.status] ? t(ITEM_STATUS_LABEL[i.status]) : i.status}</span>
                   </li>
                 ))}
               </ul>
@@ -555,7 +564,7 @@ export default function PublicMenuPage({
               onClick={() => requestService.mutate("WAITER")}
             >
               <BellRing className="mr-2 h-4 w-4" />
-              {status.openRequests.includes("WAITER") ? "Waiter is coming" : "Call waiter"}
+              {status.openRequests.includes("WAITER") ? t("misc.order.waiterComing") : t("misc.order.callWaiter")}
             </Button>
             {status.order && (
               <Button
@@ -565,7 +574,7 @@ export default function PublicMenuPage({
                 onClick={() => requestService.mutate("BILL")}
               >
                 <Receipt className="mr-2 h-4 w-4" />
-                {status.openRequests.includes("BILL") ? "Bill requested" : "Request bill"}
+                {status.openRequests.includes("BILL") ? t("misc.order.billRequested") : t("misc.order.requestBill")}
               </Button>
             )}
           </div>
@@ -593,16 +602,16 @@ export default function PublicMenuPage({
       {cartCount > 0 && (
         <div className="fixed inset-x-0 bottom-0 border-t border-border bg-background px-5 py-4 shadow-[0_-4px_16px_rgba(0,0,0,0.06)]">
           {data?.payments?.online && (
-            <fieldset className="mx-auto mb-3 flex max-w-lg gap-2" aria-label="How will you pay?">
-              {([["CASH", "Pay at the register"], ["ONLINE", "Pay now on my phone"]] as const).map(([v, label]) => (
+            <fieldset className="mx-auto mb-3 flex max-w-lg gap-2" aria-label={t("misc.order.payChoiceAria")}>
+              {([["CASH", "misc.order.payAtRegister"], ["ONLINE", "misc.order.payPhone"]] as const).map(([v, labelKey]) => (
                 <label key={v} className={`flex-1 cursor-pointer rounded-xl border px-3 py-2 text-center text-sm ${payChoice === v ? "border-primary bg-primary/10 font-medium" : "border-border"}`}>
                   <input type="radio" name="pay" className="sr-only" checked={payChoice === v} onChange={() => setPayChoice(v)} />
-                  {label}
+                  {t(labelKey)}
                 </label>
               ))}
             </fieldset>
           )}
-          {!data?.payments?.online && <p className="mx-auto mb-2 max-w-lg text-center text-xs text-muted-foreground">You will pay at the register.</p>}
+          {!data?.payments?.online && <p className="mx-auto mb-2 max-w-lg text-center text-xs text-muted-foreground">{t("misc.order.willPayAtRegister")}</p>}
           <div className="mx-auto flex max-w-lg items-center gap-3">
             <Button
               className="h-12 flex-1"

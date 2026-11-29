@@ -12,6 +12,7 @@ import { useBranch } from "@/hooks/use-branch";
 import { api, ApiError } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { SchedulesPanel } from "@/components/reports/schedules-panel";
+import { useI18n } from "@/lib/i18n/context";
 
 interface CatalogEntry {
   key: string;
@@ -28,6 +29,7 @@ interface ReportResult {
 const iso = (d: Date) => d.toISOString().slice(0, 10);
 
 export default function ReportsPage() {
+  const { t } = useI18n();
   const { branchId } = useBranch();
   const { data: me } = useCurrentUser();
   const canExport = hasPermission(me?.user, "data.export");
@@ -54,12 +56,12 @@ export default function ReportsPage() {
   return (
     <div className="flex flex-col gap-6">
       <div className="print:hidden">
-        <h1 className="text-[32px] font-semibold tracking-tight text-foreground">Reports</h1>
-        <p className="text-sm text-muted-foreground">Filter by date, print, export to Excel, PDF or CSV, or email on a schedule</p>
+        <h1 className="text-[32px] font-semibold tracking-tight text-foreground">{t("misc.reports.title")}</h1>
+        <p className="text-sm text-muted-foreground">{t("misc.reports.subtitle")}</p>
       </div>
 
       <div className="grid gap-6 lg:grid-cols-[220px_1fr]">
-        <nav className="flex flex-col gap-4 print:hidden" aria-label="Reports">
+        <nav className="flex flex-col gap-4 print:hidden" aria-label={t("misc.reports.navAria")}>
           {groups.map((g) => (
             <div key={g} className="flex flex-col gap-1">
               <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{g}</p>
@@ -84,10 +86,10 @@ export default function ReportsPage() {
 
         <div className="flex min-w-0 flex-col gap-4">
           <div className="flex flex-wrap items-center gap-2 print:hidden">
-            <Input aria-label="Report from date" type="date" className="w-40" value={range.from} onChange={(e) => setRange({ ...range, from: e.target.value })} />
-            <Input aria-label="Report to date" type="date" className="w-40" value={range.to} onChange={(e) => setRange({ ...range, to: e.target.value })} />
+            <Input aria-label={t("misc.reports.fromAria")} type="date" className="w-40" value={range.from} onChange={(e) => setRange({ ...range, from: e.target.value })} />
+            <Input aria-label={t("misc.reports.toAria")} type="date" className="w-40" value={range.to} onChange={(e) => setRange({ ...range, to: e.target.value })} />
             <Button variant="outline" size="sm" onClick={() => window.print()}>
-              <Printer className="mr-2 h-4 w-4" /> Print
+              <Printer className="mr-2 h-4 w-4" /> {t("misc.reports.print")}
             </Button>
             {canExport &&
               (["xlsx", "pdf", "csv"] as const).map((f) => (
@@ -104,12 +106,12 @@ export default function ReportsPage() {
           <Card className="overflow-x-auto p-4">
             <h2 className="mb-3 text-lg font-semibold text-foreground">{data?.title ?? catalog?.find((c) => c.key === key)?.title}</h2>
             <p className="mb-3 hidden text-xs text-muted-foreground print:block">
-              {range.from} to {range.to}
+              {t("misc.reports.range", { from: range.from, to: range.to })}
             </p>
             {isLoading ? (
               <Skeleton className="h-32" />
             ) : error ? (
-              <p className="text-sm text-destructive">{error instanceof ApiError ? error.message : "Could not load report"}</p>
+              <p className="text-sm text-destructive">{error instanceof ApiError ? error.message : t("misc.reports.loadError")}</p>
             ) : data && data.rows.length > 0 ? (
               <table className="w-full text-sm">
                 <thead className="text-left text-xs text-muted-foreground">
@@ -130,7 +132,7 @@ export default function ReportsPage() {
                 </tbody>
               </table>
             ) : (
-              <p className="py-8 text-center text-sm text-muted-foreground">No data for this period.</p>
+              <p className="py-8 text-center text-sm text-muted-foreground">{t("misc.reports.noData")}</p>
             )}
           </Card>
 

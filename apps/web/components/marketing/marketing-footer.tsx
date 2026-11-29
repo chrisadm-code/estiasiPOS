@@ -1,35 +1,37 @@
 import Link from "next/link";
 import { Logo } from "@/components/layout/logo";
 import { downloadHref } from "@/lib/downloads";
+import { useI18n } from "@/lib/i18n/context";
 
 const columns = [
   {
-    title: "Product",
+    titleKey: "crm.mk.footer.product",
     links: [
-      { href: "#features", label: "Features" },
-      { href: "#security", label: "Security" },
-      { href: "#get-started", label: "Get started" },
+      { href: "#features", labelKey: "crm.mk.nav.features" },
+      { href: "#security", labelKey: "crm.mk.nav.security" },
+      { href: "#get-started", labelKey: "crm.mk.nav.getStarted" },
     ],
   },
   {
-    title: "Resources",
+    titleKey: "crm.mk.footer.resources",
     links: [
-      { href: downloadHref("github"), label: "GitHub" },
-      { href: "/docs/api", label: "API & MCP" },
-      { href: "/docs/accessibility", label: "Accessibility statement" },
-      { href: "/docs/compliance-india", label: "India compliance notes" },
+      { href: downloadHref("github"), labelKey: null, label: "GitHub" },
+      { href: "/docs/api", labelKey: "crm.mk.footer.apiMcp" },
+      { href: "/docs/accessibility", labelKey: "crm.mk.footer.accessibility" },
+      { href: "/docs/compliance-india", labelKey: "crm.mk.footer.compliance" },
     ],
   },
   {
-    title: "Account",
+    titleKey: "crm.mk.footer.account",
     links: [
-      { href: "/login", label: "Sign in" },
-      { href: "/signup", label: "Create account" },
+      { href: "/login", labelKey: "crm.mk.signIn" },
+      { href: "/signup", labelKey: "crm.mk.createAccount" },
     ],
   },
 ];
 
 export function MarketingFooter() {
+  const { t } = useI18n();
   return (
     <footer className="border-t border-border/60 px-4 py-14 sm:px-6">
       <div className="mx-auto max-w-6xl">
@@ -40,24 +42,23 @@ export function MarketingFooter() {
               <span className="text-sm font-semibold text-foreground">OrderRestro</span>
             </Link>
             <p className="mt-3 max-w-xs text-sm text-muted-foreground">
-              Offline-first restaurant management, self-hosted on your own
-              server. Built by Nodedr Infotech Private Limited.
+              {t("crm.mk.footer.blurb")}
             </p>
           </div>
 
           {columns.map((col) => (
-            <div key={col.title}>
+            <div key={col.titleKey}>
               <h3 className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
-                {col.title}
+                {t(col.titleKey)}
               </h3>
               <ul className="mt-3 flex flex-col gap-2.5">
                 {col.links.map((l) => (
-                  <li key={l.label}>
+                  <li key={l.href}>
                     <a
                       href={l.href}
                       className="text-sm text-muted-foreground transition-colors hover:text-foreground"
                     >
-                      {l.label}
+                      {l.labelKey ? t(l.labelKey) : l.label}
                     </a>
                   </li>
                 ))}
@@ -68,9 +69,9 @@ export function MarketingFooter() {
 
         <div className="mt-12 flex flex-col items-center justify-between gap-4 border-t border-border/60 pt-6 sm:flex-row">
           <p className="text-xs text-muted-foreground">
-            &copy; {new Date().getFullYear()} Nodedr Infotech Private Limited. Licensed AGPL-3.0.
+            {t("crm.mk.footer.copyright", { year: new Date().getFullYear() })}
           </p>
-          <p className="text-xs text-muted-foreground">Made in India.</p>
+          <p className="text-xs text-muted-foreground">{t("crm.mk.footer.madeIn")}</p>
         </div>
       </div>
     </footer>

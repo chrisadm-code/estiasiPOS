@@ -15,6 +15,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useCreateCustomer, type Customer } from "@/hooks/use-customers";
 import { ApiError } from "@/lib/api";
+import { useI18n } from "@/lib/i18n/context";
 
 /** Same rule the server and saved delivery addresses use. */
 export const PIN_RE = /^[A-Za-z0-9 -]{3,10}$/;
@@ -26,6 +27,7 @@ export function AddCustomerDialog({
   branchId: string | null;
   onCreated?: (customer: Customer) => void;
 }) {
+  const { t } = useI18n();
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
@@ -38,13 +40,13 @@ export function AddCustomerDialog({
 
   const onSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (pincode.trim() && !PIN_RE.test(pincode.trim())) return setPinError("Enter a valid PIN / postal code (3-10 letters or digits).");
+    if (pincode.trim() && !PIN_RE.test(pincode.trim())) return setPinError(t("crm.addCustomer.pinError"));
     setPinError(null);
     createCustomer.mutate(
       { name: name || undefined, phone: phone || undefined, email: email || undefined, address: address.trim() || undefined, pincode: pincode.trim() || undefined, status },
       {
         onSuccess: (customer) => {
-          toast.success(`${name || "Customer"} added`);
+          toast.success(name ? t("crm.addCustomer.added", { name }) : t("crm.addCustomer.addedGeneric"));
           setOpen(false);
           setName("");
           setPhone("");
@@ -55,29 +57,29 @@ export function AddCustomerDialog({
           onCreated?.(customer);
         },
         onError: (err) =>
-          toast.error(err instanceof ApiError ? err.message : "Could not add customer"),
+          toast.error(err instanceof ApiError ? err.message : t("crm.addCustomer.error")),
       },
     );
   };
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger render={<Button size="sm">New customer</Button>} />
+      <DialogTrigger render={<Button size="sm">{t("crm.addCustomer.trigger")}</Button>} />
       <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-sm">
         <form onSubmit={onSubmit} className="flex flex-col gap-4">
           <DialogHeader>
-            <DialogTitle>New customer</DialogTitle>
+            <DialogTitle>{t("crm.addCustomer.title")}</DialogTitle>
           </DialogHeader>
           <div className="flex flex-col gap-2">
-            <Label htmlFor="c-name">Name</Label>
+            <Label htmlFor="c-name">{t("crm.common.name")}</Label>
             <Input id="c-name" value={name} onChange={(e) => setName(e.target.value)} autoFocus />
           </div>
           <div className="flex flex-col gap-2">
-            <Label htmlFor="c-phone">Phone</Label>
+            <Label htmlFor="c-phone">{t("crm.common.phone")}</Label>
             <Input id="c-phone" value={phone} onChange={(e) => setPhone(e.target.value)} />
           </div>
           <div className="flex flex-col gap-2">
-            <Label htmlFor="c-email">Email</Label>
+            <Label htmlFor="c-email">{t("crm.common.email")}</Label>
             <Input
               id="c-email"
               type="email"
@@ -86,26 +88,26 @@ export function AddCustomerDialog({
             />
           </div>
           <div className="flex flex-col gap-2">
-            <Label htmlFor="c-address">Address</Label>
+            <Label htmlFor="c-address">{t("crm.common.address")}</Label>
             <Input id="c-address" value={address} onChange={(e) => setAddress(e.target.value)} autoComplete="street-address" />
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div className="flex flex-col gap-2">
-              <Label htmlFor="c-pin">PIN code</Label>
+              <Label htmlFor="c-pin">{t("crm.addCustomer.pinCode")}</Label>
               <Input id="c-pin" value={pincode} onChange={(e) => setPincode(e.target.value)} inputMode="numeric" autoComplete="postal-code" aria-invalid={!!pinError} aria-describedby={pinError ? "c-pin-err" : undefined} />
             </div>
             <div className="flex flex-col gap-2">
-              <Label htmlFor="c-status">Status</Label>
+              <Label htmlFor="c-status">{t("crm.common.status")}</Label>
               <select id="c-status" value={status} onChange={(e) => setStatus(e.target.value as "ACTIVE" | "INACTIVE")} className="h-9 rounded-md border border-input bg-background px-2 text-sm">
-                <option value="ACTIVE">Active</option>
-                <option value="INACTIVE">Inactive</option>
+                <option value="ACTIVE">{t("crm.status.ACTIVE")}</option>
+                <option value="INACTIVE">{t("crm.status.INACTIVE")}</option>
               </select>
             </div>
           </div>
           {pinError && <p id="c-pin-err" role="alert" className="text-sm text-destructive">{pinError}</p>}
           <DialogFooter>
             <Button type="submit" disabled={createCustomer.isPending}>
-              {createCustomer.isPending ? "Adding…" : "Add customer"}
+              {createCustomer.isPending ? t("crm.addCustomer.adding") : t("crm.addCustomer.submit")}
             </Button>
           </DialogFooter>
         </form>
