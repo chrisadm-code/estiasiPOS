@@ -4,7 +4,7 @@ import { PaymentMethodButtons } from "@/components/pos/payment-method-buttons";
 import type { PaymentMethodDto } from "@nodedr-restaurant/types";
 import { RotateCcw } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "@/lib/toast";
 import { Button } from "@/components/ui/button";
 import {
@@ -38,7 +38,7 @@ export function RefundDialog({
   maxAmount: number;
 }) {
   const [open, setOpen] = useState(false);
-  const [rawAmount, setAmount] = useState(String(maxAmount));
+  const [rawAmount, setRawAmount] = useState(String(maxAmount));
   const [method, setMethod] = useState<PaymentMethodDto>("CASH");
   const [reason, setReason] = useState("");
   const refund = useRefundOrder(branchId);
@@ -50,17 +50,58 @@ export function RefundDialog({
   const useGateway = !!online && viaGateway;
   const onlineMax = online ? fromMinorUnits(online.refundableMinor, online.currency) : 0;
   const effectiveMax = useGateway ? Math.min(maxAmount, onlineMax) : maxAmount;
-  // The prefilled full amount can exceed what the original online payment can still return; clamp it so the
-  // form never starts in a state the browser silently refuses to submit.
-  const amount = Number(rawAmount) > effectiveMax ? String(effectiveMax) : rawAmount;
-  const pending = refund.isPending || gatewayRefund.isPending;
+
   // Units physically handed back; only these go back into stock.
   const [returned, setReturned] = useState<Record<string, number>>({});
+  // When false, the amount field auto-follows the selected items.
+  // When true (user typed in the field), it stays manual.
+  const [amountTouched, setAmountTouched] = useState(false);
+
+  // Reset state when the dialog reopens.
+  useEffect(() => {
+    if (open) {
+      setReturned({});
+      setAmountTouched(false);
+      setRawAmount(String(maxAmount));
+    }
+  }, [open, maxAmount]);
+
   const { data: order } = useQuery({
     queryKey: ["orders", "refund-items", branchId, orderId],
-    queryFn: () => api.get<{ items: { id: string; nameSnapshot: string; quantity: number }[] }>(`/orders/${orderId}?branchId=${branchId}`),
+    queryFn: () => api.get<{
+      items: { id: string; nameSnapshot: string; quantity: number; lineTotal: number; taxRateSnapshot: number }[];
+    }>(`/orders/${orderId}?branchId=${branchId}`),
     enabled: open && !!branchId,
   });
+
+  // Auto-calculate refund amount from selected returned items.
+  // unit price = lineTotal / quantity (what the customer actually paid per unit)
+  const calculatedAmount = (() => {
+    if (!order?.items) return 0;
+    return order.items.reduce((sum, item) => {
+      const qty = returned[item.id] ?? 0;
+      if (qty <= 0) return sum;
+      const unitPrice = item.lineTotal / Math.max(1, item.quantity);
+      return sum + Math.round(unitPrice * qty * 100) / 100;
+    }, 0);
+  })();
+
+  const hasReturnedItems = Object.values(returned).some((q) => q > 0);
+
+  // Display logic:
+  //  - User typed manually → use their value (clamped to max)
+  //  - Items selected → use auto-calculated amount
+  //  - No items, not touched → use prefilled full amount
+  const displayAmount = amountTouched
+    ? rawAmount
+    : hasReturnedItems
+      ? String(calculatedAmount)
+      : String(maxAmount);
+
+  const clampedAmount =
+    Number(displayAmount) > effectiveMax ? String(effectiveMax) : displayAmount;
+
+  const pending = refund.isPending || gatewayRefund.isPending;
 
   const returnedItems = () =>
     Object.entries(returned)
@@ -69,12 +110,13 @@ export function RefundDialog({
 
   const onSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    const submitAmount = Number(clampedAmount);
     if (useGateway && online) {
       gatewayRefund.mutate(
-        { paymentId: online.id, amount: Number(amount), reason: reason || undefined, returnedItems: returnedItems() },
+        { paymentId: online.id, amount: submitAmount, reason: reason || undefined, returnedItems: returnedItems() },
         {
           onSuccess: () => {
-            toast.success(`Sent ${amount} back to the customer's original payment on order #${orderNumber}`);
+            toast.success(`Sent ${submitAmount} back to the customer's original payment on order #${orderNumber}`);
             setOpen(false);
           },
           onError: (err) => toast.error(err instanceof ApiError ? err.message : "Refund failed"),
@@ -86,17 +128,15 @@ export function RefundDialog({
       {
         orderId,
         dto: {
-          amount: Number(amount),
+          amount: submitAmount,
           method,
           reason: reason || undefined,
-          returnedItems: Object.entries(returned)
-            .filter(([, quantity]) => quantity > 0)
-            .map(([orderItemId, quantity]) => ({ orderItemId, quantity })),
+          returnedItems: returnedItems(),
         },
       },
       {
         onSuccess: () => {
-          toast.success(`Refunded ${amount} on order #${orderNumber}`);
+          toast.success(`Refunded ${submitAmount} on order #${orderNumber}`);
           setOpen(false);
         },
         onError: (err) => toast.error(err instanceof ApiError ? err.message : "Refund failed"),
@@ -126,11 +166,21 @@ export function RefundDialog({
               min="0"
               max={effectiveMax}
               step="0.01"
-              value={amount}
-              onChange={(e) => setAmount(e.target.value)}
+              value={clampedAmount}
+              onChange={(e) => { setAmountTouched(true); setRawAmount(e.target.value); }}
               required
               autoFocus
             />
+            {hasReturnedItems && !amountTouched && (
+              <p className="text-xs text-muted-foreground">
+                Auto-calculated from {returnedItems().length} returned item(s) — edit manually to override
+              </p>
+            )}
+            {amountTouched && hasReturnedItems && (
+              <p className="text-xs text-muted-foreground">
+                Manual amount — does not match selected items
+              </p>
+            )}
           </div>
           {online && (
             <div className="flex flex-col gap-2 rounded-lg border border-border bg-secondary/40 p-3 text-sm">
@@ -158,34 +208,44 @@ export function RefundDialog({
           </div>
           {order && order.items.length > 0 && (
             <fieldset className="flex flex-col gap-2 rounded-lg border border-border p-3">
-              <legend className="px-1 text-sm font-medium">Returned to stock</legend>
+              <legend className="px-1 text-sm font-medium">Returned items</legend>
               <p className="text-xs text-muted-foreground">
-                A refund alone does not change stock. Enter only the units that physically came back and can be reused.
+                Select the items the customer returned. The refund amount updates automatically. Stock is adjusted only for returned units.
               </p>
-              {order.items.map((item) => (
-                <div key={item.id} className="flex items-center justify-between gap-3 text-sm">
-                  <Label htmlFor={`ret-${item.id}`} className="min-w-0 flex-1 truncate">
-                    {item.nameSnapshot} <span className="text-muted-foreground">(sold {item.quantity})</span>
-                  </Label>
-                  <Input
-                    id={`ret-${item.id}`}
-                    type="number"
-                    min="0"
-                    max={item.quantity}
-                    step="1"
-                    className="h-9 w-20"
-                    value={returned[item.id] ?? 0}
-                    onChange={(e) =>
-                      setReturned({ ...returned, [item.id]: Math.max(0, Math.min(item.quantity, Math.floor(Number(e.target.value) || 0))) })
-                    }
-                  />
-                </div>
-              ))}
+              {order.items.map((item) => {
+                const unitPrice = item.lineTotal / Math.max(1, item.quantity);
+                const qty = returned[item.id] ?? 0;
+                return (
+                  <div key={item.id} className="flex items-center justify-between gap-3 text-sm">
+                    <div className="min-w-0 flex-1">
+                      <Label htmlFor={`ret-${item.id}`} className="block truncate">
+                        {item.nameSnapshot}
+                      </Label>
+                      <span className="text-xs text-muted-foreground">
+                        {item.quantity}× sold · {formatCurrency(unitPrice, "EUR")} each
+                        {qty > 0 && ` → ${formatCurrency(unitPrice * qty, "EUR")} refund`}
+                      </span>
+                    </div>
+                    <Input
+                      id={`ret-${item.id}`}
+                      type="number"
+                      min="0"
+                      max={item.quantity}
+                      step="1"
+                      className="h-9 w-20"
+                      value={qty}
+                      onChange={(e) =>
+                        setReturned({ ...returned, [item.id]: Math.max(0, Math.min(item.quantity, Math.floor(Number(e.target.value) || 0))) })
+                      }
+                    />
+                  </div>
+                );
+              })}
             </fieldset>
           )}
           <DialogFooter>
             <Button type="submit" variant="destructive" disabled={pending}>
-              {pending ? "Refunding…" : useGateway ? `Refund ${amount || ""} to the original payment`.trim() : "Issue refund"}
+              {pending ? "Refunding…" : useGateway ? `Refund ${clampedAmount || ""} to the original payment`.trim() : "Issue refund"}
             </Button>
           </DialogFooter>
         </form>
