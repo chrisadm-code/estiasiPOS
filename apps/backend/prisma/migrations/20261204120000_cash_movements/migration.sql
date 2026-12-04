@@ -2,6 +2,7 @@
 -- withdrawals, tips taken out. Fiscalised in Greece as a fiskaltrust
 -- payment-transfer receipt (ftReceiptCase ...0002, "Cash transfer" charge item,
 -- not taxable). Amount is signed: positive = into the drawer, negative = out.
+-- FK targets use the mapped physical table names: branches / users.
 
 CREATE TYPE "CashMovementDirection" AS ENUM ('IN', 'OUT');
 
@@ -25,5 +26,5 @@ CREATE INDEX "cash_movements_branchId_occurredOn_idx" ON "cash_movements"("branc
 -- Idempotency guard for offline re-sends.
 CREATE UNIQUE INDEX "CashMovement_clientRequestId_key" ON "cash_movements"("clientRequestId");
 
-ALTER TABLE "cash_movements" ADD CONSTRAINT "CashMovement_branchId_fkey" FOREIGN KEY ("branchId") REFERENCES "Branch"("id") ON DELETE CASCADE ON UPDATE CASCADE;
-ALTER TABLE "cash_movements" ADD CONSTRAINT "CashMovement_createdById_fkey" FOREIGN KEY ("createdById") REFERENCES "User"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "cash_movements" ADD CONSTRAINT "CashMovement_branchId_fkey" FOREIGN KEY ("branchId") REFERENCES "branches"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+ALTER TABLE "cash_movements" ADD CONSTRAINT "CashMovement_createdById_fkey" FOREIGN KEY ("createdById") REFERENCES "users"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
