@@ -18,3 +18,16 @@ export const cashClosingSchema = z.object({
   note: z.string().max(300).optional(),
 });
 export type CashClosingDto = z.infer<typeof cashClosingSchema>;
+
+// Cash moved without a sale (float top-up, cash to safe/bank, owner withdrawal,
+// tips taken out). Sign comes from direction, not from the amount itself.
+export const cashMovementSchema = z.object({
+  occurredOn: isoDate,
+  direction: z.enum(["IN", "OUT"]),
+  amount: z.coerce.number().positive(),
+  reason: z.string().trim().min(1).max(60),
+  note: z.string().max(300).optional(),
+  // Offline idempotency: a re-sent event never books the movement twice.
+  clientRequestId: z.string().min(8).max(100).optional(),
+});
+export type CashMovementDto = z.infer<typeof cashMovementSchema>;

@@ -16,7 +16,17 @@ export interface ClosingPreview {
   openingFloat: number;
   cashSales: number;
   cashExpenses: number;
+  cashMovements: number;
   expectedCash: number;
+}
+export interface CashMovementRow {
+  id: string;
+  occurredOn: string;
+  direction: "IN" | "OUT";
+  amount: string;
+  reason: string;
+  note: string | null;
+  createdAt: string;
 }
 export interface ClosingRow {
   id: string;
@@ -117,6 +127,16 @@ export function useBranchOverview(from: string, to: string) {
   });
 }
 
+export function useCashMovements(branchId: string | null, from: string, to: string) {
+  return useQuery({
+    queryKey: ["acct", "cash-movements", branchId, from, to],
+    queryFn: () =>
+      api.get<CashMovementRow[]>(
+        `/accounting/cash-movements?${q(branchId)}&from=${from}&to=${to}`,
+      ),
+  });
+}
+
 export function useAccountingActions(branchId: string | null) {
   const qc = useQueryClient();
   const done = () => qc.invalidateQueries({ queryKey: ["acct"] });
@@ -128,6 +148,11 @@ export function useAccountingActions(branchId: string | null) {
     }),
     deleteExpense: useMutation({
       mutationFn: (id: string) => api.delete(`/accounting/expenses/${id}?${q(branchId)}`),
+      onSuccess: done,
+    }),
+    addCashMovement: useMutation({
+      mutationFn: (dto: { occurredOn: string; direction: "IN" | "OUT"; amount: number; reason: string; note?: string; clientRequestId?: string }) =>
+        api.post(`/accounting/cash-movements?${q(branchId)}`, dto),
       onSuccess: done,
     }),
     closeDay: useMutation({

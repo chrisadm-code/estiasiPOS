@@ -3,10 +3,15 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import type { CashClosingDto, ExpenseDto } from '@nodedr-restaurant/types';
+import type {
+  CashClosingDto,
+  CashMovementDto,
+  ExpenseDto,
+} from '@nodedr-restaurant/types';
 import { zonedRange } from '../../common/time';
 import { BranchTimeService } from '../../common/services/branch-time.service';
 import { PrismaService } from '../../prisma/prisma.service';
+import { MyDataService } from '../mydata/mydata.service';
 import { expectedCash, gstSummary, round2 } from './accounting.calc';
 
 const dayStart = (d: string) => new Date(`${d}T00:00:00.000Z`);
@@ -17,6 +22,7 @@ export class AccountingService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly time: BranchTimeService,
+    private readonly mydata: MyDataService,
   ) {}
 
   // --- Expenses ------------------------------------------------------------
@@ -75,13 +81,91 @@ export class AccountingService {
     return { ok: true };
   }
 
+  // --- Cash movements (no sale) --------------------------------------------
+
+  /** Float top-ups, cash to safe/bank, owner withdrawals — all signed by direction. */
+  listMovements(branchId: string, from: string, to: string) {
+    return this.prisma.cashMovement.findMany({
+      where: {
+        branchId,
+        occurredOn: { gte: dayStart(from), lte: dayStart(to) },
+      },
+      orderBy: [{ occurredOn: 'desc' }, { createdAt: 'desc' }],
+      take: 500,
+    });
+  }
+
+  async createMovement(branchId: string, userId: string, dto: CashMovementDto) {
+    const occurredOn = dayStart(dto.occurredOn);
+    const closed = await this.prisma.cashClosing.findUnique({
+      where: {
+        branchId_businessDate: { branchId, businessDate: occurredOn },
+      },
+    });
+    if (closed)
+      throw new BadRequestException(
+        'That day is already closed — its cash count no longer accepts movements',
+      );
+    // A movement must not run through a day whose closing exists on either
+    // side silently; the day-close balance only counts movements recorded
+    // before the closing, so rejects happen at record time, not audit time.
+    const signed = dto.direction === 'IN' ? dto.amount : -dto.amount;
+    const data = {
+      branchId,
+      occurredOn,
+      direction: dto.direction,
+      amount: dto.amount,
+      reason: dto.reason,
+      note: dto.note,
+      createdById: userId,
+      clientRequestId: dto.clientRequestId,
+    };
+    if (dto.clientRequestId) {
+      const existing = await this.prisma.cashMovement.findUnique({
+        where: { clientRequestId: dto.clientRequestId },
+      });
+      if (existing) return existing;
+    }
+    // Writing the fiscal record in the same transaction as the movement gives
+    // the same guarantee as a sale: money may not move without a fiscal record.
+    // The receipt itself is queued (PENDING) and sent by the myDATA cron.
+    const created = await this.prisma.$transaction(async (tx) => {
+      const movement = await tx.cashMovement.create({ data });
+      await this.mydata.recordCashMovement(
+        tx,
+        branchId,
+        movement.id,
+        dto.direction,
+        dto.amount,
+        dto.reason,
+        movement.createdAt,
+      );
+      return movement;
+    });
+    return created;
+  }
+
+  /** Cash-movement total (signed) for a business date — feeds the day close. */
+  async movementsTotal(branchId: string, date: string): Promise<number> {
+    const rows = await this.prisma.cashMovement.findMany({
+      where: { branchId, occurredOn: dayStart(date) },
+      select: { direction: true, amount: true },
+    });
+    return round2(
+      rows.reduce(
+        (sum, m) => sum + (m.direction === 'IN' ? Number(m.amount) : -Number(m.amount)),
+        0,
+      ),
+    );
+  }
+
   // --- Daily cash closing --------------------------------------------------
 
   /** What the till should hold for a day, before anyone counts it. */
   async closingPreview(branchId: string, date: string, openingFloat = 0) {
     const from = dayStart(date); // @db.Date column: a plain calendar date
     const range = zonedRange(date, date, await this.time.tzForBranch(branchId));
-    const [sales, refunds, expenses] = await Promise.all([
+    const [sales, refunds, expenses, movementsTotal] = await Promise.all([
       this.prisma.payment.aggregate({
         where: {
           method: 'CASH',
@@ -102,20 +186,21 @@ export class AccountingService {
         where: { branchId, spentOn: from, paidFromCash: true },
         _sum: { amount: true },
       }),
+      this.movementsTotal(branchId, date),
     ]);
     const cashSales = Number(sales._sum.amount ?? 0);
     const cashRefunds = Number(refunds._sum.amount ?? 0);
     const cashExpenses = Number(expenses._sum.amount ?? 0);
+    const cashMovements = movementsTotal;
     return {
       businessDate: date,
       openingFloat,
       cashSales: round2(cashSales - cashRefunds),
       cashExpenses: round2(cashExpenses),
-      expectedCash: expectedCash(
-        openingFloat,
-        cashSales,
-        cashRefunds,
-        cashExpenses,
+      cashMovements,
+      expectedCash: round2(
+        expectedCash(openingFloat, cashSales, cashRefunds, cashExpenses) +
+          cashMovements,
       ),
     };
   }
@@ -142,6 +227,7 @@ export class AccountingService {
         openingFloat: dto.openingFloat,
         cashSales: p.cashSales,
         cashExpenses: p.cashExpenses,
+        cashMovements: p.cashMovements,
         expectedCash: p.expectedCash,
         countedCash: dto.countedCash,
         variance: round2(dto.countedCash - p.expectedCash),

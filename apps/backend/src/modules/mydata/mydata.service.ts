@@ -219,6 +219,13 @@ const COUNTRY_GR = 0x4752000000000000n;
 // ReceiptCase.
 const RECEIPT_CASE_POS_RECEIPT = COUNTRY_GR | 0x0000200000000001n;
 
+// Cash movement without a sale: a payment transfer, not turnover. One charge
+// item of type A "Cash transfer" (not taxable, V=8) plus a cash pay item of
+// the same signed amount; the item marks the money as moved, not sold.
+// Source: docs.fiskaltrust.cloud .../cash-register-integration/cash-drawer-movements
+const RECEIPT_CASE_PAYMENT_TRANSFER = COUNTRY_GR | 0x0000200000000002n;
+const CHARGE_ITEM_CASE_CASH_TRANSFER = COUNTRY_GR | 0x00002000000000A8n;
+
 // Correction flags live in the global tagging section gggg (bits 16-19) of
 // every case value. Receipt level: IsVoid 0x0004 reverses a receipt where
 // neither goods nor money changed hands, IsReturn/IsRefund 0x0100 reverses an
@@ -802,6 +809,91 @@ export class MyDataService {
       `MyDataReceipt created for refund of ${order.orderNumber} ` +
         `(${isFullRefund ? 'full' : 'partial'}, pending submission)`,
     );
+  }
+
+  /**
+   * Fiscal record for a cash movement without a sale: float top-up, cash to
+   * the safe/bank, owner withdrawal, tips taken out.
+   *
+   * The Middleware journals a payment transfer (ftReceiptCase 0002): one
+   * charge item of type A "Cash transfer" (not taxable, V=8, Rate 0) plus one
+   * cash pay item with the same signed amount. Positive = into the drawer,
+   * negative = out. The charge item creates no turnover; myDATA does not see
+   * this as revenue, but the drawer stays traceable.
+   *
+   * Signed per docs.fiskaltrust.cloud
+   * .../cash-register-integration/cash-drawer-movements: charge and pay item
+   * carry the same sign so the receipt balances.
+   */
+  async recordCashMovement(
+    tx: Tx,
+    branchId: string,
+    movementId: string,
+    direction: 'IN' | 'OUT',
+    amount: number,
+    reason: string,
+    occurredOn: Date,
+  ): Promise<void> {
+    if (!this.isEnabled) return;
+
+    const r2 = (v: number) => Math.round((v + Number.EPSILON) * 100) / 100;
+
+    // Idempotent: movementId is unique on the receipt, so a replayed offline
+    // event can never fiscalise twice.
+    const existing = await tx.myDataReceipt.findFirst({
+      where: { cashMovementId: movementId },
+      select: { id: true },
+    });
+    if (existing) return;
+
+    const signed = direction === 'IN' ? r2(amount) : -r2(amount);
+    const chargeItems: FtChargeItem[] = [
+      {
+        Quantity: 1,
+        Description: `Cash movement: ${reason}`.slice(0, 200),
+        Amount: signed,
+        VATRate: 0,
+        Position: 1,
+        ftChargeItemCase: CHARGE_ITEM_CASE_CASH_TRANSFER,
+      },
+    ];
+    const payItems: FtPayItem[] = [
+      {
+        Description: 'Cash',
+        Amount: signed,
+        Position: 1,
+        ftPayItemCase: PAY_CASH,
+      },
+    ];
+    const amounts: FtAmount[] = [{ ftAmount: signed, ftTaxCR: 0 }];
+
+    await tx.myDataReceipt.create({
+      data: {
+        // No order exists for a movement; the movement id takes the orderId
+        // slot so the column stays NOT NULL without a schema change.
+        orderId: movementId,
+        branchId,
+        orderNumber: `CASH-${movementId}`,
+        receiptCase: RECEIPT_CASE_PAYMENT_TRANSFER,
+        amounts: JSON.stringify(amounts),
+        chargeItems: JSON.stringify(
+          chargeItems.map(ci => ({
+            ...ci,
+            ftChargeItemCase: ci.ftChargeItemCase?.toString(),
+          })),
+        ),
+        payItems: JSON.stringify(
+          payItems.map(pi => ({ ...pi, ftPayItemCase: pi.ftPayItemCase?.toString() })),
+        ),
+        tableArea: null,
+        totalAmount: signed,
+        cbReceiptMoment: occurredOn,
+        status: 'PENDING',
+        sandbox: this.isSandbox,
+        documentType: 'CASH_MOVEMENT',
+        cashMovementId: movementId,
+      },
+    });
   }
 
   // ─── Asynchrone Übermittlung (nach Transaction-Commit) ─────────────────────
