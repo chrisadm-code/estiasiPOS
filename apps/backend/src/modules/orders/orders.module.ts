@@ -10,7 +10,6 @@ import { ReferralsModule } from '../referrals/referrals.module';
 import { VerifactuModule } from '../verifactu/verifactu.module';
 import { MyDataModule } from '../mydata/mydata.module';
 import { MonthlyLockModule } from '../accounting/monthly-lock.module';
-import { AccountingModule } from '../accounting/accounting.module';
 import { KotPrintService } from './kot-print.service';
 import { OrdersController } from './orders.controller';
 import { OrdersDuesService } from './orders-dues.service';
