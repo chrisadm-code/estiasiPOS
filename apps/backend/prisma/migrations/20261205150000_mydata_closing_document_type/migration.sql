@@ -7,15 +7,17 @@
 -- Greece books the closing receipt as a no-op (no myDATA document), but the
 -- Middleware still journals and chains it, and it expects the POS to send it.
 
-ALTER TYPE "MyDataDocumentType" ADD VALUE 'CLOSING';
+DO $$ BEGIN
+  ALTER TYPE "MyDataDocumentType" ADD VALUE 'CLOSING';
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 
-ALTER TABLE "MyDataReceipt" ADD COLUMN "cashClosingId" TEXT;
-CREATE UNIQUE INDEX "MyDataReceipt_cashClosingId_key" ON "MyDataReceipt"("cashClosingId");
+ALTER TABLE "MyDataReceipt" ADD COLUMN IF NOT EXISTS "cashClosingId" TEXT;
+CREATE UNIQUE INDEX IF NOT EXISTS "MyDataReceipt_cashClosingId_key" ON "MyDataReceipt"("cashClosingId");
 
 -- Business day of a CLOSING row. The composite unique key makes the closing
 -- idempotent per branch/day/type even when no CashClosing row exists (a day
 -- closed automatically because staff forgot the cash count). NULLs are
 -- distinct in Postgres, so sale, refund and cash-movement rows are unaffected.
-ALTER TABLE "MyDataReceipt" ADD COLUMN "closingDate" DATE;
-CREATE UNIQUE INDEX "MyDataReceipt_branchId_closingDate_documentType_key"
+ALTER TABLE "MyDataReceipt" ADD COLUMN IF NOT EXISTS "closingDate" DATE;
+CREATE UNIQUE INDEX IF NOT EXISTS "MyDataReceipt_branchId_closingDate_documentType_key"
   ON "MyDataReceipt"("branchId", "closingDate", "documentType");

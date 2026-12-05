@@ -54,4 +54,3 @@ CREATE TABLE IF NOT EXISTS "MyDataReceipt" (
 CREATE INDEX IF NOT EXISTS "MyDataReceipt_branchId_status_idx" ON "MyDataReceipt"("branchId", "status");
 CREATE INDEX IF NOT EXISTS "MyDataReceipt_orderId_createdAt_idx" ON "MyDataReceipt"("orderId", "createdAt");
 CREATE INDEX IF NOT EXISTS "MyDataReceipt_createdAt_idx" ON "MyDataReceipt"("createdAt");
-CREATE UNIQUE INDEX IF NOT EXISTS "MyDataReceipt_refundId_key" ON "MyDataReceipt"("refundId");

@@ -25,7 +25,7 @@ CREATE TABLE "monthly_closings" (
     CONSTRAINT "MonthlyClosing_pkey" PRIMARY KEY ("id")
 );
 
-CREATE UNIQUE INDEX "MonthlyClosing_branchId_month_key" ON "monthly_closings"("branchId", "month");
+CREATE UNIQUE INDEX IF NOT EXISTS "MonthlyClosing_branchId_month_key" ON "monthly_closings"("branchId", "month");
 
 ALTER TABLE "monthly_closings" ADD CONSTRAINT "MonthlyClosing_branchId_fkey" FOREIGN KEY ("branchId") REFERENCES "branches"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 ALTER TABLE "monthly_closings" ADD CONSTRAINT "MonthlyClosing_closedById_fkey" FOREIGN KEY ("closedById") REFERENCES "users"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
