@@ -13,7 +13,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { hasPermission, useCurrentUser } from "@/hooks/use-auth";
 import { useBranch } from "@/hooks/use-branch";
-import { csvUrl, useStockItems, useWasteAction, useWasteEntries, useWasteReport, type WasteEntry } from "@/hooks/use-stock-journal";
+import { csvUrl, usePrintWasteSlip, useStockItems, useWasteAction, useWasteEntries, useWasteReport, type WasteEntry } from "@/hooks/use-stock-journal";
 import { ApiError } from "@/lib/api";
 import { useI18n } from "@/lib/i18n/context";
 import { toast } from "@/lib/toast";
@@ -43,6 +43,10 @@ export default function WastePage() {
   const { data: entries, isLoading, isError } = useWasteEntries(branchId, filters);
   const { data: report } = useWasteReport(branchId, filters);
   const act = useWasteAction(branchId);
+  const printSlip = usePrintWasteSlip(branchId);
+  const [selected, setSelected] = useState<Record<string, boolean>>({});
+  const selectedIds = Object.keys(selected).filter((id) => selected[id]);
+  const toggle = (id: string) => setSelected((s) => ({ ...s, [id]: !s[id] }));
   const [why, setWhy] = useState<Record<string, string>>({});
   const SHIFTS = [
     { value: "Morning", label: t("inv.pg.waste.shiftMorning") },
@@ -69,6 +73,23 @@ export default function WastePage() {
         </div>
         <LogWasteDialog branchId={branchId} />
       </div>
+      {entries && entries.length > 0 && (
+        <div className="flex items-center justify-end gap-2">
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={selectedIds.length === 0 || printSlip.isPending}
+            onClick={() =>
+              printSlip.mutate(selectedIds, {
+                onSuccess: (r) => toast.success(t("inv.pg.waste.printed", { count: r.printed })),
+                onError: (e) => toast.error(e instanceof ApiError ? e.message : t("inv.pg.waste.printError")),
+              })
+            }
+          >
+            {t("inv.pg.waste.printSlip")}
+          </Button>
+        </div>
+      )}
       <InventoryTabs />
 
       <Card className="grid grid-cols-2 gap-3 p-4 sm:grid-cols-3 lg:grid-cols-7">
@@ -108,7 +129,12 @@ export default function WastePage() {
             <TableBody>
               {entries.map((w) => (
                 <TableRow key={w.id}>
-                  <TableCell className="whitespace-nowrap text-muted-foreground">{new Date(w.occurredAt).toLocaleString()}{w.shift ? ` · ${SHIFTS.find((s) => s.value === w.shift)?.label ?? w.shift}` : ""}</TableCell>
+                  <TableCell className="whitespace-nowrap text-muted-foreground">
+                    <label className="flex items-center gap-2">
+                      <input type="checkbox" aria-label={t("inv.pg.waste.selectAria", { item: w.ingredient.name })} checked={selected[w.id] ?? false} onChange={() => toggle(w.id)} className="h-4 w-4" />
+                      <span>{new Date(w.occurredAt).toLocaleString()}{w.shift ? ` · ${SHIFTS.find((s) => s.value === w.shift)?.label ?? w.shift}` : ""}</span>
+                    </label>
+                  </TableCell>
                   <TableCell className="font-medium">{w.ingredient.name}<span className="block text-xs text-muted-foreground">{w.kind === "FINISHED" ? t("inv.pg.waste.finished") : t("inv.pg.waste.kind.ingredient")}</span></TableCell>
                   <TableCell className="text-right tabular-nums">{w.enteredQuantity} {w.enteredUnit}</TableCell>
                   <TableCell>{WASTE_REASONS.find((r) => r.value === w.reason)?.label}{w.includedInProduction && <span className="block text-xs text-muted-foreground">{t("inv.pg.waste.alreadyInProduction")}</span>}{w.note && <span className="block text-xs text-muted-foreground">{w.note}</span>}{w.photoUrl && <a href={w.photoUrl} target="_blank" rel="noreferrer" className="block text-xs underline">{t("inv.pg.waste.viewPhoto")}</a>}</TableCell>

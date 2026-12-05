@@ -2,6 +2,8 @@ import {
   BadRequestException,
   ConflictException,
   ForbiddenException,
+  NotFoundException,
+  ServiceUnavailableException,
   Body,
   Controller,
   Delete,
@@ -81,6 +83,15 @@ import {
   WasteEntriesService,
   type WasteFilters,
 } from './waste-entries.service';
+import { buildWasteSlipEscPos, type WasteSlipEntry } from './waste-slip';
+
+/** Waste print: 1–50 entry ids, deduplicated. */
+const idsSchema = z
+  .object({ ids: z.array(z.string().min(1)).min(1).max(50) })
+  .transform((v) => ({ ids: [...new Set(v.ids)] }));
+import { sendToBranchPrinter } from '../orders/printer-transport';
+import { PrinterNotFoundError } from '../orders/escpos-usb';
+import { resolveProfile } from '../orders/escpos/encoder';
 
 const date = (v?: string) => {
   if (!v) return undefined;
@@ -1243,5 +1254,67 @@ export class StockJournalController {
   ) {
     await this.access(u, branchId);
     return this.waste.reverse(branchId, u.id, id, body.reason);
+  }
+
+  // Internal waste slip for the kitchen printer. Deliberately NOT a fiscal
+  // receipt: waste without a sale goes to neither myDATA nor fiskaltrust, and
+  // the paper carries no MARK/QR so it can never be mistaken for turnover.
+  @Auth('production.record')
+  @Post('waste/entries/print')
+  async printWasteSlip(
+    @CurrentUser() u: SessionUser,
+    @Query('branchId') branchId: string,
+    @Body(new ZodValidationPipe(idsSchema)) body: { ids: string[] },
+    @Query('via') via?: string,
+  ) {
+    await this.access(u, branchId);
+    const branch = await this.prisma.branch.findUnique({
+      where: { id: branchId },
+      select: {
+        name: true,
+        printerPaperWidthMm: true,
+        printerCodepage: true,
+        printerColumns: true,
+        printerConnection: true,
+        printerHost: true,
+        printerPort: true,
+      },
+    });
+    if (!branch) throw new BadRequestException('Unknown branch');
+    const rows = await this.prisma.wasteEntry.findMany({
+      where: { id: { in: body.ids }, branchId },
+      include: { ingredient: { select: { name: true } } },
+      orderBy: { occurredAt: 'asc' },
+    });
+    if (rows.length === 0) throw new NotFoundException('No waste entries found');
+
+    const buffer = buildWasteSlipEscPos(
+      {
+        branchName: branch.name,
+        userName: u.name,
+        profile: resolveProfile({
+          paperWidthMm: branch.printerPaperWidthMm,
+          codepage: branch.printerCodepage,
+          columns: branch.printerColumns,
+        }),
+      },
+      rows as unknown as WasteSlipEntry[],
+    );
+    if (via === 'device') {
+      // The phone/tablet prints it (Bluetooth or system print), so the server
+      // only hands over the bytes.
+      return { ok: true as const, printed: rows.length, escpos: [buffer.toString('base64')] };
+    }
+    try {
+      await sendToBranchPrinter(branch, buffer);
+    } catch (err) {
+      if (err instanceof PrinterNotFoundError) {
+        throw new ServiceUnavailableException(err.message);
+      }
+      throw new ServiceUnavailableException(
+        `Waste printer error: ${err instanceof Error ? err.message : 'printing failed'}`,
+      );
+    }
+    return { ok: true as const, printed: rows.length };
   }
 }

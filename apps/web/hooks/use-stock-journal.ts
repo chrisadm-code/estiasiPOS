@@ -272,12 +272,35 @@ export function useCreateWaste(branchId: string | null) {
   });
 }
 
+import { canPrintOnDevice, printEscposOnDevice } from "@/lib/device-print";
+
 export function useWasteAction(branchId: string | null) {
   const refresh = useRefresh();
   return useMutation({
     mutationFn: (a: { id: string; action: "approve" | "reject" | "reverse"; body?: unknown }) =>
       api.post<WasteEntry>(`/inventory/waste/entries/${a.id}/${a.action}?${qs(branchId)}`, a.body ?? {}),
     onSuccess: refresh,
+  });
+}
+
+/**
+ * Prints the internal waste slip (not a fiscal receipt — waste goes to neither
+ * myDATA nor fiskaltrust) on the branch printer. On the phone the slip goes to
+ * the phone's own printer via `via=device`.
+ */
+export function usePrintWasteSlip(branchId: string | null) {
+  return useMutation({
+    mutationFn: async (ids: string[]) => {
+      const q = [branchId ? `branchId=${branchId}` : "", canPrintOnDevice() ? "via=device" : ""]
+        .filter(Boolean)
+        .join("&");
+      const r = await api.post<{ ok: true; printed: number; escpos?: string[] }>(
+        `/inventory/waste/entries/print?${q}`,
+        { ids },
+      );
+      if (canPrintOnDevice() && r.escpos) await printEscposOnDevice(r.escpos);
+      return r;
+    },
   });
 }
 
