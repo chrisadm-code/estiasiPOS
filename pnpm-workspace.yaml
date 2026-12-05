@@ -17,9 +17,11 @@ overrides:
   js-yaml: ^4.3.2
   hono: ^4.13.16
   '@hono/node-server': ^2.1.6
-  node-forge: ^1.4.3
+  # GHSA-w73w-hhm4-q25p (low, <1.4.4): RSA multi-prime keys misread.
+  node-forge: ^1.4.4
   glob: ^14.0.2
-  minimatch: ^11.0.1
+  # GHSA-3924-r96c-gp9w (low, <11.0.10): proto key bypasses cache-key weighting.
+  minimatch: ^11.0.10
   fast-uri: ^3.1.9
   qs: ^6.16.1
   multer: ^2.5.0
@@ -34,6 +36,19 @@ overrides:
   uuid: ^11.1.1
   zod: ^4.6.6
   body-parser: ^2.4.0
+  # GHSA-m6qr-m48x-3xhh (high, <7.1.0) and GHSA-w3gc-668g-rf8f (critical
+  # on Windows paths, <7.1.0): command injection in cross-spawn's batch-file
+  # handling. Reached via @modelcontextprotocol/sdk (backend prod deps) and
+  # @ai-sdk/mcp (web prod deps). 7.1.x is the same major, API-compatible.
+  cross-spawn: ^7.1.1
+  # GHSA-c8pq-854x-25q2 (high, <6.6.13): Engine.IO DoS via memory
+  # exhaustion. Reached through @nestjs/platform-socket.io. 6.6.x is the
+  # same major, patch-level fix.
+  engine.io: ^6.6.13
+  # GHSA-37g9-w4hg-h9qr (high, >=8.0.0 <8.23.0): ws memory-exhaustion DoS
+  # via unbounded automatic pong. Reached through socket.io / engine.io on
+  # the same dependency path. 8.23.0 is patch-level within the 8.x major.
+  ws: ^8.23.0
 allowBuilds:
   '@prisma/client': true
   '@prisma/engines': true
