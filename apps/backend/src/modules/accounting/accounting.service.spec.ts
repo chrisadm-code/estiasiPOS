@@ -16,6 +16,11 @@ describe('AccountingService day windows', () => {
       expense: {
         aggregate: jest.fn().mockResolvedValue({ _sum: { amount: 0 } }),
       },
+      cashMovement: {
+        findMany: jest.fn().mockResolvedValue([]),
+        create: jest.fn(),
+        findUnique: jest.fn(),
+      },
     };
     const time = { tzForBranch: jest.fn().mockResolvedValue('Asia/Kolkata') };
     return {
@@ -117,5 +122,106 @@ describe('AccountingService reports', () => {
       } as never),
     ).rejects.toThrow(/already closed/);
     expect(prisma.expense.create).not.toHaveBeenCalled();
+  });
+});
+
+
+describe('AccountingService cash movements', () => {
+  function setup(closing: unknown = null) {
+    const prisma = {
+      payment: { aggregate: jest.fn().mockResolvedValue({ _sum: { amount: 0 } }) },
+      refund: { aggregate: jest.fn().mockResolvedValue({ _sum: { amount: 0 } }) },
+      expense: { aggregate: jest.fn().mockResolvedValue({ _sum: { amount: 0 } }) },
+      cashClosing: {
+        findUnique: jest.fn().mockResolvedValue(closing),
+      },
+      cashMovement: {
+        findUnique: jest.fn().mockResolvedValue(null),
+        findMany: jest.fn().mockResolvedValue([]),
+        create: jest.fn().mockImplementation(({ data }: { data: Record<string, unknown> }) => ({
+          id: 'cm1',
+          createdAt: new Date('2026-12-04T10:00:00Z'),
+          ...data,
+        })),
+      },
+      $transaction: jest
+        .fn()
+        .mockImplementation(async (fn: (tx: unknown) => Promise<unknown>) =>
+          fn({ cashMovement: prisma.cashMovement }),
+        ),
+    };
+    const time = { tzForBranch: jest.fn().mockResolvedValue('Asia/Kolkata') };
+    const mydata = {
+      recordCashMovement: jest.fn().mockResolvedValue(undefined),
+      isEnabled: true,
+    };
+    return {
+      svc: new AccountingService(
+        prisma as never,
+        time as never,
+        mydata as never,
+      ),
+      prisma,
+      mydata,
+    };
+  }
+
+  it('books movements as a signed total in the closing preview', async () => {
+    const { svc, prisma } = setup();
+    prisma.cashMovement.findMany.mockResolvedValue([
+      { direction: 'IN', amount: '100.00' },
+      { direction: 'OUT', amount: '30.00' },
+    ]);
+    const p = await svc.closingPreview('b1', '2026-10-04', 50);
+    expect(p.cashMovements).toBe(70); // 100 IN - 30 OUT
+    // expectedCash = openingFloat (50) + cash net (0) - expenses (0) + 70
+    expect(p.expectedCash).toBe(120);
+  });
+
+  it('rejects a movement on an already closed day', async () => {
+    const { svc } = setup({ id: 'closed' });
+    await expect(
+      svc.createMovement('b1', 'u1', {
+        occurredOn: '2026-10-04',
+        direction: 'OUT',
+        amount: 10,
+        reason: 'tips',
+      } as never),
+    ).rejects.toThrow('already closed');
+  });
+
+  it('fiscalises the movement in the same transaction', async () => {
+    const { svc, mydata } = setup(null);
+    await svc.createMovement('b1', 'u1', {
+      occurredOn: '2026-10-04',
+      direction: 'OUT',
+      amount: 25,
+      reason: 'cash to safe',
+    } as never);
+    expect(mydata.recordCashMovement).toHaveBeenCalledWith(
+      expect.anything(),
+      'b1',
+      'cm1',
+      'OUT',
+      25,
+      'cash to safe',
+      expect.any(Date),
+    );
+  });
+
+  it('returns the existing row on a replayed clientRequestId', async () => {
+    const { svc, prisma } = setup(null);
+    (prisma.cashMovement.findUnique as jest.Mock).mockResolvedValueOnce({
+      id: 'already',
+    });
+    const row = (await svc.createMovement('b1', 'u1', {
+      occurredOn: '2026-10-04',
+      direction: 'IN',
+      amount: 5,
+      reason: 'float top-up',
+      clientRequestId: 'evt-12345678',
+    } as never)) as { id: string };
+    expect(row.id).toBe('already');
+    expect(prisma.cashMovement.create).not.toHaveBeenCalled();
   });
 });

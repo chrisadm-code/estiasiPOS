@@ -814,3 +814,85 @@ describe('MyDataService.recordRefund', () => {
     expect(create).not.toHaveBeenCalled();
   });
 });
+
+
+describe('MyDataService.recordCashMovement', () => {
+  // Payment transfer per docs.fiskaltrust.cloud cash-drawer-movements:
+  // ftReceiptCase 0002, one charge item of type A "Cash transfer"
+  // (0x...00A8, not taxable, VATRate 0) plus one cash pay item of the same
+  // signed amount. Positive = into the drawer, negative = out.
+  const RECEIPT_CASE_PAYMENT_TRANSFER = COUNTRY_GR | 0x0000200000000002n;
+  const CHARGE_ITEM_CASE_CASH_TRANSFER = COUNTRY_GR | 0x00002000000000A8n;
+
+  it('writes a PENDING payment-transfer receipt with balanced items', async () => {
+    const { svc } = build();
+    const { tx, create } = txWith({});
+
+    await svc.recordCashMovement(
+      tx, 'b1', 'cm1', 'IN', 50, 'float top-up',
+      new Date('2026-12-04T10:00:00Z'),
+    );
+
+    expect(create).toHaveBeenCalledTimes(1);
+    const data = create.mock.calls[0][0].data;
+    expect(data.status).toBe('PENDING');
+    expect(data.sandbox).toBe(true);
+    expect(data.documentType).toBe('CASH_MOVEMENT');
+    expect(data.cashMovementId).toBe('cm1');
+    expect(data.receiptCase).toBe(RECEIPT_CASE_PAYMENT_TRANSFER);
+
+    const items = JSON.parse(data.chargeItems);
+    expect(items).toHaveLength(1);
+    expect(items[0].Amount).toBe(50);
+    expect(items[0].VATRate).toBe(0);
+    expect(BigInt(items[0].ftChargeItemCase)).toBe(
+      CHARGE_ITEM_CASE_CASH_TRANSFER,
+    );
+
+    const pays = JSON.parse(data.payItems);
+    expect(pays).toHaveLength(1);
+    expect(pays[0].Amount).toBe(50); // same sign and amount as the charge item
+    expect(BigInt(pays[0].ftPayItemCase)).toBe(PAY_CASH);
+  });
+
+  it('signs an OUT movement negative but keeps the receipt balanced', async () => {
+    const { svc } = build();
+    const { tx, create } = txWith({});
+
+    await svc.recordCashMovement(
+      tx, 'b1', 'cm2', 'OUT', 30, 'cash to safe',
+      new Date('2026-12-04T11:00:00Z'),
+    );
+
+    const data = create.mock.calls[0][0].data;
+    const items = JSON.parse(data.chargeItems);
+    const pays = JSON.parse(data.payItems);
+    expect(items[0].Amount).toBe(-30);
+    expect(pays[0].Amount).toBe(-30);
+    expect(data.totalAmount).toBe(-30);
+  });
+
+  it('is idempotent: a replayed movement writes no second receipt', async () => {
+    const { svc } = build();
+    const create = jest.fn().mockResolvedValue({});
+    const findFirst = jest.fn().mockResolvedValueOnce({ id: 'already' });
+    const tx = { myDataReceipt: { create, findFirst } } as never;
+
+    await svc.recordCashMovement(
+      tx, 'b1', 'cm1', 'IN', 50, 'float top-up',
+      new Date('2026-12-04T10:00:00Z'),
+    );
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  it('writes nothing while the integration is disabled', async () => {
+    const { svc } = build({ MYDATA_ENABLED: 'false' });
+    const { tx, create } = txWith({});
+
+    await svc.recordCashMovement(
+      tx, 'b1', 'cm1', 'IN', 50, 'float top-up',
+      new Date('2026-12-04T10:00:00Z'),
+    );
+    expect(create).not.toHaveBeenCalled();
+  });
+});
