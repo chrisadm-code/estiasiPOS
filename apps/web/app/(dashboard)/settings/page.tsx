@@ -9,7 +9,7 @@ import {
   TAX_REGIMES,
   type TaxMode,
   type TaxRegime,
-} from "@nodedr-restaurant/types";
+} from "@estiasipos-restaurant/types";
 import { KioskCard } from "@/components/settings/kiosk-card";
 import { MobileAppCard } from "@/components/settings/mobile-app-card";
 import { PrinterDiagnosticsCard } from "@/components/settings/printer-diagnostics-card";
@@ -688,11 +688,11 @@ function GeneralSettingsForm({
         {t("set.licenseNote")}{" "}
         <a
           className="underline"
-          href="https://github.com/Raktim94/nodedr-restaurant-pos"
+          href="https://github.com/YOUR_GH_USER/estiasipos"
           target="_blank"
           rel="noopener noreferrer"
         >
-          github.com/Raktim94/nodedr-restaurant-pos
+          github.com/YOUR_GH_USER/estiasipos
         </a>
         .
       </p>

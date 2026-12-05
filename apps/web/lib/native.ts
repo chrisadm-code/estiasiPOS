@@ -1,4 +1,4 @@
-// Helpers for when the web app runs inside the OrderRestro Android / iOS app
+// Helpers for when the web app runs inside the EstiasiPOS Android / iOS app
 // (Capacitor). In a normal browser every function here is a quiet no-op, so
 // nothing depends on the app being present. The Capacitor bridge puts the
 // native plugins on window.Capacitor.Plugins, which is why this file needs no
@@ -40,7 +40,7 @@ export function changeServer() {
   void plugin<{ forget: () => Promise<void> }>("ServerLink")?.forget();
 }
 
-const PUSH_TOKEN_KEY = "orderrestro.pushToken";
+const PUSH_TOKEN_KEY = "estiasipos.pushToken";
 
 export function savedPushToken(): string | null {
   try {
@@ -58,17 +58,17 @@ export function savePushToken(token: string | null) {
   }
 }
 
-interface OrderRestroNativeBridge {
+interface EstiasiPOSNativeBridge {
   saveFile?: (name: string, mime: string, base64: string) => boolean;
 }
 
 /**
- * Saves a file the page just made. In the OrderRestro Android app a blob: link cannot be downloaded by the web
+ * Saves a file the page just made. In the EstiasiPOS Android app a blob: link cannot be downloaded by the web
  * view, so the bytes go to the app, which puts the file in Downloads. Returns false in a normal browser (use the
  * usual link download there) or when the app could not save it.
  */
 export async function saveFileInApp(name: string, blob: Blob): Promise<boolean> {
-  const bridge = typeof window === "undefined" ? undefined : (window as unknown as { OrderRestroNative?: OrderRestroNativeBridge }).OrderRestroNative;
+  const bridge = typeof window === "undefined" ? undefined : (window as unknown as { EstiasiPOSNative?: EstiasiPOSNativeBridge }).EstiasiPOSNative;
   if (!bridge?.saveFile) return false;
   try {
     const bytes = new Uint8Array(await blob.arrayBuffer());

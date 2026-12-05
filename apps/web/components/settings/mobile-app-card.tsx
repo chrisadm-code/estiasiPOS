@@ -11,7 +11,7 @@ const origin = () => window.location.origin;
 
 /**
  * Settings > Mobile app. The QR holds this server's address: staff and riders
- * open the OrderRestro app, tap Scan QR code, then sign in as usual.
+ * open the EstiasiPOS app, tap Scan QR code, then sign in as usual.
  */
 export function MobileAppCard() {
   const { t } = useI18n();

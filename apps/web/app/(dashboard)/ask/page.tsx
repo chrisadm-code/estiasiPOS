@@ -128,10 +128,10 @@ interface MessageItem {
   parts: ChatMessagePart[];
 }
 
-const STORAGE_KEY_THREADS = "orderrestro_chat_threads_v5";
-const STORAGE_KEY_MESSAGES_PREFIX = "orderrestro_chat_msgs_v5_";
-const STORAGE_KEY_SIDEBAR = "orderrestro_chat_sidebar_open_v5";
-const STORAGE_KEY_ACTIVE_THREAD = "orderrestro_active_thread_id_v5";
+const STORAGE_KEY_THREADS = "estiasipos_chat_threads_v5";
+const STORAGE_KEY_MESSAGES_PREFIX = "estiasipos_chat_msgs_v5_";
+const STORAGE_KEY_SIDEBAR = "estiasipos_chat_sidebar_open_v5";
+const STORAGE_KEY_ACTIVE_THREAD = "estiasipos_active_thread_id_v5";
 
 const providers = [
   {

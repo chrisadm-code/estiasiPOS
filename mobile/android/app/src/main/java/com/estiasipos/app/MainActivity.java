@@ -1,4 +1,4 @@
-package com.nodedr.orderrestro;
+package com.estiasipos.app;
 
 import android.os.Bundle;
 import android.view.View;
@@ -105,7 +105,7 @@ public class MainActivity extends BridgeActivity {
                     // Pick the local or online address again, then reopen.
                     runOnUiThread(MainActivity.this::recreate);
                 }
-            }, "OrderRestroNative");
+            }, "EstiasiPOSNative");
         }
     }
 
@@ -176,7 +176,7 @@ public class MainActivity extends BridgeActivity {
      * actually configured: the same server they are signed in to.
      *
      * Payment pages do not depend on this: they leave the WebView through the
-     * OrderRestroNative.openExternal bridge, which only ever sends https links to
+     * EstiasiPOSNative.openExternal bridge, which only ever sends https links to
      * the phone's own browser. If a flow still navigates in place and is refused
      * here, opening outside the app is the intended result.
      */

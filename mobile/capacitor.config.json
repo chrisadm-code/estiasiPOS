@@ -1,6 +1,6 @@
 {
-  "appId": "com.nodedr.orderrestro",
-  "appName": "OrderRestro",
+  "appId": "com.estiasipos.estiasipos",
+  "appName": "EstiasiPOS",
   "webDir": "www",
   "backgroundColor": "#ffffff",
   "server": {

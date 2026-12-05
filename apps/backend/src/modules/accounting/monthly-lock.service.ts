@@ -3,7 +3,7 @@
  * accounting module (writes locks) and the orders module (enforces them on
  * refunds) can import it without a circular module dependency.
  *
- * License: AGPL-3.0-only (same as OrderRestro)
+ * License: AGPL-3.0-only (same as EstiasiPOS)
  */
 
 import { BadRequestException, Injectable } from '@nestjs/common';

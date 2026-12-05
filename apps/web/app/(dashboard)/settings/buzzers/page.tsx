@@ -51,7 +51,7 @@ export default function BuzzersPage() {
         <p><b className="text-foreground">{t("set.buzzers.hardwareTitle")}</b> {t("set.buzzers.hardwareIntro")}</p>
         <ul className="list-disc space-y-1 pl-5">
           <li><b className="text-foreground">{t("set.buzzers.pollingTitle")}</b> {t("set.buzzers.pollingHelp")}</li>
-          <li><b className="text-foreground">{t("set.buzzers.webhookTitle")}</b> {t("set.buzzers.webhookHelpBefore")} <code>X-OrderRestro-Signature</code> {t("set.buzzers.webhookHelpAfter")}</li>
+          <li><b className="text-foreground">{t("set.buzzers.webhookTitle")}</b> {t("set.buzzers.webhookHelpBefore")} <code>X-EstiasiPOS-Signature</code> {t("set.buzzers.webhookHelpAfter")}</li>
         </ul>
         <p>{t("set.buzzers.disclaimer")}</p>
       </Card>

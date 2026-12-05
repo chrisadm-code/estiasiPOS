@@ -195,7 +195,7 @@ export function ArchitectureWalkthrough() {
                 </div>
                 <div className="min-w-0 flex-1">
                   <p className="font-semibold">{t("crm.mk.walkthrough.server")}</p>
-                  <p className="mt-0.5 text-xs text-[#c1dad2]">OrderRestro · port 1995</p>
+                  <p className="mt-0.5 text-xs text-[#c1dad2]">EstiasiPOS · port 1995</p>
                 </div>
                 <span className="size-2 rounded-full bg-[#80d6a7] shadow-[0_0_12px_rgba(128,214,167,0.8)]" aria-label={t("crm.mk.walkthrough.serverActive")} />
               </div>

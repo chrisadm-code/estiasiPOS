@@ -6,7 +6,7 @@ import { ConfigService } from '@nestjs/config';
 import {
   permissionSatisfied,
   type SessionUser,
-} from '@nodedr-restaurant/types';
+} from '@estiasipos-restaurant/types';
 import { BranchAccessService } from '../common/services/branch-access.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { McpToolsBuilder, Args } from '../mcp/mcp-tools.builder';
@@ -187,7 +187,7 @@ export class AiService {
             isVision: true,
             questionCard,
             actionProposal,
-            reasoning: `Extracted visual elements and ingredient specifications from photo using Gemini Flash Vision. Analyzed recipes against OrderRestro inventory and menu models.`,
+            reasoning: `Extracted visual elements and ingredient specifications from photo using Gemini Flash Vision. Analyzed recipes against EstiasiPOS inventory and menu models.`,
           };
         }
       } catch (err) {
@@ -380,7 +380,7 @@ export class AiService {
     if (q.includes('split') && q.includes('bill')) {
       return {
         role: 'assistant',
-        text: `**How to Split a Bill in OrderRestro:**\n\n1. Go to **POS** and select the occupied table.\n2. Tap the **Checkout** panel on the right.\n3. Click **Split Bill**:\n   - Choose **Equal Split** (select number of guests) or **Split by Items** (drag dishes to different guest tabs).\n4. Process each payment method (Cash, Card, UPI) individually.\n5. Print individual receipts.`,
+        text: `**How to Split a Bill in EstiasiPOS:**\n\n1. Go to **POS** and select the occupied table.\n2. Tap the **Checkout** panel on the right.\n3. Click **Split Bill**:\n   - Choose **Equal Split** (select number of guests) or **Split by Items** (drag dishes to different guest tabs).\n4. Process each payment method (Cash, Card, UPI) individually.\n5. Print individual receipts.`,
       };
     }
 

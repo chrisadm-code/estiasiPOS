@@ -1,8 +1,8 @@
 <div align="center">
 
-<img src="apps/web/public/logo.png" alt="OrderRestro logo" width="120">
+<img src="apps/web/public/logo.png" alt="EstiasiPOS logo" width="120">
 
-<img src="docs/orderrestro-cover.jpg" alt="Illustrative evening scene in an independent restaurant" width="100%">
+
 
 **Open-source, self-hosted restaurant POS & management system** — billing
 with **UPI QR payments**, tables, kitchen display (KDS), reservations,
@@ -21,23 +21,23 @@ dine-in, takeaway, delivery and kitchen operations.
 [![PRs welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](./CONTRIBUTING.md)
 [![Status](https://img.shields.io/badge/status-active%20development-orange.svg)](./ROADMAP.md)
 
-Developed by [NodeDR Infotech Private Limited](https://www.nodedr.com/)
+Developed by [EstiasiPOS Infotech Private Limited](https://github.com/YOUR_GH_USER/)
 
-**[Try OrderRestro](https://orderrestro.nodedr.com/)** · **[Case study](https://www.raktimranjit.com/projects/orderrestro)** · **[Maintainer: Raktim Ranjit](https://www.raktimranjit.com/)**
+**[Try EstiasiPOS](https://estiasipos.example/)**
 
 <p align="center">
-  <a href="https://orderrestro.nodedr.com/"><img src="https://img.shields.io/badge/Go%20to%20the%20OrderRestro%20website-orderrestro.nodedr.com-E0234E?style=for-the-badge" alt="Go to the OrderRestro website"></a>
-  <a href="https://play.google.com/store/apps/details?id=com.nodedr.orderrestro&pcampaignid=web_share"><img src="https://img.shields.io/badge/Get%20it%20on-Google%20Play-3DDC84?style=for-the-badge&logo=googleplay&logoColor=white" alt="Get OrderRestro on Google Play"></a>
+  <a href="https://estiasipos.example/"><img src="https://img.shields.io/badge/Go%20to%20the%20EstiasiPOS%20website-estiasipos.example-E0234E?style=for-the-badge" alt="Go to the EstiasiPOS website"></a>
+  <a href="https://play.google.com/store/apps/details?id=com.estiasipos.estiasipos&pcampaignid=web_share"><img src="https://img.shields.io/badge/Get%20it%20on-Google%20Play-3DDC84?style=for-the-badge&logo=googleplay&logoColor=white" alt="Get EstiasiPOS on Google Play"></a>
 </p>
 
 <p align="center">
-  <img src="docs/assets/hero-animated.svg" alt="Nodedr OrderRestro: animated overview with an illustrative sample screen" width="100%">
+<!-- TODO: add your own EstiasiPOS hero image (upstream SVGs removed for trademark reasons) -->
 </p>
 
 
-[Install](#install-orderrestro) ·
+[Install](#install-estiasipos) ·
 [Quick Start](#quick-start) ·
-[How to use](#how-to-use-orderrestro) ·
+[How to use](#how-to-use-estiasipos) ·
 [Full tutorial](./TUTORIAL.md) ·
 [Features](#features) ·
 [Screenshots](#screenshots) ·
@@ -49,34 +49,34 @@ Developed by [NodeDR Infotech Private Limited](https://www.nodedr.com/)
 
 ---
 
-## Install OrderRestro
+## Install EstiasiPOS
 
 Pick the one that fits. The server (back office, tills, kitchen display) runs on a PC, mini PC, NAS or VPS; the phone app connects to it or works offline on its own.
 
 | Where | Install |
 | --- | --- |
-| **Android phone / tablet** | [Get it on Google Play](https://play.google.com/store/apps/details?id=com.nodedr.orderrestro&pcampaignid=web_share) (package `com.nodedr.orderrestro`) |
-| **Ubuntu / Debian server** (amd64, arm64) | `curl -fsSL https://orderrestro.nodedr.com/install-linux.sh \| sudo bash`, then open `http://<server>:1995` |
-| **Any Linux / macOS / WSL2 with Docker** | `git clone https://github.com/Raktim94/nodedr-restaurant-pos.git && cd nodedr-restaurant-pos && ./install.sh` |
-| **CasaOS / ZimaOS** | App Store, then **Install a customized app**, and paste `https://raw.githubusercontent.com/Raktim94/nodedr-restaurant-pos/master/casaos/docker-compose.yml` ([steps](casaos/README.md)) |
+| **Android phone / tablet** | [Get it on Google Play](https://play.google.com/store/apps/details?id=com.estiasipos.estiasipos&pcampaignid=web_share) (package `com.estiasipos.estiasipos`) |
+| **Ubuntu / Debian server** (amd64, arm64) | `curl -fsSL https://estiasipos.example/install-linux.sh \| sudo bash`, then open `http://<server>:1995` |
+| **Any Linux / macOS / WSL2 with Docker** | `git clone https://github.com/YOUR_GH_USER/estiasipos.git && cd estiasipos-pos && ./install.sh` |
+| **CasaOS / ZimaOS** | App Store, then **Install a customized app**, and paste `https://raw.githubusercontent.com/YOUR_GH_USER/estiasipos/master/casaos/docker-compose.yml` ([steps](casaos/README.md)) |
 | **Windows 10/11** | [Get it from the Microsoft Store](https://apps.microsoft.com/detail/9NRG9BVFCMN5), or run `winget install --id 9NRG9BVFCMN5 --source msstore` in PowerShell ([build notes](windows/msix/README.md)) |
-| **Downloads and checksums** | [Latest release](https://github.com/Raktim94/nodedr-restaurant-pos/releases/latest) (`.deb` for amd64 and arm64, with `.sha256` files) |
+| **Downloads and checksums** | [Latest release](https://github.com/YOUR_GH_USER/estiasipos/releases/latest) (`.deb` for amd64 and arm64, with `.sha256` files) |
 
 After the server is up, open it in a browser and create your restaurant at `/signup`. Details, Docker setup and manual install are in [Quick start](#quick-start).
 
 ## Integrate with AI Coding Agents
 
-Building a restaurant website or app on OrderRestro? Point your coding agent at [`prompts/AI_INTEGRATION_PROMPT.md`](prompts/AI_INTEGRATION_PROMPT.md) (verified endpoints, scopes, server-side Next.js pattern, MCP setup, test checklist). See also [`AGENTS.md`](AGENTS.md) and [`llms.txt`](llms.txt).
+Building a restaurant website or app on EstiasiPOS? Point your coding agent at [`prompts/AI_INTEGRATION_PROMPT.md`](prompts/AI_INTEGRATION_PROMPT.md) (verified endpoints, scopes, server-side Next.js pattern, MCP setup, test checklist). See also [`AGENTS.md`](AGENTS.md) and [`llms.txt`](llms.txt).
 
-## Watch OrderRestro on YouTube
+## Watch EstiasiPOS on YouTube
 
-[![Watch the 17-minute OrderRestro walkthrough](https://img.youtube.com/vi/L7nXdduvExc/hqdefault.jpg)](https://youtu.be/L7nXdduvExc)
+[![Watch the 17-minute EstiasiPOS walkthrough](https://img.youtube.com/vi/L7nXdduvExc/hqdefault.jpg)](https://youtu.be/L7nXdduvExc)
 
 See the full walkthrough, from setup and menu pricing to orders, kitchen service, and reports.
 
 ## What this is
 
-**Nodedr OrderRestro** is a purpose-built, offline-first Restaurant
+**EstiasiPOS** is a purpose-built, offline-first Restaurant
 Management System for restaurants, cafés, coffee shops, bakeries, fast
 food, fine dining, bars, food courts, cloud kitchens, and multi-branch
 chains. The whole stack — Postgres, API, and web app — runs on one local
@@ -84,7 +84,7 @@ server on the restaurant's own LAN: order-taking, billing, KDS, and
 printing all keep working with the WAN cable unplugged. No subscription,
 no forced cloud dependency, self-hosted by design.
 
-It's a sister project to [`nodedr-pos`](https://github.com/Raktim94/nodedr-pos)
+It's a sister project to [`estiasipos-pos`](https://github.com/YOUR_GH_USER/estiasipos)
 (the retail-shop POS), reusing its proven patterns — auth/session model,
 receipt rendering, ESC/POS printing, currency-rounding discipline — but
 built as its own codebase, because restaurant floor/kitchen/reservation
@@ -202,7 +202,7 @@ costing, suppliers, purchase orders, goods receipts with batch/lot +
 expiry tracking, FIFO waste logging, and automatic ingredient deduction
 on checkout (combo-aware, never blocks a sale on a stock shortfall).
 Also shipped: printable receipts (opens the browser's print dialog, same
-"any printer, or Save as PDF" approach as [`nodedr-pos`](https://github.com/Raktim94/nodedr-pos)),
+"any printer, or Save as PDF" approach as [`estiasipos-pos`](https://github.com/YOUR_GH_USER/estiasipos)),
 a Settings area (restaurant + branch details, per-branch tax regime — India
 GST/US Sales Tax/EU VAT/Spain IVA, tax-inclusive or -exclusive menu
 pricing) and staff account management (create/deactivate staff, assign
@@ -218,7 +218,7 @@ ordering page and staff sidebar.
 - **Customer-facing screen with adverts**, **paging buzzers**, a **hardware simulator**, saved **floor layouts**, **stock areas**, **stock take** and **shopping list**, and phones that work **offline** for sales, production, waste, stock receipts and clock in/out.
 - **Collapsible navigation**.
 
-## Why OrderRestro
+## Why EstiasiPOS
 
 - **UPI-first checkout (India)** — pick UPI and a QR for the exact bill
   amount appears at the till *and* on the customer-facing screen; a
@@ -233,7 +233,7 @@ ordering page and staff sidebar.
 - **India-ready** — GST (inclusive or exclusive), UPI, ₹ formatting, plus
   US sales tax, EU VAT and Spanish IVA for other markets.
 
-## How to use OrderRestro
+## How to use EstiasiPOS
 
 Start with the [screenshot-guided tutorial](./TUTORIAL.md) for the full
 first-run walkthrough. It covers sign-up, setup, daily service, and the
@@ -258,7 +258,7 @@ management tools with **56 screenshots of the app**.
 <p align="center">
   <a href="./TUTORIAL.md"><strong>Open the complete tutorial →</strong></a>
   &nbsp; · &nbsp;
-  <a href="./docs/orderrestro-user-manual.pdf">Download the user manual</a>
+  <!-- TODO: add your own EstiasiPOS user manual here (the upstream manual was removed for trademark reasons) -->
 </p>
 
 ## Screenshots
@@ -286,7 +286,7 @@ management tools with **56 screenshots of the app**.
 ## FAQ
 
 **Is there a free, open-source restaurant POS I can self-host?**
-Yes — OrderRestro is AGPL-3.0 and installs with `docker compose up`, or as
+Yes — EstiasiPOS is AGPL-3.0 and installs with `docker compose up`, or as
 a one-click app on CasaOS / ZimaOS.
 
 **Does it support UPI payments and GST billing?**
@@ -308,10 +308,10 @@ daily, weekly or monthly schedule through your own SMTP server.
 
 **What is not built yet?** Gateways beyond Razorpay, Stripe and Cashfree
 (Cashfree refunds are made in the Cashfree dashboard; Razorpay and Stripe
-refunds are sent from OrderRestro), direct accounting-software and
+refunds are sent from EstiasiPOS), direct accounting-software and
 delivery-platform connectors, weighing-scale and label printers, and a SQLite
 edition. Linux (`.deb`), Android and Windows (MSIX) installers exist; see
-[Install](#install-orderrestro). The
+[Install](#install-estiasipos). The
 [roadmap](./ROADMAP.md) is explicit about what is done and what is not.
 
 ## Tech stack
@@ -342,19 +342,19 @@ Postgres over the originally-specced SQLite — is in
 ## Quick start
 
 <p align="center">
-  <img src="docs/assets/install-animated.svg" alt="Animated terminal: clone the repo and run install.sh" width="100%">
+
 </p>
 
 
 ### One-line install (Ubuntu / Debian, amd64 and arm64)
 
 ```bash
-curl -fsSL https://orderrestro.nodedr.com/install-linux.sh | sudo bash
+curl -fsSL https://estiasipos.example/install-linux.sh | sudo bash
 ```
 
-Installs the `nodedr-orderrestro` .deb (runs in Docker; installs Docker if
-missing). OrderRestro opens on port 1995. Direct downloads and checksums are on
-the [releases page](https://github.com/Raktim94/nodedr-restaurant-pos/releases/latest).
+Installs the `estiasipos` .deb (runs in Docker; installs Docker if
+missing). EstiasiPOS opens on port 1995. Direct downloads and checksums are on
+the [releases page](https://github.com/YOUR_GH_USER/estiasipos/releases/latest).
 
 ### Installing Docker
 
@@ -396,7 +396,7 @@ already bundled, which is all this project requires.
 ### One-click install
 
 ```bash
-git clone https://github.com/Raktim94/nodedr-restaurant-pos.git && cd nodedr-restaurant-pos && ./install.sh
+git clone https://github.com/YOUR_GH_USER/estiasipos.git && cd estiasipos-pos && ./install.sh
 ```
 
 [`install.sh`](install.sh) generates a `.env` with random secrets (only if
@@ -417,11 +417,11 @@ If you'd rather run each step yourself (e.g. to set your own secrets instead
 of generated ones):
 
 ```bash
-git clone https://github.com/Raktim94/nodedr-restaurant-pos.git
-cd nodedr-restaurant-pos
+git clone https://github.com/YOUR_GH_USER/estiasipos.git
+cd estiasipos-pos
 cp .env.example .env        # edit JWT_SECRET / POSTGRES_PASSWORD for anything beyond local dev
 docker compose up -d --build
-docker exec nodedr-restaurant-backend npx ts-node prisma/seed.ts   # optional: demo data + login; upsert-based, safe to re-run
+docker exec estiasipos-restaurant-backend npx ts-node prisma/seed.ts   # optional: demo data + login; upsert-based, safe to re-run
 ```
 
 ### Local dev (no Docker for the apps)
@@ -433,7 +433,7 @@ service from Docker Compose).
 pnpm install
 docker compose up -d postgres
 cp apps/backend/.env.example apps/backend/.env   # point DATABASE_URL at your Postgres
-pnpm --filter @nodedr-restaurant/types build
+pnpm --filter @estiasipos-restaurant/types build
 cd apps/backend && npx prisma migrate dev && npx ts-node prisma/seed.ts && cd ../..
 pnpm dev   # runs backend (:4001) and web (:1995) together via Turborepo
 ```
@@ -467,7 +467,7 @@ docker compose up -d --build
 ```bash
 git pull
 pnpm install
-pnpm --filter @nodedr-restaurant/types build
+pnpm --filter @estiasipos-restaurant/types build
 cd apps/backend && npx prisma migrate dev && cd ../..
 pnpm dev
 ```
@@ -498,7 +498,7 @@ docs/           Screenshots and supplementary docs
 | [`docs/verifactu.md`](./docs/verifactu.md) | Spain VERI*FACTU: chained invoice records, QR on the 80 mm receipt and AEAT reporting. Implemented, not certified; what is and is not verified |
 | [`docs/IMPORT.md`](./docs/IMPORT.md) | Bulk-import the menu and ingredients from CSV: columns, matching rules, example files |
 | [`SECURITY-AUDIT-REPORT.md`](./SECURITY-AUDIT-REPORT.md) | Full Critical/High/Medium/Low security audit findings + fixes, and Windows/MSIX Store-readiness status (what's verified vs. not tested) |
-| [`docs/staff-access-tutorial.html`](./docs/staff-access-tutorial.html) ([PDF](./docs/staff-access-tutorial.pdf)) | Departments, per-person access exceptions, invoice-text reading, and install steps for every platform |
+| [`docs/staff-access-tutorial.html`](./docs/staff-access-tutorial.html) | Departments, per-person access exceptions, invoice-text reading, and install steps for every platform |
 | [`docs/KIOSK-AND-KDS.md`](./docs/KIOSK-AND-KDS.md) | Customer self-service kiosk and kitchen-display (KDS) tablet setup: URL/launch, Android notes, printer/scanner status, tests |
 | [`docs/integrations-api.md`](./docs/integrations-api.md) | MCP server (for AI clients) and the public integration REST API (for an external website's backend) — auth, endpoints, examples |
 
@@ -548,7 +548,7 @@ This project follows the [Contributor Covenant](./CODE_OF_CONDUCT.md).
 
 ## License
 
-Copyright © 2026 [Nodedr Infotech Private Limited](https://www.nodedr.com/)
+Copyright © 2026 Nodedr Infotech Private Limited (upstream)
 and Raktim Ranjit. Licensed under the
 [GNU Affero General Public License v3.0](./LICENSE) (AGPL-3.0). In short:
 you're free to self-host, use, and modify this software for your
@@ -563,15 +563,15 @@ See [`MAINTAINERS.md`](./MAINTAINERS.md) for project maintainers.
 ---
 
 <div align="center">
-<img src="apps/web/public/logo.png" alt="Nodedr OrderRestro" width="72">
+<img src="apps/web/public/logo.png" alt="EstiasiPOS" width="72">
 </div>
 
 
 ## Case study
 
-Read the [OrderRestro case study](https://www.raktimranjit.com/projects/orderrestro) for the product background and design decisions.
+Maintainer: [YOUR NAME](https://YOUR_CONTACT.example/)
 
-Maintainer: [Raktim Ranjit](https://www.raktimranjit.com/)
+
 
 ---
 
@@ -583,4 +583,4 @@ offline-first POS, NestJS, Next.js, PostgreSQL, Prisma, CasaOS, ZimaOS.</sub>
 
 ## Commercial licence
 
-Licensed under the AGPL-3.0. A [commercial licence](COMMERCIAL-LICENSE.md) is available on request for use without the AGPL obligations. The NodeDR OrderRestro name and logo are not covered by the AGPL.
+Licensed under the AGPL-3.0. A [commercial licence](COMMERCIAL-LICENSE.md) is available on request for use without the AGPL obligations. The EstiasiPOS name and logo are not covered by the AGPL.

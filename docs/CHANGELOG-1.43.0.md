@@ -1,4 +1,4 @@
-# OrderRestro 1.43.0 (draft)
+# EstiasiPOS 1.43.0 (draft)
 
 **New**
 - **Cash movements (no sale).** Accounting records money that moves through the drawer without a sale: float top-ups, cash to the safe or bank, owner withdrawals, tips taken out. `POST /v1/accounting/cash-movements` (branchId query, `accounting.manage`), list via `GET /v1/accounting/cash-movements?from&to`. A movement on a day that is already closed is rejected and day-close now includes the signed movement total (`cashClosing.cashMovements`) in expected cash, so the variance stays auditable. Offline re-sends are guarded by `clientRequestId` (unique).

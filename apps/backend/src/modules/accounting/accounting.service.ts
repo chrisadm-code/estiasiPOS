@@ -7,7 +7,7 @@ import type {
   CashClosingDto,
   CashMovementDto,
   ExpenseDto,
-} from '@nodedr-restaurant/types';
+} from '@estiasipos-restaurant/types';
 import { zonedRange } from '../../common/time';
 import { BranchTimeService } from '../../common/services/branch-time.service';
 import { PrismaService } from '../../prisma/prisma.service';

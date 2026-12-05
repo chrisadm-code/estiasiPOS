@@ -1,0 +1,16 @@
+[Unit]
+Description=EstiasiPOS (Docker Compose)
+Documentation=https://estiasipos.example/docs
+Requires=docker.service
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+TimeoutStartSec=900
+ExecStart=/usr/bin/docker compose --project-name estiasipos --env-file /etc/estiasipos/estiasipos.env -f /usr/lib/estiasipos/docker-compose.yml up -d --remove-orphans
+ExecStop=/usr/bin/docker compose --project-name estiasipos --env-file /etc/estiasipos/estiasipos.env -f /usr/lib/estiasipos/docker-compose.yml down
+
+[Install]
+WantedBy=multi-user.target

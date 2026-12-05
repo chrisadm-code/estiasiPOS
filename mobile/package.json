@@ -1,8 +1,8 @@
 {
-  "name": "orderrestro-mobile",
+  "name": "estiasipos-mobile",
   "version": "1.42.0",
   "private": true,
-  "description": "OrderRestro staff and rider app for Android and iOS (Capacitor).",
+  "description": "EstiasiPOS staff and rider app for Android and iOS (Capacitor).",
   "scripts": {
     "sync": "cap sync",
     "android:debug": "cap sync android && cd android && ./gradlew assembleDebug",

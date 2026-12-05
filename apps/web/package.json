@@ -2,7 +2,7 @@
   "name": "web",
   "version": "0.1.0",
   "private": true,
-  "author": "Raktim Ranjit <mail@raktimranjit.com> (https://github.com/Raktim94)",
+  "author": "EstiasiPOS Team",
   "license": "AGPL-3.0-only",
   "scripts": {
     "dev": "next dev",
@@ -16,7 +16,7 @@
     "@ai-sdk/react": "^4.0.176",
     "@base-ui/react": "^1.7.0",
     "@hookform/resolvers": "^3.10.0",
-    "@nodedr-restaurant/types": "workspace:*",
+    "@estiasipos-restaurant/types": "workspace:*",
     "@radix-ui/react-collapsible": "^1.2.1",
     "@tanstack/react-query": "^5.101.4",
     "@tanstack/react-table": "^8.21.3",

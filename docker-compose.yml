@@ -1,12 +1,12 @@
 services:
   postgres:
     image: postgres:16-alpine
-    container_name: nodedr-restaurant-postgres
+    container_name: estiasipos-postgres
     restart: unless-stopped
     environment:
-      POSTGRES_USER: nodedr
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-nodedr_dev_pw}
-      POSTGRES_DB: nodedr_restaurant
+      POSTGRES_USER: estiasipos
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-estiasipos_dev_pw}
+      POSTGRES_DB: estiasipos_db
     # Not published to the host — only the backend needs it, over the
     # internal Docker network. Uncomment `ports` below for local psql access.
     expose:
@@ -16,7 +16,7 @@ services:
     volumes:
       - pg_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U nodedr"]
+      test: ["CMD-SHELL", "pg_isready -U estiasipos"]
       interval: 5s
       timeout: 5s
       retries: 10
@@ -30,11 +30,11 @@ services:
     # Same name CI publishes. `up --build` tags the local build with it, and
     # the in-app "Update now" button (see the `updater` service below) pulls
     # the published image of a newer version under it.
-    image: ghcr.io/raktim94/nodedr-restaurant-pos-backend:${APP_VERSION:-dev}
-    container_name: nodedr-restaurant-backend
+    image: ghcr.io/YOUR_GH_USER/estiasipos-backend:${APP_VERSION:-dev}
+    container_name: estiasipos-restaurant-backend
     restart: unless-stopped
     environment:
-      DATABASE_URL: "postgresql://nodedr:${POSTGRES_PASSWORD:-nodedr_dev_pw}@postgres:5432/nodedr_restaurant"
+      DATABASE_URL: "postgresql://estiasipos:${POSTGRES_PASSWORD:-estiasipos_dev_pw}@postgres:5432/estiasipos_db"
       JWT_SECRET: ${JWT_SECRET:?set a real JWT_SECRET in .env for anything beyond local dev}
       JWT_EXPIRES_IN: "12h"
       PORT: "4000"
@@ -66,13 +66,13 @@ services:
       # container below to pull the latest published images. Unset these two
       # and the Update button simply says this install can't update itself.
       UPDATER_URL: "http://updater:8080"
-      UPDATER_TOKEN: "${UPDATER_TOKEN:-nodedr-restaurant-updater}"
+      UPDATER_TOKEN: "${UPDATER_TOKEN:-estiasipos-restaurant-updater}"
       # Optional: S3 backup config can also be set from Settings > Backup
       # (persisted to the `backup_config` DB row, which takes priority over
       # these). Uncomment for a headless/CasaOS-style deployment that
       # configures backups purely from env vars instead.
       # S3_BACKUP_ENDPOINT: "https://s3.example.com"
-      # S3_BACKUP_BUCKET: "orderrestro-backups"
+      # S3_BACKUP_BUCKET: "estiasipos-backups"
       # S3_BACKUP_ACCESS_KEY_ID: ""
       # S3_BACKUP_SECRET_ACCESS_KEY: ""
       # S3_BACKUP_REGION: "auto"
@@ -82,7 +82,7 @@ services:
       postgres:
         condition: service_healthy
     # Not published to the host — reachable only via the web service's
-    # server-side /api proxy, same reasoning as nodedr-pos (keeps the API
+    # server-side /api proxy, same reasoning as estiasipos-pos (keeps the API
     # off the LAN, shrinks attack surface).
     expose:
       - "4000"
@@ -92,7 +92,7 @@ services:
       # Without a volume, recreating the container silently logs everyone out.
       - state:/data/state
       # Direct-USB thermal printing (see apps/backend/src/modules/orders/
-      # escpos-usb.ts, ported from nodedr-pos's real hardware-verified
+      # escpos-usb.ts, ported from estiasipos-pos's real hardware-verified
       # transport) needs the backend to see the host's USB device nodes.
       # Bind-mounting the whole /dev/bus/usb tree (not `devices:` with a
       # literal path, which only handles nodes that exist at container
@@ -124,8 +124,8 @@ services:
         # Next bakes rewrite destinations at BUILD time — this must be a
         # build ARG, not a runtime env (see apps/web/Dockerfile comment).
         BACKEND_URL: "http://backend:4000"
-    image: ghcr.io/raktim94/nodedr-restaurant-pos-web:${APP_VERSION:-dev}
-    container_name: nodedr-restaurant-web
+    image: ghcr.io/YOUR_GH_USER/estiasipos-web:${APP_VERSION:-dev}
+    container_name: estiasipos-restaurant-web
     restart: unless-stopped
     ports:
       - "${HOST_PORT:-1995}:3000"
@@ -143,12 +143,12 @@ services:
   updater:
     build:
       context: ./updater
-    image: ghcr.io/raktim94/nodedr-restaurant-pos-updater:latest
-    container_name: nodedr-restaurant-updater
+    image: ghcr.io/YOUR_GH_USER/estiasipos-updater:latest
+    container_name: estiasipos-restaurant-updater
     restart: unless-stopped
     environment:
-      UPDATER_TOKEN: "${UPDATER_TOKEN:-nodedr-restaurant-updater}"
-      TARGET_CONTAINERS: "nodedr-restaurant-backend,nodedr-restaurant-web"
+      UPDATER_TOKEN: "${UPDATER_TOKEN:-estiasipos-restaurant-updater}"
+      TARGET_CONTAINERS: "estiasipos-restaurant-backend,estiasipos-restaurant-web"
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
 

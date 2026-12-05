@@ -80,7 +80,7 @@ export default function WebhooksPage() {
         )}
 
         <div className="flex flex-col gap-3">
-          <Input placeholder="https://example.com/orderrestro-hook" value={url} onChange={(e) => setUrl(e.target.value)} />
+          <Input placeholder="https://example.com/estiasipos-hook" value={url} onChange={(e) => setUrl(e.target.value)} />
           <Input placeholder={t("set.wh.descriptionPlaceholder")} value={description} onChange={(e) => setDescription(e.target.value)} />
           <div className="flex flex-wrap gap-1.5">
             {allEvents?.map((e) => (
@@ -166,7 +166,7 @@ export default function WebhooksPage() {
       <Card className="max-w-3xl p-6 text-sm text-muted-foreground">
         <p className="font-medium text-foreground">{t("set.wh.verifyTitle")}</p>
         <p className="mt-1">
-          {t("set.wh.verifyBefore")} <code>X-OrderRestro-Signature</code> {t("set.wh.verifyHeaderIntro")} <code>t=&lt;unix time&gt;,v1=&lt;hex&gt;</code>,
+          {t("set.wh.verifyBefore")} <code>X-EstiasiPOS-Signature</code> {t("set.wh.verifyHeaderIntro")} <code>t=&lt;unix time&gt;,v1=&lt;hex&gt;</code>,
           {t("set.wh.verifyWhere")} <code>v1</code> {t("set.wh.verifyHmac")} <code>{"{t}.{raw body}"}</code> {t("set.wh.verifySecret")}
           {t("set.wh.verifyRetry")}
         </p>

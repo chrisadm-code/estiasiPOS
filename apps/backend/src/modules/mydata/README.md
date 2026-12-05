@@ -1,4 +1,4 @@
-# myDATA (AADE) Integration — OrderRestro Backend
+# myDATA (AADE) Integration — EstiasiPOS Backend
 
 NestJS-Modul für myDATA-konforme Belegübermittlung über die
 fiskaltrust CloudCloudbox SaaS (Griechenland).
@@ -61,7 +61,7 @@ Checkout (orders.service.ts)
 | DB-Tabelle | FtReceipt | (verifactu) | MyDataReceipt |
 | Env-Variablen | FISKALTRUST_* | VERIFACTU_* | MYDATA_* |
 
-## Integration in OrderRestro
+## Integration in EstiasiPOS
 
 Alle fünf Integrationsschritte sind im Backend umgesetzt. Die folgende
 Übersicht nennt den tatsächlichen Stand samt Fundstelle — sie ersetzt die
@@ -193,5 +193,5 @@ steht in der Kassenabschluss-Liste (`GET /v1/accounting/closing`).
 5. **Deployment aktualisieren** — `03-backend.yml` mit neuem Image-Tag + Env-Variablen
 6. **Test-Beleg** — Bestellung im POS → Checkout → Bon mit MARK + QR-Code prüfen
 7. **Rechtliche Prüfung** — Steuerberater für Produktivbetrieb
-8. **griechische Steuersätze konfigurieren** — 24% / 13% / 6% in OrderRestro eintragen
+8. **griechische Steuersätze konfigurieren** — 24% / 13% / 6% in EstiasiPOS eintragen
 9. **Provider-Erklärung** — falls Route 1 (licensed provider): Restaurant muss Provider bei AADE innerhalb 10 Tage melden (Α.1112/2025, art. 6)

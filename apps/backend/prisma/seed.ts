@@ -4,7 +4,7 @@ import {
   DEFAULT_ROLE_PERMISSIONS,
   PERMISSIONS,
   STAFF_ROLES,
-} from '@nodedr-restaurant/types';
+} from '@estiasipos-restaurant/types';
 
 // Deliberately not imported from src/modules/orders/pricing — the runtime
 // image only ships apps/backend/dist + prisma (see ARCHITECTURE.md /
@@ -55,7 +55,7 @@ async function main() {
     update: {},
     create: {
       id: 'demo-restaurant',
-      name: 'Nodedr Bistro (Demo)',
+      name: 'EstiasiPOS Demo Bistro (Demo)',
       // Greece — the upstream seed hard-coded INR from the Indian origin of the
       // fork, which contradicts both the GR market and the EUR amounts sent to
       // myDATA.

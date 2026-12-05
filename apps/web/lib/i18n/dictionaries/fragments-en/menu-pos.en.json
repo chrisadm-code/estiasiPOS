@@ -312,7 +312,7 @@
   "pos.online.createError": "Could not create the payment link",
   "pos.online.creating": "Creating link…",
   "pos.online.customerPhone": "Customer phone (required by {provider})",
-  "pos.online.description": "Makes a {provider} page for the amount still due on this bill. The customer pays there; card details never reach OrderRestro.",
+  "pos.online.description": "Makes a {provider} page for the amount still due on this bill. The customer pays there; card details never reach EstiasiPOS.",
   "pos.online.expired": "The last link expired. Create a new one.",
   "pos.online.needsReview": "A payment needs attention: {note}. It is listed under Settings → Payments.",
   "pos.online.open": "Open",

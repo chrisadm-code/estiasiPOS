@@ -20,13 +20,13 @@ import { useI18n } from "@/lib/i18n/context";
 
 declare global {
   interface Window {
-    OrderRestroNative?: { openExternal?: (url: string) => void };
+    EstiasiPOSNative?: { openExternal?: (url: string) => void };
   }
 }
 
 /** In the Android app the page opens in the phone's browser; elsewhere in a new tab. */
 function openPaymentPage(url: string) {
-  const native = typeof window === "undefined" ? undefined : window.OrderRestroNative;
+  const native = typeof window === "undefined" ? undefined : window.EstiasiPOSNative;
   if (native?.openExternal) native.openExternal(url);
   else window.open(url, "_blank", "noopener,noreferrer");
 }

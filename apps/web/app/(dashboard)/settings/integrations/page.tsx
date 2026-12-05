@@ -89,8 +89,8 @@ function WebhookDetails({ p }: { p: IntegrationProviderInfo }) {
           <CopyButton text={url} label={t("set.int.webhookUrl")} />
         </div>
         <p>
-          {t("set.int.webhookSendBefore")} <code>POST</code> {t("set.int.webhookSendHeaders")} <code>X-OrderRestro-Timestamp</code>{" "}
-          {t("set.int.webhookAnd")} <code>X-OrderRestro-Signature: sha256=HMAC_SHA256(secret, timestamp + &quot;.&quot; + body)</code>.{" "}
+          {t("set.int.webhookSendBefore")} <code>POST</code> {t("set.int.webhookSendHeaders")} <code>X-EstiasiPOS-Timestamp</code>{" "}
+          {t("set.int.webhookAnd")} <code>X-EstiasiPOS-Signature: sha256=HMAC_SHA256(secret, timestamp + &quot;.&quot; + body)</code>.{" "}
           {t("set.int.webhookMatching")} <code>{`{"event":"ping"}`}</code> {t("set.int.webhookPingAfter")}
         </p>
         <pre className="overflow-x-auto rounded bg-background p-2 text-foreground">{SAMPLE_PAYLOAD}</pre>

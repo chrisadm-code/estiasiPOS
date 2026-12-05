@@ -8,7 +8,7 @@ import type {
   MenuCategoryDto,
   MenuItemDto,
   ModifierGroupDto,
-} from '@nodedr-restaurant/types';
+} from '@estiasipos-restaurant/types';
 import { AuditService } from '../../audit/audit.service';
 import { PrismaService } from '../../prisma/prisma.service';
 

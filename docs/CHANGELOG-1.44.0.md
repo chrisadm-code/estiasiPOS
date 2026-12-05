@@ -1,4 +1,4 @@
-# OrderRestro 1.44.0 (draft)
+# EstiasiPOS 1.44.0 (draft)
 
 **New**
 - **Fiscal daily closing (fiskaltrust DailyOperations).** `closeDay` now queues a
