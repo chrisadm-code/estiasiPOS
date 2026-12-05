@@ -130,7 +130,35 @@ In `03-backend.yml` oder `.env`:
       key: MYDATA_API_KEY
 - name: MYDATA_VAT_NUMBER
   value: "EL999999999"  # USt-IdNr des Restaurants
+# Optional: schickt den Tagesabschluss (ftReceiptCase ...2011) auch dann,
+# wenn niemand die Kasse gezählt hat. Ohne die Variable wird nur bei einem
+# manuellen "Close day" ein fiskalischer Abschluss queued.
+- name: MYDATA_AUTO_DAILY_CLOSING
+  value: "true"
 ```
+
+## Abschlüsse (DailyOperations)
+
+fiskaltrust erwartet vom POS einen Tagesabschluss je Queue, unabhängig davon,
+ob das Landesrecht einen verlangt (Quelle: docs.fiskaltrust.cloud,
+„Cash Register Integration“ → Closing Receipts). Monats- und Jahresabschluss
+bauen darauf auf. In Griechenland werden `2000`–`2013` als No-op akzeptiert:
+Es entsteht **kein** myDATA-Dokument und **kein MARK**, aber die Middleware
+journaliert und verkettet den Beleg.
+
+| Fall | ftReceiptCase | Gesendet von |
+|---|---|---|
+| Tagesabschluss | `0x4752_2000_0000_2011` | `closeDay` (gleiche Transaktion) + optionaler 15-Minuten-Backstop |
+| Monatsabschluss | `0x4752_2000_0000_2012` | `closeMonth` (gleiche Transaktion wie der Monats-Lock) |
+| Jahresabschluss | `0x4752_2000_0000_2013` | noch nicht verdrahtet |
+
+Ein `CLOSING`-Beleg hat leere `cbChargeItems`/`cbPayItems` (ein Abschluss
+verkauft nichts). Der Monatsabschluss (`POST /v1/accounting/monthly-closing`)
+verlangt zuerst den übermittelten Tagesabschluss für **jeden** Tag des Monats —
+fiskaltrust schreibt die Reihenfolge Tag → Monat → Jahr vor; fehlende Tage
+werden mit Datum und Status aufgelistet. `sendPending` wertet eine Antwort ohne MARK bei einem
+Abschluss als Erfolg, bei Verkauf/Erstattung weiterhin als Fehler. Der Status
+steht in der Kassenabschluss-Liste (`GET /v1/accounting/closing`).
 
 ## REST-Endpoints
 
@@ -139,6 +167,7 @@ In `03-backend.yml` oder `.env`:
 | `GET /api/v1/mydata/health` | `settings.manage` | CloudCloudbox SaaS erreichbar? |
 | `GET /api/v1/mydata/stats?branchId=` | `reports.access` | Übermittelte/ausstehende Belege |
 | `POST /api/v1/mydata/cancel` | `settings.manage` | Beleg bei myDATA stornieren |
+| `GET /api/v1/accounting/closing` | `accounting.manage` | Abgeschlossene Tage inkl. fiskalischem Abschluss-Status |
 | `GET /api/v1/mydata/receipt/:orderId` | `reports.access` | Belegdaten für Bon-Druck |
 
 ## Signature Items auf dem Bon (Griechenland)

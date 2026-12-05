@@ -59,6 +59,7 @@ import { Cron, CronExpression } from '@nestjs/schedule';
 import { Prisma } from '@prisma/client';
 import { AuditService } from '../../audit/audit.service';
 import { PrismaService } from '../../prisma/prisma.service';
+import { addDaysToDate, localDate, localMinuteAndDay } from '../../common/time';
 
 type Tx = Prisma.TransactionClient;
 
@@ -226,6 +227,17 @@ const RECEIPT_CASE_POS_RECEIPT = COUNTRY_GR | 0x0000200000000001n;
 const RECEIPT_CASE_PAYMENT_TRANSFER = COUNTRY_GR | 0x0000200000000002n;
 const CHARGE_ITEM_CASE_CASH_TRANSFER = COUNTRY_GR | 0x00002000000000A8n;
 
+// DailyOperations closing receipts (type 2, case 2010-2013). fiskaltrust expects
+// the POS to send a daily closing for every queue; monthly and yearly closings
+// build on it. Greece accepts 2001-2013 as no-ops — no myDATA document is
+// created — but the Middleware still journals and chains the receipt, and the
+// queue's report depends on it being sent.
+// Source: docs.fiskaltrust.cloud .../cash-register-integration (Closing
+// Receipts) and .../greece/reference-tables/ftreceiptcase (Table 3).
+const RECEIPT_CASE_DAILY_CLOSING = COUNTRY_GR | 0x0000200000002011n;
+const RECEIPT_CASE_MONTHLY_CLOSING = COUNTRY_GR | 0x0000200000002012n;
+const RECEIPT_CASE_YEARLY_CLOSING = COUNTRY_GR | 0x0000200000002013n;
+
 // Correction flags live in the global tagging section gggg (bits 16-19) of
 // every case value. Receipt level: IsVoid 0x0004 reverses a receipt where
 // neither goods nor money changed hands, IsReturn/IsRefund 0x0100 reverses an
@@ -351,6 +363,7 @@ function matchSigByCaption(sigs: FtSignature[], captionIncludes: string): FtSign
 export class MyDataService {
   private readonly logger = new Logger(MyDataService.name);
   private sending = false;
+  private closing = false;
 
   constructor(
     private readonly prisma: PrismaService,
@@ -896,7 +909,248 @@ export class MyDataService {
     });
   }
 
-  // ─── Asynchrone Übermittlung (nach Transaction-Commit) ─────────────────────
+  // ─── Fiscal closings (DailyOperations) ─────────────────────────────────────
+
+  /**
+   * Queues the fiscal daily closing for a business day. Called inside the
+   * same transaction that writes the CashClosing, so a closed day without its
+   * fiskaltrust closing receipt cannot exist.
+   *
+   * The receipt carries no charge or pay items: a closing concludes a period,
+   * it does not sell anything. Greece books it as a no-op, so there is no MARK
+   * to wait for — submitReceipt treats that as success for CLOSING rows.
+   */
+  async recordDailyClosing(
+    tx: Tx,
+    branchId: string,
+    cashClosingId: string,
+    businessDate: string,
+  ): Promise<void> {
+    if (!this.isEnabled) return;
+
+    const existing = await tx.myDataReceipt.findFirst({
+      where: { cashClosingId },
+      select: { id: true },
+    });
+    if (existing) return;
+
+    await tx.myDataReceipt.create({
+      data: {
+        // No order exists for a closing; the cash closing id takes the orderId
+        // slot so the column stays NOT NULL without a schema change.
+        orderId: `CLOSING-${cashClosingId}`,
+        branchId,
+        // cbReceiptReference is the idempotency key at the provider and must be
+        // unique per cashbox. One cashbox can serve several branches, so the
+        // branch id is part of the reference — otherwise two branches closing
+        // the same day would collide and the second would get the first's
+        // stored response instead of its own receipt.
+        orderNumber: `CLOSE-${businessDate}-${branchId.slice(-6)}`,
+        receiptCase: RECEIPT_CASE_DAILY_CLOSING,
+        amounts: '[]',
+        chargeItems: '[]',
+        payItems: '[]',
+        tableArea: null,
+        totalAmount: 0,
+        // The closing belongs to the business day, not to the moment staff
+        // happened to press the button.
+        cbReceiptMoment: new Date(`${businessDate}T23:59:59.000Z`),
+        status: 'PENDING',
+        sandbox: this.isSandbox,
+        documentType: 'CLOSING',
+        cashClosingId,
+        closingDate: new Date(`${businessDate}T00:00:00.000Z`),
+      },
+    });
+  }
+
+  /**
+   * Backstop for a missed cash close: fiskaltrust wants a daily closing for
+   * every queue, even when nobody counted the till. Runs every 15 minutes and
+   * closes the previous local business day once it has any fiscal activity and
+   * is old enough (03:00 local) to be over. Off unless
+   * MYDATA_AUTO_DAILY_CLOSING=true.
+   */
+  @Cron('*/15 * * * *')
+  async sendDueDailyClosings(): Promise<void> {
+    if (!this.isEnabled || this.closing) return;
+    if (this.config.get<string>('MYDATA_AUTO_DAILY_CLOSING') !== 'true') return;
+    this.closing = true;
+    try {
+      const branches = await this.prisma.branch.findMany({
+        where: { isActive: true },
+        select: {
+          id: true,
+          restaurant: { select: { timezone: true } },
+        },
+      });
+      for (const branch of branches) {
+        const tz = branch.restaurant?.timezone ?? 'Europe/Athens';
+        const now = new Date();
+        const localToday = localDate(now, tz);
+        const { minute } = localMinuteAndDay(now, tz);
+        // Before 03:00 local the business day is still running (late dinners,
+        // cleanup); closing it then would split the evening across two days.
+        if (minute < 3 * 60) continue;
+
+        const day = addDaysToDate(localToday, -1);
+        const dayStart = new Date(`${day}T00:00:00.000Z`);
+        const already = await this.prisma.myDataReceipt.findFirst({
+          where: {
+            branchId: branch.id,
+            documentType: 'CLOSING',
+            closingDate: dayStart,
+          },
+          select: { id: true },
+        });
+        if (already) continue;
+
+        // Nothing happened, nothing to close. Avoid filling the queue with
+        // empty closings for branches that were shut that day.
+        const activity = await this.prisma.myDataReceipt.count({
+          where: {
+            branchId: branch.id,
+            documentType: { in: ['SALE', 'REFUND', 'CASH_MOVEMENT'] },
+            cbReceiptMoment: {
+              gte: dayStart,
+              lt: new Date(dayStart.getTime() + 86_400_000),
+            },
+          },
+        });
+        if (activity === 0) continue;
+
+        await this.prisma.myDataReceipt.create({
+          data: {
+            orderId: `CLOSING-AUTO-${branch.id}-${day}`,
+            branchId: branch.id,
+            orderNumber: `CLOSE-${day}-${branch.id.slice(-6)}`,
+            receiptCase: RECEIPT_CASE_DAILY_CLOSING,
+            amounts: '[]',
+            chargeItems: '[]',
+            payItems: '[]',
+            tableArea: null,
+            totalAmount: 0,
+            cbReceiptMoment: new Date(`${day}T23:59:59.000Z`),
+            status: 'PENDING',
+            sandbox: this.isSandbox,
+            documentType: 'CLOSING',
+            closingDate: dayStart,
+          },
+        });
+        this.logger.log(
+          `Queued automatic daily closing for branch ${branch.id}, ${day}`,
+        );
+      }
+    } finally {
+      this.closing = false;
+    }
+  }
+
+  /**
+   * Queues the fiscal monthly closing. fiskaltrust requires the daily closing
+   * for every day of the period before the monthly one; closeMonth() in the
+   * accounting service enforces that order and calls this in the same
+   * transaction as the MonthlyClosing lock row.
+   *
+   * closingDate carries the FIRST day of the month, so the composite unique
+   * key (branch, day, type) holds one monthly closing per month.
+   */
+  async recordMonthlyClosing(
+    tx: Tx,
+    branchId: string,
+    month: string,
+  ): Promise<void> {
+    if (!this.isEnabled) return;
+
+    const monthStart = new Date(`${month}-01T00:00:00.000Z`);
+    const existing = await tx.myDataReceipt.findFirst({
+      where: {
+        branchId,
+        documentType: 'CLOSING',
+        closingDate: monthStart,
+        receiptCase: RECEIPT_CASE_MONTHLY_CLOSING,
+      },
+      select: { id: true },
+    });
+    if (existing) return;
+
+    // cashClosingId stays null: no day-close belongs to a month. The composite
+    // unique key (branchId, closingDate, documentType) is the idempotency guard.
+    await tx.myDataReceipt.create({
+      data: {
+        orderId: `CLOSING-M-${branchId}-${month}`,
+        branchId,
+        orderNumber: `CLOSE-${month}-${branchId.slice(-6)}`,
+        receiptCase: RECEIPT_CASE_MONTHLY_CLOSING,
+        amounts: '[]',
+        chargeItems: '[]',
+        payItems: '[]',
+        tableArea: null,
+        totalAmount: 0,
+        cbReceiptMoment: new Date(Date.UTC(
+          Number(month.slice(0, 4)),
+          Number(month.slice(5, 7)),
+          0, 23, 59, 59,
+        )),
+        status: 'PENDING',
+        sandbox: this.isSandbox,
+        documentType: 'CLOSING',
+        closingDate: monthStart,
+      },
+    });
+  }
+
+  /**
+   * Queues the fiscal yearly closing (fiskaltrust case 2013). Same no-op
+   * semantics as the monthly one in Greece — no myDATA document, but the
+   * receipt journals into the queue's annual report. closeYear() enforces the
+   * day → month → year order and calls this in the same transaction as the
+   * YearlyClosing lock row.
+   *
+   * closingDate carries the FIRST day of the fiscal year window, so the
+   * composite unique key (branch, day, type) holds one yearly closing per
+   * fiscal year.
+   */
+  async recordYearlyClosing(
+    tx: Tx,
+    branchId: string,
+    year: string,
+    fromDate: string,
+  ): Promise<void> {
+    if (!this.isEnabled) return;
+
+    const yearStart = new Date(`${fromDate}T00:00:00.000Z`);
+    const existing = await tx.myDataReceipt.findFirst({
+      where: {
+        branchId,
+        documentType: 'CLOSING',
+        closingDate: yearStart,
+        receiptCase: RECEIPT_CASE_YEARLY_CLOSING,
+      },
+      select: { id: true },
+    });
+    if (existing) return;
+
+    await tx.myDataReceipt.create({
+      data: {
+        orderId: `CLOSING-Y-${branchId}-${year}`,
+        branchId,
+        orderNumber: `CLOSE-${year}-${branchId.slice(-6)}`,
+        receiptCase: RECEIPT_CASE_YEARLY_CLOSING,
+        amounts: '[]',
+        chargeItems: '[]',
+        payItems: '[]',
+        tableArea: null,
+        totalAmount: 0,
+        cbReceiptMoment: new Date(`${fromDate}T00:00:00.000Z`),
+        status: 'PENDING',
+        sandbox: this.isSandbox,
+        documentType: 'CLOSING',
+        closingDate: yearStart,
+      },
+    });
+  }
+
 
   /**
    * Cron-Job: alle 5 Minuten werden pending MyDataReceipts an die
@@ -980,6 +1234,12 @@ export class MyDataService {
 
   // ─── Core: REST-Aufruf an die CloudCashbox SaaS ─────────────────────────────
 
+  /** Is this receipt one of the DailyOperations closing cases (2010-2013)? */
+  private isClosingCase(receiptCase: bigint): boolean {
+    const txcc = Number(receiptCase & 0xffffn);
+    return txcc >= 0x2010 && txcc <= 0x2013;
+  }
+
   /**
    * Übermittelt einen Beleg über die fiskaltrust PosSystem API v2.
    * POST /v2/sign → gibt MARK, UID, QR-Code etc. zurück.
@@ -1000,6 +1260,7 @@ export class MyDataService {
     cbReceiptMoment: Date;
     documentType?: string;
     originalReceiptId?: string | null;
+    closingDate?: Date | null;
   }): Promise<ReceiptMyData> {
     const amounts: FtAmount[] = JSON.parse(receipt.amounts);
 
@@ -1182,6 +1443,31 @@ export class MyDataService {
     const providerSig = findSig(0x011, 'ProviderSignature');
 
     const mark = markSig?.ftSignature ?? '';
+
+    // A closing receipt is a DailyOperations receipt, not a sale. Greece books
+    // it as a no-op: the Middleware journals and chains it and answers with a
+    // normal state, but no myDATA document (and therefore no MARK) exists. Treat
+    // a MARK-less but successful response as the expected outcome here.
+    if (!mark && this.isClosingCase(receipt.receiptCase)) {
+      this.logger.log(
+        `Closing receipt ${receipt.orderNumber} journaled (ftReceiptNumber ${data.ftReceiptJournal?.ftReceiptNumber ?? '?'}); ` +
+          'Greece creates no myDATA document for a closing.',
+      );
+      return {
+        qrCodeUrl: qrSig?.ftSignature ?? '',
+        mark: '',
+        uid: uidSig?.ftSignature ?? '',
+        authenticationCode: authSig?.ftSignature ?? '',
+        uniqueDocumentIdentifier: udiSig?.ftSignature ?? '',
+        receiptNumber: data.ftReceiptJournal?.ftReceiptNumber ?? 0,
+        timestamp:
+          data.ftReceiptJournal?.ftReceiptMoment ?? new Date().toISOString(),
+        hash: data.ftReceiptJournal?.ftReceiptHash ?? '',
+        transmissionFailure: !!failureSig,
+        providerFooter: providerSig?.ftSignatureCaption ?? null,
+        sandbox: this.isSandbox,
+      };
+    }
 
     if (!mark) {
       // The GR documentation states that sandbox queues return the raw myDATA

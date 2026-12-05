@@ -31,3 +31,22 @@ export const cashMovementSchema = z.object({
   clientRequestId: z.string().min(8).max(100).optional(),
 });
 export type CashMovementDto = z.infer<typeof cashMovementSchema>;
+
+// The monthly close locks a calendar month: expenses, cash movements and
+// refunds booked into it are refused afterwards, and the stored snapshot keeps
+// the month's figures identical even when rows underneath are corrected later.
+export const monthlyClosingSchema = z.object({
+  month: z.string().regex(/^\d{4}-\d{2}$/, "Use YYYY-MM"),
+  note: z.string().max(300).optional(),
+});
+export type MonthlyClosingDto = z.infer<typeof monthlyClosingSchema>;
+
+// The yearly close locks a fiscal year (Restaurant.fiscalYearStartMonth picks
+// the boundary, e.g. April-to-March): every month of the window must already
+// be closed, then the frozen snapshot is stored and the year can no longer
+// change underneath itself.
+export const yearlyClosingSchema = z.object({
+  year: z.string().regex(/^\d{4}$/, "Use YYYY"),
+  note: z.string().max(300).optional(),
+});
+export type YearlyClosingDto = z.infer<typeof yearlyClosingSchema>;

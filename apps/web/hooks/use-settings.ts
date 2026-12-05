@@ -16,6 +16,7 @@ export interface RestaurantSettings {
   logoUrl: string | null;
   currency: string;
   timezone: string;
+  fiscalYearStartMonth: number;
   upiVpa: string | null;
   upiPayeeName: string | null;
   loyaltyPointValue: string;

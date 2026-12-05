@@ -13,6 +13,10 @@ import {
   useClosingPreview,
   useCashMovements,
   useClosings,
+  useMonthlyClosings,
+  useMonthlySnapshot,
+  useYearlyClosings,
+  useYearlySnapshot,
   usePhoneTills,
   useExpenses,
   useGst,
@@ -26,12 +30,14 @@ import { cn } from "@/lib/utils";
 import { BalanceSheetTab, BankTab, BudgetsTab } from "@/components/accounting/finance-tabs";
 
 const iso = (d: Date) => d.toISOString().slice(0, 10);
-const TABS = ["expenses", "cash close", "cash movements", "profit & loss", "balance sheet", "budgets", "bank", "gst", "branches"] as const;
+const TABS = ["expenses", "cash close", "cash movements", "month close", "year close", "profit & loss", "balance sheet", "budgets", "bank", "gst", "branches"] as const;
 type Tab = (typeof TABS)[number];
 const TAB_LABEL_KEY: Record<Tab, string> = {
   expenses: "crm.accounting.tab.expenses",
   "cash close": "crm.accounting.tab.cashClose",
   "cash movements": "crm.accounting.tab.cashMovements",
+  "month close": "crm.accounting.tab.monthClose",
+  "year close": "crm.accounting.tab.yearClose",
   "profit & loss": "crm.accounting.tab.profitLoss",
   "balance sheet": "crm.accounting.tab.balanceSheet",
   budgets: "crm.accounting.tab.budgets",
@@ -328,13 +334,26 @@ function CashClose({ branchId }: { branchId: string | null }) {
       <Card className="flex flex-col divide-y divide-border p-2">
         {closings && closings.length > 0 ? (
           closings.map((c) => (
-            <div key={c.id} className="flex items-center justify-between px-4 py-2.5 text-sm">
+            <div key={c.id} className="flex items-center justify-between gap-3 px-4 py-2.5 text-sm">
               <span>{c.businessDate.slice(0, 10)}</span>
               <span className="text-muted-foreground">
                 {t("crm.accounting.close.rowExpected", { amount: formatCurrency(c.expectedCash) })} ·{" "}
                 {t("crm.accounting.close.rowCounted", { amount: formatCurrency(c.countedCash) })} ·{" "}
                 {t("crm.accounting.close.rowVariance", { amount: formatCurrency(c.variance) })}
               </span>
+              {c.fiscal && (
+                <span
+                  title={c.fiscal.error ?? undefined}
+                  className={cn(
+                    "shrink-0 rounded-full px-2 py-0.5 text-xs",
+                    c.fiscal.status === "SUBMITTED" && "bg-success/15 text-success",
+                    c.fiscal.status === "PENDING" && "bg-secondary text-muted-foreground",
+                    (c.fiscal.status === "FAILED" || c.fiscal.status === "CANCELLED") && "bg-destructive/15 text-destructive",
+                  )}
+                >
+                  {t(`crm.accounting.close.fiscal.${c.fiscal.status.toLowerCase()}`)}
+                </span>
+              )}
             </div>
           ))
         ) : (
@@ -379,6 +398,161 @@ function CashClose({ branchId }: { branchId: string | null }) {
           </Card>
         </section>
       )}
+    </div>
+  );
+}
+
+function MonthCloseTab({ branchId }: { branchId: string | null }) {
+  const { t } = useI18n();
+  const errMsg = (e: unknown) => (e instanceof ApiError ? e.message : t("crm.common.somethingWentWrong"));
+  const thisMonth = iso(new Date()).slice(0, 7);
+  const [month, setMonth] = useState(thisMonth);
+  const [note, setNote] = useState("");
+  const { data: closings } = useMonthlyClosings(branchId);
+  const { data: snap } = useMonthlySnapshot(branchId, closings?.some((c) => c.month === month) ? month : null);
+  const { closeMonth } = useAccountingActions(branchId);
+  const { note: status, show, clear } = useStatusNote();
+  const closed = closings?.some((c) => c.month === month) ?? false;
+
+  return (
+    <div className="flex flex-col gap-4">
+      <Card className="flex flex-col gap-3 p-4">
+        <div className="flex flex-wrap items-center gap-3">
+          <Input type="month" className="w-44" value={month} onChange={(e) => setMonth(e.target.value)} />
+          {closed ? (
+            <span className="rounded-full bg-success/15 px-2.5 py-0.5 text-xs text-success">{t("crm.accounting.month.closed")}</span>
+          ) : (
+            <span className="rounded-full bg-secondary px-2.5 py-0.5 text-xs text-muted-foreground">{t("crm.accounting.month.open")}</span>
+          )}
+        </div>
+        <p className="text-xs text-muted-foreground">{t("crm.accounting.month.hint")}</p>
+        {!closed && (
+          <>
+            <Input placeholder={t("crm.accounting.month.notePlaceholder")} value={note} onChange={(e) => setNote(e.target.value)} />
+            <div>
+              <Button
+                disabled={closeMonth.isPending}
+                onClick={() =>
+                  closeMonth.mutate(
+                    { month, note: note || undefined },
+                    { onSuccess: () => { show("success", t("crm.accounting.month.closedMsg", { month })); setNote(""); }, onError: (e) => show("error", errMsg(e)) },
+                  )
+                }
+              >
+                {t("crm.accounting.month.closeMonth")}
+              </Button>
+            </div>
+          </>
+        )}
+        <StatusNote note={status} onClear={clear} />
+      </Card>
+      {snap && (
+        <Card className="p-4">
+          <Row label={t("crm.accounting.pl.collected", { count: snap.orders })} value={formatCurrency(snap.grossCollected)} />
+          <Row label={t("crm.accounting.pl.taxCollected")} value={`− ${formatCurrency(snap.taxCollected)}`} />
+          <Row label={t("crm.accounting.pl.refunds")} value={`− ${formatCurrency(snap.refunds)}`} />
+          <Row strong label={t("crm.accounting.pl.netSales")} value={formatCurrency(snap.netSales)} />
+          {snap.expenses.map((e) => (
+            <Row key={e.category} label={e.category} value={`− ${formatCurrency(e.amount)}`} />
+          ))}
+          <Row label={t("crm.accounting.pl.payroll")} value={`− ${formatCurrency(snap.payrollCost)}`} />
+          <Row strong label={t("crm.accounting.pl.netProfit")} value={formatCurrency(snap.netProfit)} />
+          <Row label={t("crm.accounting.month.cashSales")} value={formatCurrency(snap.cashSales)} />
+          <Row label={t("crm.accounting.month.cashMovements")} value={formatCurrency(snap.cashMovements)} />
+        </Card>
+      )}
+      <Card className="flex flex-col divide-y divide-border p-2">
+        {closings && closings.length > 0 ? (
+          closings.map((c) => (
+            <button key={c.id} type="button" onClick={() => setMonth(c.month)} className="flex items-center justify-between px-4 py-2.5 text-sm hover:bg-secondary/50">
+              <span>{c.month}</span>
+              <span className="text-muted-foreground">
+                {t("crm.accounting.month.rowNetSales", { amount: formatCurrency(c.netSales) })} ·{" "}
+                {t("crm.accounting.month.rowProfit", { amount: formatCurrency(c.netProfit) })}
+              </span>
+            </button>
+          ))
+        ) : (
+          <p className="p-6 text-center text-sm text-muted-foreground">{t("crm.accounting.month.empty")}</p>
+        )}
+      </Card>
+    </div>
+  );
+}
+
+function YearCloseTab({ branchId }: { branchId: string | null }) {
+  const { t } = useI18n();
+  const errMsg = (e: unknown) => (e instanceof ApiError ? e.message : t("crm.common.somethingWentWrong"));
+  const thisYear = iso(new Date()).slice(0, 4);
+  const [year, setYear] = useState(thisYear);
+  const [note, setNote] = useState("");
+  const { data: closings } = useYearlyClosings(branchId);
+  const { data: snap } = useYearlySnapshot(branchId, closings?.some((c) => c.year === year) ? year : null);
+  const { closeYear } = useAccountingActions(branchId);
+  const { note: status, show, clear } = useStatusNote();
+  const closed = closings?.some((c) => c.year === year) ?? false;
+
+  return (
+    <div className="flex flex-col gap-4">
+      <Card className="flex flex-col gap-3 p-4">
+        <div className="flex flex-wrap items-center gap-3">
+          <Input type="number" min={2000} max={2999} className="w-32" value={year} onChange={(e) => setYear(e.target.value)} />
+          {closed ? (
+            <span className="rounded-full bg-success/15 px-2.5 py-0.5 text-xs text-success">{t("crm.accounting.year.closed")}</span>
+          ) : (
+            <span className="rounded-full bg-secondary px-2.5 py-0.5 text-xs text-muted-foreground">{t("crm.accounting.year.open")}</span>
+          )}
+        </div>
+        <p className="text-xs text-muted-foreground">{t("crm.accounting.year.hint")}</p>
+        {!closed && (
+          <>
+            <Input placeholder={t("crm.accounting.month.notePlaceholder")} value={note} onChange={(e) => setNote(e.target.value)} />
+            <div>
+              <Button
+                disabled={closeYear.isPending}
+                onClick={() =>
+                  closeYear.mutate(
+                    { year, note: note || undefined },
+                    { onSuccess: () => { show("success", t("crm.accounting.year.closedMsg", { year })); setNote(""); }, onError: (e) => show("error", errMsg(e)) },
+                  )
+                }
+              >
+                {t("crm.accounting.year.closeYear")}
+              </Button>
+            </div>
+          </>
+        )}
+        <StatusNote note={status} onClear={clear} />
+      </Card>
+      {snap && (
+        <Card className="p-4">
+          <Row label={t("crm.accounting.year.window", { from: snap.windowFrom.slice(0, 10), to: snap.windowTo.slice(0, 10) })} value="" />
+          <Row label={t("crm.accounting.pl.collected", { count: snap.orders })} value={formatCurrency(snap.grossCollected)} />
+          <Row label={t("crm.accounting.pl.taxCollected")} value={`− ${formatCurrency(snap.taxCollected)}`} />
+          <Row label={t("crm.accounting.pl.refunds")} value={`− ${formatCurrency(snap.refunds)}`} />
+          <Row strong label={t("crm.accounting.pl.netSales")} value={formatCurrency(snap.netSales)} />
+          {snap.expenses.map((e) => (
+            <Row key={e.category} label={e.category} value={`− ${formatCurrency(e.amount)}`} />
+          ))}
+          <Row label={t("crm.accounting.pl.payroll")} value={`− ${formatCurrency(snap.payrollCost)}`} />
+          <Row strong label={t("crm.accounting.pl.netProfit")} value={formatCurrency(snap.netProfit)} />
+        </Card>
+      )}
+      <Card className="flex flex-col divide-y divide-border p-2">
+        {closings && closings.length > 0 ? (
+          closings.map((c) => (
+            <button key={c.id} type="button" onClick={() => setYear(c.year)} className="flex items-center justify-between px-4 py-2.5 text-sm hover:bg-secondary/50">
+              <span>{c.year}</span>
+              <span className="text-muted-foreground">
+                {t("crm.accounting.month.rowNetSales", { amount: formatCurrency(c.netSales) })} ·{" "}
+                {t("crm.accounting.month.rowProfit", { amount: formatCurrency(c.netProfit) })}
+              </span>
+            </button>
+          ))
+        ) : (
+          <p className="p-6 text-center text-sm text-muted-foreground">{t("crm.accounting.year.empty")}</p>
+        )}
+      </Card>
     </div>
   );
 }
@@ -510,6 +684,8 @@ export default function AccountingPage() {
       {tab === "expenses" && <Expenses branchId={branchId} />}
       {tab === "cash close" && <CashClose branchId={branchId} />}
       {tab === "cash movements" && <CashMovements branchId={branchId} />}
+      {tab === "month close" && <MonthCloseTab branchId={branchId} />}
+      {tab === "year close" && <YearCloseTab branchId={branchId} />}
       {tab === "profit & loss" && <ProfitLossTab branchId={branchId} />}
       {tab === "balance sheet" && <BalanceSheetTab branchId={branchId} />}
       {tab === "budgets" && <BudgetsTab branchId={branchId} />}

@@ -5,6 +5,7 @@ const svc = () =>
   new OrdersService(
     {} as never,
     {} as never,
+    { assertDayOpen: jest.fn(), assertInstantOpen: jest.fn() } as never,
     {} as never,
     {} as never,
     {} as never,

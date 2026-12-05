@@ -3,6 +3,7 @@ import {
   Controller,
   Delete,
   Get,
+  NotFoundException,
   Param,
   Post,
   Query,
@@ -13,9 +14,13 @@ import {
   cashClosingSchema,
   cashMovementSchema,
   expenseSchema,
+  monthlyClosingSchema,
+  yearlyClosingSchema,
   type CashClosingDto,
   type CashMovementDto,
   type ExpenseDto,
+  type MonthlyClosingDto,
+  type YearlyClosingDto,
   type SessionUser,
 } from '@nodedr-restaurant/types';
 import { Auth } from '../../common/decorators/auth.decorator';
@@ -97,7 +102,7 @@ export class AccountingController {
     @Query('branchId') branchId: string,
   ) {
     await this.access(u, branchId);
-    return this.accounting.listClosings(branchId);
+    return this.accounting.listClosingsWithFiscal(branchId);
   }
 
   @Auth('accounting.manage')
@@ -160,6 +165,47 @@ export class AccountingController {
   ) {
     await this.access(u, branchId);
     return this.accounting.gstReport(branchId, from, to);
+  }
+
+  @Auth('accounting.manage')
+  @AuditAction('month.closed', 'MonthlyClosing')
+  @Post('monthly-closing')
+  @UsePipes(new ZodValidationPipe(monthlyClosingSchema))
+  async closeMonth(
+    @CurrentUser() u: SessionUser,
+    @Query('branchId') branchId: string,
+    @Body() body: MonthlyClosingDto,
+  ) {
+    await this.access(u, branchId);
+    return this.accounting.closeMonth(
+      branchId,
+      u.id,
+      body.month,
+      body.note,
+    );
+  }
+
+  @Auth('accounting.manage')
+  @Get('monthly-closing')
+  async monthlyClosings(
+    @CurrentUser() u: SessionUser,
+    @Query('branchId') branchId: string,
+  ) {
+    await this.access(u, branchId);
+    return this.accounting.listMonthlyClosings(branchId);
+  }
+
+  @Auth('accounting.manage')
+  @Get('monthly-closing/snapshot')
+  async monthlySnapshot(
+    @CurrentUser() u: SessionUser,
+    @Query('branchId') branchId: string,
+    @Query('month') month: string,
+  ) {
+    await this.access(u, branchId);
+    const snap = await this.accounting.monthlySnapshot(branchId, month);
+    if (!snap) throw new NotFoundException('Month is not closed');
+    return snap;
   }
 
   @Auth('accounting.manage')

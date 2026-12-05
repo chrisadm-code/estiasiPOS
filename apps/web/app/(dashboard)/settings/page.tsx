@@ -175,6 +175,9 @@ function GeneralSettingsForm({
   const [logoUrl, setLogoUrl] = useState<string | null>(restaurant.logoUrl);
   const [currency, setCurrency] = useState(restaurant.currency);
   const [timezone, setTimezone] = useState(restaurant.timezone);
+  const [fiscalYearStart, setFiscalYearStart] = useState(
+    String(restaurant.fiscalYearStartMonth ?? 1),
+  );
   const [upiVpa, setUpiVpa] = useState(restaurant.upiVpa ?? "");
   const [upiPayeeName, setUpiPayeeName] = useState(restaurant.upiPayeeName ?? "");
   const [loyaltyPointValue, setLoyaltyPointValue] = useState(restaurant.loyaltyPointValue);
@@ -220,6 +223,7 @@ function GeneralSettingsForm({
         logoUrl,
         currency,
         timezone,
+        fiscalYearStartMonth: Math.min(Math.max(Number(fiscalYearStart) || 1, 1), 12),
         upiVpa: upiVpa.trim() || null,
         upiPayeeName: upiPayeeName.trim() || null,
         loyaltyPointValue: Number(loyaltyPointValue) || 0,
@@ -359,6 +363,18 @@ function GeneralSettingsForm({
               <Label htmlFor="r-timezone">{t("set.timezone")}</Label>
               <Input id="r-timezone" value={timezone} onChange={(e) => setTimezone(e.target.value)} required />
             </div>
+          </div>
+          <div className="flex flex-col gap-2">
+            <Label htmlFor="r-fiscal-year">{t("set.fiscalYearStartMonth")}</Label>
+            <Input
+              id="r-fiscal-year"
+              type="number"
+              min={1}
+              max={12}
+              value={fiscalYearStart}
+              onChange={(e) => setFiscalYearStart(e.target.value)}
+            />
+            <p className="text-xs text-muted-foreground">{t("set.fiscalYearHint")}</p>
           </div>
 
           <div className="flex flex-col gap-2 border-t border-border pt-4">

@@ -155,6 +155,7 @@ function build(opts: { zones?: boolean } = {}) {
   const ordersService = new OrdersService(
     prisma,
     { emitToBranch: jest.fn() } as never,
+    { assertDayOpen: jest.fn(), assertInstantOpen: jest.fn() } as never,
     {} as never,
     {} as never,
     {} as never,

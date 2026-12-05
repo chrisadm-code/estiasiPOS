@@ -896,3 +896,160 @@ describe('MyDataService.recordCashMovement', () => {
     expect(create).not.toHaveBeenCalled();
   });
 });
+
+// The daily closing is a fiskaltrust DailyOperations receipt (ftReceiptCase
+// ...2011). Greece accepts it as a no-op — no myDATA document, no MARK — but the
+// Middleware still journals and chains it, and fiskaltrust expects the POS to
+// send one for every business day. These tests pin that contract.
+describe('MyDataService fiscal daily closing', () => {
+  const originalFetch = global.fetch;
+  afterEach(() => {
+    global.fetch = originalFetch;
+  });
+
+  const RECEIPT_CASE_DAILY_CLOSING = COUNTRY_GR | 0x0000200000002011n;
+
+  it('queues a CLOSING receipt inside the closing transaction', async () => {
+    const { svc } = build();
+    const { tx, create } = txWith({});
+
+    await svc.recordDailyClosing(tx, 'b1', 'cc1', '2026-12-04');
+
+    expect(create).toHaveBeenCalledTimes(1);
+    const data = create.mock.calls[0][0].data;
+    expect(data.documentType).toBe('CLOSING');
+    expect(data.cashClosingId).toBe('cc1');
+    expect(data.receiptCase).toBe(RECEIPT_CASE_DAILY_CLOSING);
+    expect(data.status).toBe('PENDING');
+    expect(data.sandbox).toBe(true);
+    // A closing sells nothing: charge and pay blocks are empty arrays.
+    expect(data.chargeItems).toBe('[]');
+    expect(data.payItems).toBe('[]');
+    expect(data.totalAmount).toBe(0);
+    expect(data.closingDate.toISOString()).toBe('2026-12-04T00:00:00.000Z');
+  });
+
+  it('is idempotent per cash closing — a second call queues nothing', async () => {
+    const { svc } = build();
+    const create = jest.fn().mockResolvedValue({});
+    const findFirst = jest.fn().mockResolvedValueOnce({ id: 'already' });
+    const tx = { myDataReceipt: { create, findFirst } } as never;
+
+    await svc.recordDailyClosing(tx, 'b1', 'cc1', '2026-12-04');
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  it('treats a MARK-less closing response as success, not a failure', async () => {
+    const { svc, prisma } = build();
+    prisma.myDataReceipt.findMany.mockResolvedValue([
+      {
+        id: 'r-close',
+        orderId: 'CLOSING-cc1',
+        orderNumber: 'CLOSE-2026-12-04',
+        receiptCase: RECEIPT_CASE_DAILY_CLOSING,
+        amounts: '[]',
+        chargeItems: '[]',
+        payItems: '[]',
+        tableArea: null,
+        totalAmount: 0,
+        cbReceiptMoment: new Date('2026-12-04T23:59:59Z'),
+        documentType: 'CLOSING',
+        retryCount: 0,
+      },
+    ]);
+    // A closing response carries no invoiceMark signature — only the journal.
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: true,
+      text: async () =>
+        JSON.stringify({
+          ftSignatures: [],
+          ftReceiptJournal: {
+            ftReceiptNumber: 42,
+            ftReceiptMoment: '2026-12-04T23:59:59Z',
+            ftReceiptHash: 'hash-close',
+          },
+          ftState: '5211964425855070208',
+        }),
+    });
+
+    await svc.sendPending();
+
+    expect(prisma.myDataReceipt.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: 'r-close' },
+        data: expect.objectContaining({
+          status: 'SUBMITTED',
+          ftReceiptNumber: 42,
+          mark: '',
+        }),
+      }),
+    );
+  });
+
+  it('still fails a sale receipt that comes back without a MARK', async () => {
+    const { svc, prisma } = build();
+    prisma.myDataReceipt.findMany.mockResolvedValue([
+      {
+        id: 'r-sale',
+        orderNumber: 'ORD-9',
+        receiptCase: RECEIPT_CASE_POS_RECEIPT,
+        amounts: '[]',
+        chargeItems: '[]',
+        payItems: '[]',
+        tableArea: null,
+        totalAmount: 10,
+        cbReceiptMoment: new Date('2026-12-04T10:00:00Z'),
+        documentType: 'SALE',
+        retryCount: 0,
+      },
+    ]);
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: true,
+      text: async () =>
+        JSON.stringify({ ftSignatures: [], ftReceiptJournal: null }),
+    });
+
+    await svc.sendPending();
+
+    expect(prisma.myDataReceipt.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: 'r-sale' },
+        data: expect.objectContaining({ retryCount: 1 }),
+      }),
+    );
+    expect(
+      prisma.myDataReceipt.update.mock.calls[0][0].data.status,
+    ).toBeUndefined();
+  });
+
+  it('the automatic backstop stays off unless explicitly enabled', async () => {
+    const { svc, prisma } = build();
+    // The build() stub has no branch delegate: reaching it would throw.
+    await svc.sendDueDailyClosings();
+    expect((prisma as unknown as { branch?: unknown }).branch).toBeUndefined();
+  });
+
+  it('the automatic backstop skips a branch that already has a closing', async () => {
+    const prisma: any = {
+      branch: {
+        findMany: jest.fn().mockResolvedValue([
+          { id: 'b1', restaurant: { timezone: 'Europe/Athens' } },
+        ]),
+      },
+      myDataReceipt: {
+        findFirst: jest.fn().mockResolvedValue({ id: 'exists' }),
+        count: jest.fn().mockResolvedValue(3),
+        create: jest.fn(),
+      },
+    };
+    const svc = new MyDataService(
+      prisma,
+      config({ MYDATA_AUTO_DAILY_CLOSING: 'true' }) as never,
+      { record: jest.fn() } as never,
+    );
+
+    await svc.sendDueDailyClosings();
+
+    expect(prisma.myDataReceipt.create).not.toHaveBeenCalled();
+  });
+});

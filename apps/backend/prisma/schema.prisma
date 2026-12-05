@@ -93,6 +93,12 @@ model Restaurant {
   maxManualDiscountPercent Decimal @default(100) @db.Decimal(5, 2)
   requireDiscountReason    Boolean @default(false)
 
+  // Fiscal year start for the yearly close: 1-12 = January-December.
+  // Month 4 = April (India/company year), 7 = July, 10 = October (US fiscal),
+  // 1 keeps the plain calendar year. The yearly closing and the year lock
+  // follow this boundary instead of assuming January.
+  fiscalYearStartMonth Int @default(1)
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -124,6 +130,8 @@ model Branch {
   bankTransactions  BankTransaction[]
   reportSchedules   ReportSchedule[]
   cashClosings      CashClosing[]
+  monthlyClosings   MonthlyClosing[]
+  yearlyClosings    YearlyClosing[]
   cashMovements     CashMovement[]
   coupons           Coupon[]
   promotions        Promotion[]
@@ -373,6 +381,8 @@ model User {
   payrollLines            PayrollLine[]
   expensesCreated         Expense[]
   cashMovementsCreated     CashMovement[] @relation("CashMovementCreatedBy")
+  monthlyClosingsClosed    MonthlyClosing[] @relation("MonthlyClosingClosedBy")
+  yearlyClosingsClosed     YearlyClosing[]  @relation("YearlyClosingClosedBy")
 
   purchaseRequestsRequested PurchaseRequest[]   @relation("PurchaseRequestRequestedBy")
   purchaseRequestsApproved  PurchaseRequest[]   @relation("PurchaseRequestApprovedBy")
@@ -2557,6 +2567,75 @@ model Budget {
   @@map("budgets")
 }
 
+// The monthly close. Writing this row locks the month: expenses, cash
+// movements and refunds booked into it are refused afterwards, and the frozen
+// figures (snapshot) keep the month's numbers identical even when the rows
+// underneath are corrected later, e.g. a late stock adjustment. One lock per
+// branch and month; the snapshot is written once by whoever closes.
+model MonthlyClosing {
+  id       String @id @default(cuid())
+  branchId String
+  branch   Branch @relation(fields: [branchId], references: [id], onDelete: Cascade)
+
+  month String // "YYYY-MM" — the closed calendar month, in branch-local dates
+
+  // Frozen P&L figures at close time (same aggregation as profitAndLoss).
+  snapshotOrders       Int
+  snapshotGross        Decimal @db.Decimal(12, 2)
+  snapshotTax          Decimal @db.Decimal(12, 2)
+  snapshotRefunds      Decimal @db.Decimal(12, 2)
+  snapshotNetSales     Decimal @db.Decimal(12, 2)
+  snapshotExpenses     Decimal @db.Decimal(12, 2)
+  snapshotPayroll      Decimal @db.Decimal(12, 2)
+  snapshotNetProfit    Decimal @db.Decimal(12, 2)
+  // Expense total split by category — "[{category, amount}]".
+  snapshotExpenseLines String
+  // Cash figures at close time, same totals the day-close rows sum to.
+  snapshotCashSales    Decimal @default(0) @db.Decimal(12, 2)
+  snapshotCashMovements Decimal @default(0) @db.Decimal(12, 2)
+  closedById String
+  closedBy   User    @relation("MonthlyClosingClosedBy", fields: [closedById], references: [id])
+  closedAt   DateTime @default(now())
+  note       String?
+
+  @@unique([branchId, month])
+  @@map("monthly_closings")
+}
+
+model YearlyClosing {
+  id       String @id @default(cuid())
+  branchId String
+  branch   Branch @relation(fields: [branchId], references: [id], onDelete: Cascade)
+
+  // "YYYY" — the fiscal year is identified by the calendar year of its start;
+  // with fiscalYearStartMonth=1 a year equals the calendar year.
+  year String // "YYYY"
+
+  // Frozen full-fiscal-year figures (sum of the P&L over the year window).
+  snapshotOrders       Int
+  snapshotGross        Decimal @db.Decimal(12, 2)
+  snapshotTax          Decimal @db.Decimal(12, 2)
+  snapshotRefunds      Decimal @db.Decimal(12, 2)
+  snapshotNetSales     Decimal @db.Decimal(12, 2)
+  snapshotExpenses     Decimal @db.Decimal(12, 2)
+  snapshotPayroll      Decimal @db.Decimal(12, 2)
+  snapshotNetProfit    Decimal @db.Decimal(12, 2)
+  snapshotExpenseLines String // "[{category, amount}]"
+  snapshotCashSales     Decimal @default(0) @db.Decimal(12, 2)
+  snapshotCashMovements Decimal @default(0) @db.Decimal(12, 2)
+  closedById String
+  closedBy   User    @relation("YearlyClosingClosedBy", fields: [closedById], references: [id])
+  closedAt   DateTime @default(now())
+  note       String?
+  // The explicit window that was closed, so the report can re-derive it even
+  // if the restaurant later changes fiscalYearStartMonth.
+  windowFrom DateTime @db.Date
+  windowTo   DateTime @db.Date
+
+  @@unique([branchId, year])
+  @@map("yearly_closings")
+}
+
 enum BankTxStatus {
   UNMATCHED
   MATCHED
@@ -2626,6 +2705,7 @@ enum ReportFrequency {
   DAILY
   WEEKLY
   MONTHLY
+  YEARLY
 }
 
 // Emails a report (CSV, XLSX or PDF attached) on a schedule through the
@@ -3835,6 +3915,16 @@ model MyDataReceipt {
   // Set on a CASH_MOVEMENT row: which CashMovement caused it. Also the
   // idempotency key, so a replayed offline movement cannot fiscalise twice.
   cashMovementId String?  @unique
+  // Set on a CLOSING row: which CashClosing (daily closing) caused it. The
+  // unique index is the idempotency key, so one closed day can never queue two
+  // fiscal closing receipts. The closing is a fiskaltrust DailyOperations
+  // receipt: Greece books it as a no-op (no myDATA document), but the
+  // Middleware still journals and chains it.
+  cashClosingId String?  @unique
+  // Set on a CLOSING row: the business day the closing belongs to. Part of a
+  // composite unique key, so an automatic daily closing and one triggered by
+  // the cash close can never both exist for the same branch and day.
+  closingDate DateTime? @db.Date
   // Retry tracking (sendPending increments on failure, moves to FAILED after MAX_RETRIES)
   retryCount        Int      @default(0)
   lastError         String?
@@ -3843,6 +3933,10 @@ model MyDataReceipt {
   @@index([branchId, status])
   @@index([orderId, createdAt])
   @@index([createdAt])
+  // Postgres treats NULLs as distinct, so sale/refund/movement rows (all with
+  // closingDate NULL) stay unconstrained while one closing per branch, day and
+  // document type is enforced.
+  @@unique([branchId, closingDate, documentType])
 }
 enum MyDataReceiptStatus {
   PENDING     // Created, not yet sent to CloudCashbox SaaS
@@ -3860,4 +3954,9 @@ enum MyDataDocumentType {
   // myDATA does not see it as revenue, but the Middleware journals it so the
   // drawer stays traceable.
   CASH_MOVEMENT
+  // fiskaltrust DailyOperations closing (...2011 daily, ...2012 monthly,
+  // ...2013 yearly). Greece accepts it as a no-op and creates no myDATA
+  // document; the row records that the closing reached the queue and was
+  // journaled, which is what fiskaltrust requires from the POS.
+  CLOSING
 }

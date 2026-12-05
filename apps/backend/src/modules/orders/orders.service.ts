@@ -51,6 +51,7 @@ import {
 import { ReferralsService } from '../referrals/referrals.service';
 import { VerifactuService } from '../verifactu/verifactu.service';
 import { MyDataService } from '../mydata/mydata.service';
+import { MonthlyLockService } from '../accounting/monthly-lock.service';
 import { fromMinor } from '../../payment-gateways/money';
 
 const KOT_FORWARD_STATUSES = [
@@ -67,6 +68,8 @@ export class OrdersService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly realtime: RealtimeGateway,
+    /** Refuses refunds booked into a already-closed month. */
+    private readonly monthlyLock: MonthlyLockService,
     private readonly giftCards: GiftCardsService,
     private readonly inventory: InventoryService,
     private readonly audit: AuditService,
@@ -2166,6 +2169,14 @@ export class OrdersService {
     if (order.status !== 'PAID') {
       throw new BadRequestException('Only a paid order can be refunded');
     }
+    // A closed month is frozen: the snapshot promised those figures, so money
+    // may not leave after the lock — correction runs through the next month.
+    // The month follows the bill's business date in the restaurant's own
+    // calendar, resolved by the lock service.
+    await this.monthlyLock.assertInstantOpen(
+      branchId,
+      order.billedAt ?? order.createdAt,
+    );
 
     const refund = await this.prisma.$transaction(async (tx) => {
       // Row lock: bumping the order row here (rather than only reading it)

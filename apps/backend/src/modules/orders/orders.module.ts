@@ -9,6 +9,8 @@ import { MarketingModule } from '../marketing/marketing.module';
 import { ReferralsModule } from '../referrals/referrals.module';
 import { VerifactuModule } from '../verifactu/verifactu.module';
 import { MyDataModule } from '../mydata/mydata.module';
+import { MonthlyLockModule } from '../accounting/monthly-lock.module';
+import { AccountingModule } from '../accounting/accounting.module';
 import { KotPrintService } from './kot-print.service';
 import { OrdersController } from './orders.controller';
 import { OrdersDuesService } from './orders-dues.service';
@@ -24,6 +26,9 @@ import { ScheduledOrdersService } from './scheduled-orders.service';
     MarketingModule,
     VerifactuModule,
     MyDataModule,
+    // The refund path must refuse bookings into a month that is already
+    // closed; the monthly lock lives in the accounting module.
+    MonthlyLockModule,
     ReferralsModule,
     BillShareModule,
   ],

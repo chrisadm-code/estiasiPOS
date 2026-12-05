@@ -8,6 +8,7 @@ import { Prisma } from '@prisma/client';
 import type { SessionUser } from '@nodedr-restaurant/types';
 import { PrismaService } from '../prisma/prisma.service';
 import { OrdersService } from '../modules/orders/orders.service';
+import { MonthlyLockService } from '../modules/accounting/monthly-lock.service';
 import type {
   PhoneCollectionDto,
   PhoneExpenseDto,
@@ -28,6 +29,7 @@ export class StandaloneBooksService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly orders: OrdersService,
+    private readonly monthlyLock: MonthlyLockService,
   ) {}
 
   /** The server order made from a phone sale, or a clear message when the server does not have that sale. */

@@ -35,6 +35,13 @@ export interface ClosingRow {
   countedCash: string;
   variance: string;
   note: string | null;
+  // State of the fiskaltrust daily-closing receipt queued with this count.
+  // null = no fiscal integration (Greece off) when the day was closed.
+  fiscal: {
+    status: "PENDING" | "SUBMITTED" | "FAILED" | "CANCELLED";
+    receiptNumber: number | null;
+    error: string | null;
+  } | null;
 }
 export interface ProfitLoss {
   orders: number;
@@ -61,6 +68,35 @@ export interface BranchRow {
   openOrders: number;
   lowStockItems: number;
   inventoryValue: number;
+}
+
+export interface MonthlyClosingRow {
+  id: string;
+  month: string;
+  orders: number;
+  netSales: string;
+  netProfit: string;
+  cashSales: string;
+  cashMovements: string;
+  closedAt: string;
+  note: string | null;
+}
+
+export interface MonthlySnapshot {
+  month: string;
+  closedAt: string;
+  note: string | null;
+  orders: number;
+  grossCollected: number;
+  taxCollected: number;
+  refunds: number;
+  netSales: number;
+  expenses: { category: string; amount: number }[];
+  totalExpenses: number;
+  payrollCost: number;
+  netProfit: number;
+  cashSales: number;
+  cashMovements: number;
 }
 
 const q = (b: string | null) => `branchId=${b}`;
@@ -137,6 +173,69 @@ export function useCashMovements(branchId: string | null, from: string, to: stri
   });
 }
 
+export interface YearlyClosingRow {
+  id: string;
+  year: string;
+  orders: number;
+  netSales: string;
+  netProfit: string;
+  closedAt: string;
+  windowFrom: string;
+  windowTo: string;
+  note: string | null;
+}
+
+export interface YearlySnapshot {
+  year: string;
+  windowFrom: string;
+  windowTo: string;
+  closedAt: string;
+  note: string | null;
+  orders: number;
+  grossCollected: number;
+  taxCollected: number;
+  refunds: number;
+  netSales: number;
+  expenses: { category: string; amount: number }[];
+  totalExpenses: number;
+  payrollCost: number;
+  netProfit: number;
+  cashSales: number;
+  cashMovements: number;
+}
+
+export function useMonthlyClosings(branchId: string | null) {
+  return useQuery({
+    queryKey: ["acct", "monthly", branchId],
+    queryFn: () => api.get<MonthlyClosingRow[]>(`/accounting/monthly-closing?${q(branchId)}`),
+    enabled: !!branchId,
+  });
+}
+
+export function useMonthlySnapshot(branchId: string | null, month: string | null) {
+  return useQuery({
+    queryKey: ["acct", "monthly-snap", branchId, month],
+    queryFn: () => api.get<MonthlySnapshot>(`/accounting/monthly-closing/snapshot?${q(branchId)}&month=${month}`),
+    enabled: !!branchId && !!month,
+  });
+}
+
+export function useYearlyClosings(branchId: string | null) {
+  return useQuery({
+    queryKey: ["acct", "yearly", branchId],
+    queryFn: () => api.get<YearlyClosingRow[]>(`/accounting/yearly-closing?${q(branchId)}`),
+    enabled: !!branchId,
+  });
+}
+
+export function useYearlySnapshot(branchId: string | null, year: string | null) {
+  return useQuery({
+    queryKey: ["acct", "yearly-snap", branchId, year],
+    queryFn: () => api.get<YearlySnapshot>(`/accounting/yearly-closing/snapshot?${q(branchId)}&year=${year}`),
+    enabled: !!branchId && !!year,
+  });
+}
+
 export function useAccountingActions(branchId: string | null) {
   const qc = useQueryClient();
   const done = () => qc.invalidateQueries({ queryKey: ["acct"] });
@@ -158,6 +257,16 @@ export function useAccountingActions(branchId: string | null) {
     closeDay: useMutation({
       mutationFn: (dto: { businessDate: string; openingFloat: number; countedCash: number; note?: string }) =>
         api.post(`/accounting/closing?${q(branchId)}`, dto),
+      onSuccess: done,
+    }),
+    closeMonth: useMutation({
+      mutationFn: (dto: { month: string; note?: string }) =>
+        api.post(`/accounting/monthly-closing?${q(branchId)}`, dto),
+      onSuccess: done,
+    }),
+    closeYear: useMutation({
+      mutationFn: (dto: { year: string; note?: string }) =>
+        api.post(`/accounting/yearly-closing?${q(branchId)}`, dto),
       onSuccess: done,
     }),
   };
