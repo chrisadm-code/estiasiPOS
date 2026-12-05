@@ -4199,5 +4199,22 @@
   "tables.waitlistLoading": "Φόρτωση…",
   "tables.waitlistTitle": "Λίστα αναμονής",
   "tables.wantsTheBill": "ζητά τον λογαριασμό",
-  "tables.yesDelete": "Ναι, διαγραφή"
+  "tables.yesDelete": "Ναι, διαγραφή",
+  "crm.accounting.tab.cashMovements": "Κινήσεις μετρητών",
+  "crm.accounting.cm.title": "Κινήσεις μετρητών (χωρίς πώληση)",
+  "crm.accounting.cm.subtitle": "Χρήματα που μετακινούνται από το ταμείο χωρίς πώληση: αναπλήρωση ρέστα, μετρητά στην τράπεζα ή στον χρηματοθύλακα, αναλήψεις ιδιοκτήτη, φιλοδωρήματα. Κάθε κίνηση καταχωρείται ως αποδεικτικό μεταφοράς πληρωμής.",
+  "crm.accounting.cm.date": "Ημερομηνία",
+  "crm.accounting.cm.directionIn": "Στο ταμείο",
+  "crm.accounting.cm.directionOut": "Από το ταμείο",
+  "crm.accounting.cm.amountPlaceholder": "Ποσό",
+  "crm.accounting.cm.reasonPlaceholder": "Αιτία (π.χ. αναπλήρωση ρέστα, κατάθεση στην τράπεζα)",
+  "crm.accounting.cm.notePlaceholder": "Σημείωση (προαιρετικό)",
+  "crm.accounting.cm.add": "Καταχώρηση κίνησης",
+  "crm.accounting.cm.added": "Η κίνηση καταχωρήθηκε",
+  "crm.accounting.cm.empty": "Δεν υπάρχουν κινήσεις μετρητών σε αυτή την περίοδο.",
+  "crm.accounting.cm.colDay": "Ημέρα",
+  "crm.accounting.cm.colReason": "Αιτία",
+  "crm.accounting.cm.colDirection": "Κατεύθυνση",
+  "crm.accounting.cm.colAmount": "Ποσό",
+  "crm.accounting.cm.closedDayError": "Αυτή η ημέρα έχει ήδη κλείσει — ο μετρητικός έλεγχος δεν δέχεται πλέον κινήσεις."
 }

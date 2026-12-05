@@ -37,5 +37,22 @@
   "order.items": "articles",
   "order.couldNotPlace": "Impossible de passer la commande — demandez de l'aide à un membre du personnel.",
   "order.pricesIncludeTax": "Les prix incluent les taxes. Le personnel confirmera votre commande sous peu.",
-  "nav.myDeliveries": "Mes livraisons"
+  "nav.myDeliveries": "Mes livraisons",
+  "crm.accounting.tab.cashMovements": "Mouvements d’espèces",
+  "crm.accounting.cm.title": "Mouvements d’espèces (sans vente)",
+  "crm.accounting.cm.subtitle": "Argent déplacé dans la caisse sans vente : complément de monnaie, espèces au coffre ou à la banque, retraits du propriétaire, pourboires sortis. Chaque mouvement est fiscalisé comme un reçu de transfert de paiement.",
+  "crm.accounting.cm.date": "Date",
+  "crm.accounting.cm.directionIn": "Dans la caisse",
+  "crm.accounting.cm.directionOut": "Hors de la caisse",
+  "crm.accounting.cm.amountPlaceholder": "Montant",
+  "crm.accounting.cm.reasonPlaceholder": "Motif (p. ex. complément de monnaie, espèces au coffre)",
+  "crm.accounting.cm.notePlaceholder": "Note (facultatif)",
+  "crm.accounting.cm.add": "Enregistrer le mouvement",
+  "crm.accounting.cm.added": "Mouvement enregistré",
+  "crm.accounting.cm.empty": "Aucun mouvement d’espèces sur cette période.",
+  "crm.accounting.cm.colDay": "Jour",
+  "crm.accounting.cm.colReason": "Motif",
+  "crm.accounting.cm.colDirection": "Sens",
+  "crm.accounting.cm.colAmount": "Montant",
+  "crm.accounting.cm.closedDayError": "Cette journée est déjà clôturée : le comptage n’accepte plus de mouvements."
 }

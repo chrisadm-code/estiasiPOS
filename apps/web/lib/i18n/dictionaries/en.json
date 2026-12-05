@@ -4199,5 +4199,22 @@
   "tables.waitlistLoading": "Loading…",
   "tables.waitlistTitle": "Waitlist",
   "tables.wantsTheBill": "wants the bill",
-  "tables.yesDelete": "Yes, delete"
+  "tables.yesDelete": "Yes, delete",
+  "crm.accounting.tab.cashMovements": "Cash movements",
+  "crm.accounting.cm.title": "Cash movements (no sale)",
+  "crm.accounting.cm.subtitle": "Money moved through the drawer without a sale: float top-ups, cash to the safe or bank, owner withdrawals, tips taken out. Each movement is fiscalised as a payment-transfer receipt.",
+  "crm.accounting.cm.date": "Date",
+  "crm.accounting.cm.directionIn": "Into drawer",
+  "crm.accounting.cm.directionOut": "Out of drawer",
+  "crm.accounting.cm.amountPlaceholder": "Amount",
+  "crm.accounting.cm.reasonPlaceholder": "Reason (e.g. float top-up, cash to safe)",
+  "crm.accounting.cm.notePlaceholder": "Note (optional)",
+  "crm.accounting.cm.add": "Record movement",
+  "crm.accounting.cm.added": "Cash movement recorded",
+  "crm.accounting.cm.empty": "No cash movements in this period.",
+  "crm.accounting.cm.colDay": "Day",
+  "crm.accounting.cm.colReason": "Reason",
+  "crm.accounting.cm.colDirection": "Direction",
+  "crm.accounting.cm.colAmount": "Amount",
+  "crm.accounting.cm.closedDayError": "That day is already closed — its cash count no longer accepts movements."
 }

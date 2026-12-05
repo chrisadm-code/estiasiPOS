@@ -11,6 +11,7 @@ import {
   useAccountingActions,
   useBranchOverview,
   useClosingPreview,
+  useCashMovements,
   useClosings,
   usePhoneTills,
   useExpenses,
@@ -25,11 +26,12 @@ import { cn } from "@/lib/utils";
 import { BalanceSheetTab, BankTab, BudgetsTab } from "@/components/accounting/finance-tabs";
 
 const iso = (d: Date) => d.toISOString().slice(0, 10);
-const TABS = ["expenses", "cash close", "profit & loss", "balance sheet", "budgets", "bank", "gst", "branches"] as const;
+const TABS = ["expenses", "cash close", "cash movements", "profit & loss", "balance sheet", "budgets", "bank", "gst", "branches"] as const;
 type Tab = (typeof TABS)[number];
 const TAB_LABEL_KEY: Record<Tab, string> = {
   expenses: "crm.accounting.tab.expenses",
   "cash close": "crm.accounting.tab.cashClose",
+  "cash movements": "crm.accounting.tab.cashMovements",
   "profit & loss": "crm.accounting.tab.profitLoss",
   "balance sheet": "crm.accounting.tab.balanceSheet",
   budgets: "crm.accounting.tab.budgets",
@@ -139,6 +141,127 @@ function Expenses({ branchId }: { branchId: string | null }) {
           </>
         ) : (
           <p className="p-6 text-center text-sm text-muted-foreground">{t("crm.accounting.expenses.empty")}</p>
+        )}
+      </Card>
+    </div>
+  );
+}
+
+function CashMovements({ branchId }: { branchId: string | null }) {
+  const { t } = useI18n();
+  const errMsg = (e: unknown) => (e instanceof ApiError ? e.message : t("crm.common.somethingWentWrong"));
+  const [range, setRange] = useState(monthRange);
+  const { data, isLoading } = useCashMovements(branchId, range.from, range.to);
+  const { addCashMovement } = useAccountingActions(branchId);
+  const [f, setF] = useState({
+    occurredOn: iso(new Date()),
+    direction: "OUT" as "IN" | "OUT",
+    amount: "",
+    reason: "",
+    note: "",
+  });
+  const { note: status, show, clear } = useStatusNote();
+
+  const submit = (e?: { preventDefault: () => void }) => {
+    e?.preventDefault();
+    const amount = Number(f.amount);
+    if (!f.reason.trim() || !Number.isFinite(amount) || amount <= 0) return;
+    addCashMovement.mutate(
+      {
+        occurredOn: f.occurredOn,
+        direction: f.direction,
+        amount,
+        reason: f.reason.trim(),
+        note: f.note || undefined,
+      },
+      {
+        onSuccess: () => {
+          show("success", t("crm.accounting.cm.added"));
+          setF((s) => ({ ...s, amount: "", reason: "", note: "" }));
+        },
+        onError: (e) => show("error", errMsg(e)),
+      },
+    );
+  };
+
+  const closedDayError =
+    addCashMovement.error instanceof ApiError &&
+    /closed/i.test(addCashMovement.error.message)
+      ? t("crm.accounting.cm.closedDayError")
+      : null;
+
+  return (
+    <div className="flex flex-col gap-4">
+      <Card className="flex flex-col gap-3 p-4">
+        <div>
+          <h2 className="text-sm font-semibold">{t("crm.accounting.cm.title")}</h2>
+          <p className="text-xs text-muted-foreground">{t("crm.accounting.cm.subtitle")}</p>
+        </div>
+        <form className="flex flex-col gap-3" onSubmit={submit}>
+          <div className="flex flex-wrap items-center gap-3">
+            <Input type="date" className="w-40" value={f.occurredOn} onChange={(e) => setF((s) => ({ ...s, occurredOn: e.target.value }))} aria-label={t("crm.accounting.cm.date")} />
+            <div className="flex overflow-hidden rounded-md border border-border">
+              <button
+                type="button"
+                onClick={() => setF((s) => ({ ...s, direction: "IN" }))}
+                className={cn("px-3 py-1.5 text-xs", f.direction === "IN" ? "bg-success text-primary-foreground" : "text-muted-foreground hover:bg-secondary")}
+              >
+                {t("crm.accounting.cm.directionIn")}
+              </button>
+              <button
+                type="button"
+                onClick={() => setF((s) => ({ ...s, direction: "OUT" }))}
+                className={cn("px-3 py-1.5 text-xs", f.direction === "OUT" ? "bg-destructive text-primary-foreground" : "text-muted-foreground hover:bg-secondary")}
+              >
+                {t("crm.accounting.cm.directionOut")}
+              </button>
+            </div>
+            <Input className="w-32" inputMode="decimal" placeholder={t("crm.accounting.cm.amountPlaceholder")} value={f.amount} onChange={(e) => setF((s) => ({ ...s, amount: e.target.value }))} />
+          </div>
+          <Input placeholder={t("crm.accounting.cm.reasonPlaceholder")} value={f.reason} onChange={(e) => setF((s) => ({ ...s, reason: e.target.value }))} />
+          <Input placeholder={t("crm.accounting.cm.notePlaceholder")} value={f.note} onChange={(e) => setF((s) => ({ ...s, note: e.target.value }))} />
+          {closedDayError && <p className="text-sm text-destructive">{closedDayError}</p>}
+          <div>
+            <Button type="submit" disabled={addCashMovement.isPending}>
+              {t("crm.accounting.cm.add")}
+            </Button>
+          </div>
+        </form>
+        <StatusNote note={status} onClear={clear} />
+      </Card>
+      <Card className="overflow-x-auto p-2">
+        {isLoading ? (
+          <Skeleton className="h-24 w-full" />
+        ) : data && data.length > 0 ? (
+          <table className="w-full min-w-[28rem] text-sm">
+            <thead>
+              <tr className="text-left text-xs text-muted-foreground">
+                <th className="px-3 py-2 font-medium">{t("crm.accounting.cm.colDay")}</th>
+                <th className="px-3 py-2 font-medium">{t("crm.accounting.cm.colReason")}</th>
+                <th className="px-3 py-2 font-medium">{t("crm.accounting.cm.colDirection")}</th>
+                <th className="px-3 py-2 text-right font-medium">{t("crm.accounting.cm.colAmount")}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {data.map((m) => (
+                <tr key={m.id} className="border-t border-border">
+                  <td className="px-3 py-2 tabular-nums">{m.occurredOn?.slice(0, 10)}</td>
+                  <td className="px-3 py-2">
+                    {m.reason}
+                    {m.note ? <span className="ml-2 text-xs text-muted-foreground">{m.note}</span> : null}
+                  </td>
+                  <td className={cn("px-3 py-2 text-xs", m.direction === "IN" ? "text-success" : "text-destructive")}>
+                    {m.direction === "IN" ? t("crm.accounting.cm.directionIn") : t("crm.accounting.cm.directionOut")}
+                  </td>
+                  <td className={cn("px-3 py-2 text-right tabular-nums", m.direction === "OUT" && "text-destructive")}>
+                    {m.direction === "IN" ? "+" : "−"} {formatCurrency(m.amount)}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        ) : (
+          <p className="p-6 text-center text-sm text-muted-foreground">{t("crm.accounting.cm.empty")}</p>
         )}
       </Card>
     </div>
@@ -386,6 +509,7 @@ export default function AccountingPage() {
       </div>
       {tab === "expenses" && <Expenses branchId={branchId} />}
       {tab === "cash close" && <CashClose branchId={branchId} />}
+      {tab === "cash movements" && <CashMovements branchId={branchId} />}
       {tab === "profit & loss" && <ProfitLossTab branchId={branchId} />}
       {tab === "balance sheet" && <BalanceSheetTab branchId={branchId} />}
       {tab === "budgets" && <BudgetsTab branchId={branchId} />}

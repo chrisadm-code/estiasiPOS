@@ -108,5 +108,22 @@
   "kiosk.ticket.notPaid": "NO PAGADO",
   "kiosk.ticket.payAtCounter": "Pague en caja",
   "kiosk.language": "Idioma",
-  "nav.myDeliveries": "Mis entregas"
+  "nav.myDeliveries": "Mis entregas",
+  "crm.accounting.tab.cashMovements": "Movimientos de efectivo",
+  "crm.accounting.cm.title": "Movimientos de efectivo (sin venta)",
+  "crm.accounting.cm.subtitle": "Dinero que se mueve en la caja sin una venta: reponer cambio, efectivo a la caja fuerte o al banco, retiros del propietario, propinas retiradas. Cada movimiento se fiscaliza como un recibo de transferencia de pago.",
+  "crm.accounting.cm.date": "Fecha",
+  "crm.accounting.cm.directionIn": "A la caja",
+  "crm.accounting.cm.directionOut": "De la caja",
+  "crm.accounting.cm.amountPlaceholder": "Importe",
+  "crm.accounting.cm.reasonPlaceholder": "Motivo (p. ej. reponer cambio, efectivo a la caja fuerte)",
+  "crm.accounting.cm.notePlaceholder": "Nota (opcional)",
+  "crm.accounting.cm.add": "Registrar movimiento",
+  "crm.accounting.cm.added": "Movimiento registrado",
+  "crm.accounting.cm.empty": "No hay movimientos de efectivo en este período.",
+  "crm.accounting.cm.colDay": "Día",
+  "crm.accounting.cm.colReason": "Motivo",
+  "crm.accounting.cm.colDirection": "Dirección",
+  "crm.accounting.cm.colAmount": "Importe",
+  "crm.accounting.cm.closedDayError": "Ese día ya está cerrado: el recuento ya no acepta movimientos."
 }
