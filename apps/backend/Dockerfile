@@ -2,7 +2,7 @@
 # because this app depends on the workspace package @nodedr-restaurant/types.
 # Do not try to `docker build` this file with apps/backend as context.
 
-FROM node:22-alpine AS base
+FROM node:22-alpine3.20 AS base
 RUN corepack enable
 WORKDIR /repo
 
@@ -68,7 +68,10 @@ RUN apk add --no-cache curl \
 # node_modules/.pnpm store, and flattening the tree breaks them silently
 # (npx then can't find the local `prisma` binary and falls back to fetching
 # an arbitrary "latest" version from the registry at container start).
-FROM node:22-alpine AS runtime
+# Pinned to 3.20: newer Alpine tags dropped postgresql16-client (world
+# update moved to 17), which broke the image build. Keeps pg_dump on the
+# Postgres-16 major that docker-compose.yml runs.
+FROM node:22-alpine3.20 AS runtime
 # eudev-libs (libudev.so, used by `usb`'s libusb backend for device
 # enumeration) and libstdc++ (the addon is a C++ build) are the only
 # runtime-side additions for direct-USB printing — libusb itself is
