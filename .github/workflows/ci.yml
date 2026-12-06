@@ -74,5 +74,11 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
-        with: { node-version: 22 }
+        with:
+          node-version: 22
+          # setup-node@v5 auto-enables caching when package.json declares
+          # `packageManager` — and the root one does (pnpm). This job never
+          # installs pnpm, so the automatic cache would die with
+          # "Unable to locate executable file: pnpm".
+          package-manager-cache: false
       - run: node --test mobile/www/pos/lib/*.test.mjs updater/*.test.mjs
