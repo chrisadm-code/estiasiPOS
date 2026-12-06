@@ -3958,5 +3958,12 @@ enum MyDataDocumentType {
   // ...2013 yearly). Greece accepts it as a no-op and creates no myDATA
   // document; the row records that the closing reached the queue and was
   // journaled, which is what fiskaltrust requires from the POS.
+  //
+  // Monthly and yearly closings get their own document types: they share the
+  // composite unique key (branchId, closingDate, documentType) with the daily
+  // closing, and a month/year starting on day 1 used to collide with that
+  // day's DAILY row, making the fiscal closing permanently unissuable.
   CLOSING
+  MONTHLY_CLOSING
+  YEARLY_CLOSING
 }

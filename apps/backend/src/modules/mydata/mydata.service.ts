@@ -319,6 +319,14 @@ const GREEK_VAT_RATES = new Set([0, 4, 6, 9, 13, 17, 24]);
 const PAY_CASH = COUNTRY_GR | 0x0000200000000001n; // PP=01 cash
 const PAY_CARD = COUNTRY_GR | 0x0000200000000004n; // PP=04 POS/e-POS
 
+// Tip: Type of Service S=3 with V=8 (Not Taxable) — a tip is employee money,
+// not taxable turnover, so it must travel as its own charge item instead of
+// silently inflating the pay-side balance. Source: GR reference table
+// ftchargeitemcase — Table 2 (S=3: "Tip ... For Employee use V=8, Not
+// Taxable") and Table 1 (V=8 Not Taxable).
+// Format CCCC_vlll_gggg_NNSV: NN=00, S=3 (0x30), V=8 (0x8) -> low byte 0x38.
+const CHARGE_ITEM_CASE_TIP = COUNTRY_GR | 0x0000200000000038n;
+
 // Global flag (gggg) marking a charge item as a discount line (= 0x0004 at
 // hex positions 9-12, i.e. bits 16-19). A discount is a negative amount on the
 // same VAT rate as the discounted lines.
@@ -610,6 +618,35 @@ export class MyDataService {
       }
     });
 
+    // Tip and delivery fee are part of what the guest paid (totalDue feeds
+    // the pay items) but sit on no order item line. v2 requires
+    // sum(chargeItems) == sum(payItems): without these lines a tipped or
+    // delivered sale ships unbalanced, the middleware rejects it on every
+    // retry and it decays to FAILED. Tip: Type of Service S=3, Not Taxable
+    // (V=8). Delivery: supply of goods (S=1) at the standard Greek 24% rate.
+    if (Number(order.tipAmount) > 0) {
+      position += 1;
+      chargeItems.push({
+        Quantity: 1,
+        Description: 'Tip',
+        Amount: Number(order.tipAmount),
+        VATRate: 0,
+        Position: position,
+        ftChargeItemCase: CHARGE_ITEM_CASE_TIP,
+      });
+    }
+    if (Number(order.deliveryFee) > 0) {
+      position += 1;
+      chargeItems.push({
+        Quantity: 1,
+        Description: 'Delivery',
+        Amount: Number(order.deliveryFee),
+        VATRate: 24,
+        Position: position,
+        ftChargeItemCase: this.chargeItemCase(24)!,
+      });
+    }
+
     // Pay Items aus Zahlungen — PaymentMethod is an uppercase enum (CASH, CARD, ...)
     const payItems: FtPayItem[] = order.payments.map((pay, idx) => ({
       Description: String(pay.method),
@@ -726,6 +763,42 @@ export class MyDataService {
     const saleTotal = Number(order.totalAmount);
     const isFullRefund = refundAmount >= saleTotal - 0.005;
     const grossSum = order.items.reduce((s, i) => s + Number(i.lineTotal), 0);
+    // The sale receipt charged lineTotal plus a separate negative Discount
+    // line per item (same proportional split as recordPaidOrder), so the
+    // refund must invert that exact structure: items gross, discounts
+    // negative, tip/delivery as their own lines. Without these shares a
+    // refunded discounted bill reverses amounts myDATA never netted.
+    const discountTotal =
+      Number(order.discountAmount ?? 0) +
+      Number(order.loyaltyDiscountAmount ?? 0);
+    const discountShares: number[] = order.items.map(() => 0);
+    if (discountTotal > 0 && grossSum > 0) {
+      let allocated = 0;
+      order.items.forEach((item, idx) => {
+        const s =
+          Math.round(
+            ((discountTotal * Number(item.lineTotal)) / grossSum) * 100,
+          ) / 100;
+        discountShares[idx] = Math.min(s, Number(item.lineTotal));
+        allocated += discountShares[idx];
+      });
+      const drift = Math.round((discountTotal - allocated) * 100) / 100;
+      if (drift !== 0) {
+        let maxIdx = 0;
+        order.items.forEach((item, idx) => {
+          if (Number(item.lineTotal) > Number(order.items[maxIdx].lineTotal))
+            maxIdx = idx;
+        });
+        discountShares[maxIdx] = Math.min(
+          Math.round((discountShares[maxIdx] + drift) * 100) / 100,
+          Number(order.items[maxIdx].lineTotal),
+        );
+      }
+    }
+    // Money-only refunds scale the sale's structure by the refunded share of
+    // the net total (gross minus discount): items and discounts shrink
+    // together, so the charge sum equals the money actually paid back.
+    const netTotal = grossSum - discountTotal;
 
     const returnedByItem = new Map<string, number>();
     for (const ret of returnedItems ?? []) {
@@ -755,18 +828,23 @@ export class MyDataService {
         // Only the units the staff member said came back.
         const qtyBack = returnedByItem.get(item.id) ?? 0;
         if (qtyBack <= 0) continue;
+        // Mirror the sale's structure: items carry the gross lineTotal and
+        // the mirrored Discount lines further down subtract the returned
+        // units' share of the order discount. Netting the unit price here as
+        // well would subtract the discount twice.
         const unitPrice =
           Number(item.lineTotal) / Math.max(1, Number(item.quantity ?? 1));
         quantity = qtyBack;
         amount = -(unitPrice * qtyBack);
       } else {
-        // Money-only partial refund: spread the amount over the original lines
-        // by value, so every VAT bucket is reversed with the tax it carried.
-        const share =
-          grossSum > 0 ? (refundAmount * Number(item.lineTotal)) / grossSum : 0;
-        if (r2(share) <= 0) continue;
+        // Money-only partial refund: scale the sale's own structure by
+        // k = refundAmount / netTotal (gross minus discount); items and
+        // discounts shrink together, so charge sum == money paid back.
+        const k = netTotal > 0 ? refundAmount / netTotal : 0;
+        const lineAmount = r2(k * Number(item.lineTotal));
+        if (lineAmount <= 0) continue;
         quantity = Number(item.quantity ?? 1);
-        amount = -share;
+        amount = -lineAmount;
       }
 
       position += 1;
@@ -785,6 +863,77 @@ export class MyDataService {
         `Refund ${refundId}: no charge lines could be built — no fiscal record written`,
       );
       return;
+    }
+
+    // Mirror the sale's negative Discount lines so the charge sum equals the
+    // money actually paid back and every VAT bucket is reversed with the tax
+    // it carried. Full refund: every share in full. Per-item return: the
+    // returned units' share. Money-only: scaled by the same k as the items.
+    if (discountTotal > 0 && grossSum > 0) {
+      for (let idx = 0; idx < order.items.length; idx++) {
+        const item = order.items[idx];
+        const share = discountShares[idx];
+        if (share <= 0) continue;
+        const vatRate = Number(item.taxRateSnapshot);
+        if (this.chargeItemCase(vatRate) === undefined) continue;
+        // The mirror carries a POSITIVE amount: Table 4 says IsReturn/IsRefund
+        // inverts the Discount flag's sign convention, so on a return receipt
+        // the reversed discount is a positive line. Sale: items +124 and
+        // discount -24 net to the pay total; refund: items -124 and discount
+        // +24 net to -pay. A negative here would double-subtract the discount.
+        let inverted: number;
+        if (isFullRefund) {
+          inverted = r2(share);
+        } else if (returnedByItem.size > 0) {
+          const qtyBack = returnedByItem.get(item.id) ?? 0;
+          if (qtyBack <= 0) continue;
+          inverted = r2(
+            (share / Math.max(1, Number(item.quantity ?? 1))) * qtyBack,
+          );
+        } else {
+          const k = netTotal > 0 ? refundAmount / netTotal : 0;
+          inverted = r2(k * share);
+        }
+        if (r2(inverted) === 0) continue;
+        position += 1;
+        chargeItems.push({
+          Quantity: 1,
+          Description: 'Discount',
+          Amount: inverted,
+          VATRate: vatRate,
+          Position: position,
+          ftChargeItemCase:
+            this.chargeItemCase(vatRate)! | ITEM_RETURN_FLAG | DISCOUNT_FLAG,
+        });
+      }
+    }
+
+    // A full refund also reverses tip and delivery fee: they were part of
+    // the paid total and carried as sale charge items (v2 balance).
+    if (isFullRefund) {
+      if (Number(order.tipAmount) > 0) {
+        position += 1;
+        chargeItems.push({
+          Quantity: 1,
+          Description: 'Tip',
+          Amount: -r2(Number(order.tipAmount)),
+          VATRate: 0,
+          Position: position,
+          ftChargeItemCase: CHARGE_ITEM_CASE_TIP | ITEM_RETURN_FLAG,
+        });
+      }
+      if (Number(order.deliveryFee) > 0) {
+        position += 1;
+        chargeItems.push({
+          Quantity: 1,
+          Description: 'Delivery',
+          Amount: -r2(Number(order.deliveryFee)),
+          VATRate: 24,
+          Position: position,
+          ftChargeItemCase:
+            (this.chargeItemCase(24) ?? CHARGE_ITEM_BASE) | ITEM_RETURN_FLAG,
+        });
+      }
     }
 
     // v2 requires sum(chargeItems) == sum(payItems); the refunded money is the
@@ -814,7 +963,7 @@ export class MyDataService {
     await tx.myDataReceipt.create({
       data: {
         orderId,
-        orderNumber: `REFUND-${order.orderNumber}`,
+        orderNumber: `${order.orderNumber}-R${refundId.slice(-6).toUpperCase()}`,
         branchId: order.branchId,
         // A full refund carries the receipt-level flag; a partial one leaves it
         // off and relies on the item flags (see Table 3 of the GR docs).
@@ -1082,8 +1231,11 @@ export class MyDataService {
    * accounting service enforces that order and calls this in the same
    * transaction as the MonthlyClosing lock row.
    *
-   * closingDate carries the FIRST day of the month, so the composite unique
-   * key (branch, day, type) holds one monthly closing per month.
+   * closingDate carries the FIRST day of the month. The composite unique key
+   * (branch, day, documentType) is discriminated by documentType, so the
+   * MONTHLY_CLOSING row never collides with the day-1 DAILY closing that used
+   * to make it permanently unissuable for any month with activity on its
+   * first day.
    */
   async recordMonthlyClosing(
     tx: Tx,
@@ -1092,11 +1244,15 @@ export class MyDataService {
   ): Promise<void> {
     if (!this.isEnabled) return;
 
+    // Day 1 stays the closing date; the document type now discriminates
+    // against the day-1 DAILY closing that shares it under the composite key.
+    const [y, m] = month.split('-').map(Number);
+    const monthEnd = new Date(Date.UTC(y, m, 0, 23, 59, 59, 0)); // receipt moment
     const monthStart = new Date(`${month}-01T00:00:00.000Z`);
     const existing = await tx.myDataReceipt.findFirst({
       where: {
         branchId,
-        documentType: 'CLOSING',
+        documentType: 'MONTHLY_CLOSING',
         closingDate: monthStart,
         receiptCase: RECEIPT_CASE_MONTHLY_CLOSING,
       },
@@ -1117,19 +1273,10 @@ export class MyDataService {
         payItems: '[]',
         tableArea: null,
         totalAmount: 0,
-        cbReceiptMoment: new Date(
-          Date.UTC(
-            Number(month.slice(0, 4)),
-            Number(month.slice(5, 7)),
-            0,
-            23,
-            59,
-            59,
-          ),
-        ),
+        cbReceiptMoment: monthEnd,
         status: 'PENDING',
         sandbox: this.isSandbox,
-        documentType: 'CLOSING',
+        documentType: 'MONTHLY_CLOSING',
         closingDate: monthStart,
       },
     });
@@ -1142,9 +1289,10 @@ export class MyDataService {
    * day → month → year order and calls this in the same transaction as the
    * YearlyClosing lock row.
    *
-   * closingDate carries the FIRST day of the fiscal year window, so the
-   * composite unique key (branch, day, type) holds one yearly closing per
-   * fiscal year.
+   * closingDate carries the FIRST day of the fiscal year window. The
+   * composite unique key (branch, day, documentType) is discriminated by
+   * documentType, so the YEARLY_CLOSING row never collides with that day's
+   * DAILY (or a MONTHLY) closing row.
    */
   async recordYearlyClosing(
     tx: Tx,
@@ -1154,11 +1302,13 @@ export class MyDataService {
   ): Promise<void> {
     if (!this.isEnabled) return;
 
+    // Day 1 of the window stays the closing date; the document type now
+    // discriminates against the DAILY/MONTHLY closing rows sharing it.
     const yearStart = new Date(`${fromDate}T00:00:00.000Z`);
     const existing = await tx.myDataReceipt.findFirst({
       where: {
         branchId,
-        documentType: 'CLOSING',
+        documentType: 'YEARLY_CLOSING',
         closingDate: yearStart,
         receiptCase: RECEIPT_CASE_YEARLY_CLOSING,
       },
@@ -1177,10 +1327,10 @@ export class MyDataService {
         payItems: '[]',
         tableArea: null,
         totalAmount: 0,
-        cbReceiptMoment: new Date(`${fromDate}T00:00:00.000Z`),
+        cbReceiptMoment: yearStart,
         status: 'PENDING',
         sandbox: this.isSandbox,
-        documentType: 'CLOSING',
+        documentType: 'YEARLY_CLOSING',
         closingDate: yearStart,
       },
     });
@@ -1279,9 +1429,9 @@ export class MyDataService {
   /**
    * Übermittelt einen Beleg über die fiskaltrust PosSystem API v2.
    * POST /v2/sign → gibt MARK, UID, QR-Code etc. zurück.
-   * Idempotency: x-operation-id per attempt; body is deterministic per receipt
-   * (cbReceiptMoment pinned), so retrying with the same operation id is safe
-   * when needed.
+   * Idempotency: x-operation-id is stable per receipt (not per attempt) and
+   * the body is deterministic (cbReceiptMoment pinned), so a retry after a
+   * lost response returns the stored result instead of a second document.
    */
   private async submitReceipt(receipt: {
     id: string;
@@ -1324,8 +1474,12 @@ export class MyDataService {
         // Keep only the global flags (discount, void, …) from the stored case;
         // the country/version/VAT parts are rebuilt from the real rate, because
         // queued rows carry a V code from a wrong percentage mapping.
+        // Keep the global flags (gggg) AND the stored Type-of-Service nibble:
+        // gggg carries discount/void semantics; S (tip, delivery, goods) must
+        // survive the rebuild, otherwise a Tip line (S=3) resubmits as plain
+        // zero-rated goods.
         const storedFlags = ci.ftChargeItemCase
-          ? BigInt(ci.ftChargeItemCase) & 0xffff0000n
+          ? BigInt(ci.ftChargeItemCase) & 0xffff00f0n
           : 0n;
         const baseCase = this.chargeItemCase(vatRate);
         return {
@@ -1335,7 +1489,9 @@ export class MyDataService {
           VATRate: vatRate,
           Position: Number(ci.Position ?? ci.ftChargeLine ?? idx + 1),
           ftChargeItemCase:
-            baseCase === undefined ? undefined : baseCase | storedFlags,
+            baseCase === undefined
+              ? undefined
+              : (baseCase & ~0xf0n) | storedFlags,
         };
       },
     );
@@ -1432,7 +1588,12 @@ export class MyDataService {
 
     const res = await fetch(`${this.providerUrl}/v2/sign`, {
       method: 'POST',
-      headers: this.authHeaders(randomUUID()),
+      // Stable per receipt: x-operation-id is the provider idempotency key.
+      // A fresh UUID per attempt re-executed a request the middleware had
+      // already processed whenever the response was lost — a duplicated
+      // fiscal document. The same id makes the provider return the stored
+      // result instead of signing again.
+      headers: this.authHeaders(`ft-${receipt.id}`),
       body: jsonBody,
       signal: AbortSignal.timeout(API_TIMEOUT),
     });

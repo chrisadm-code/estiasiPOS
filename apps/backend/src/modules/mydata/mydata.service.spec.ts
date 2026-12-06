@@ -1129,3 +1129,180 @@ describe('MyDataService fiscal daily closing', () => {
     expect(prisma.myDataReceipt.create).not.toHaveBeenCalled();
   });
 });
+
+describe('MyDataService — regression: fiscal blockers (2026-12)', () => {
+  // Tip: Type of Service S=3 with V=8 (Not Taxable) per GR reference table
+  // ftchargeitemcase Table 2/1. Delivery: normal goods, V=3 (24%).
+  const CHARGE_ITEM_CASE_TIP = COUNTRY_GR | 0x0000200000000038n;
+  const RECEIPT_CASE_DAILY_CLOSING = COUNTRY_GR | 0x0000200000002011n;
+  const RECEIPT_CASE_MONTHLY_CLOSING = COUNTRY_GR | 0x0000200000002012n;
+  const RECEIPT_CASE_YEARLY_CLOSING = COUNTRY_GR | 0x0000200000002013n;
+
+  it('tip sale balances: Tip/Delivery charge lines close the charge-pay gap', async () => {
+    // totalDue 139 = items 124 + tip 10 + delivery 5; the pay side comes from
+    // order.payments (139). Without the extra charge lines the receipt ships
+    // chargeSum 124 vs paySum 139 and fiskaltrust rejects it on every retry.
+    const { svc } = build();
+    const { tx, create } = txWith({
+      ...order,
+      totalAmount: 139,
+      tipAmount: 10,
+      deliveryFee: 5,
+      payments: [{ method: 'CASH', amount: 139 }],
+    });
+    await svc.recordPaidOrder(tx, 'o1');
+
+    const data = create.mock.calls[0][0].data;
+    const charges = JSON.parse(data.chargeItems);
+    const pays = JSON.parse(data.payItems);
+    const chargeSum = charges.reduce(
+      (s: number, ci: { Amount: number }) => s + ci.Amount,
+      0,
+    );
+    const paySum = pays.reduce(
+      (s: number, pi: { Amount: number }) => s + pi.Amount,
+      0,
+    );
+    expect(chargeSum).toBe(paySum);
+
+    const tip = charges.find((ci: { Description: string }) => ci.Description === 'Tip');
+    expect(tip).toBeDefined();
+    expect(tip.Amount).toBe(10);
+    // S nibble 3 (Tip), V nibble 8 (Not Taxable) — employee money, not turnover.
+    const tipCase = BigInt(tip.ftChargeItemCase);
+    expect((tipCase >> 4n) & 0xfn).toBe(3n);
+    expect(tipCase & 0xfn).toBe(8n);
+    expect(tip.VATRate).toBe(0);
+
+    const delivery = charges.find(
+      (ci: { Description: string }) => ci.Description === 'Delivery',
+    );
+    expect(delivery.Amount).toBe(5);
+    expect((BigInt(delivery.ftChargeItemCase) >> 4n) & 0xfn).toBe(1n); // goods
+    expect(BigInt(delivery.ftChargeItemCase) & 0xfn).toBe(3n); // 24%
+  });
+
+  it('refunded discounted bill mirrors the sale: discount lines positive, charge == pay == money returned', async () => {
+    // Sale: items 124 gross, discount 24 (19.35 + 4.65), net paid 100.
+    // The refund must invert that structure: items -124, discounts +24,
+    // summing to -100 — the money actually handed back.
+    const { svc } = build();
+    const create = jest.fn().mockResolvedValue({});
+    const findFirst = jest
+      .fn()
+      .mockResolvedValueOnce(null) // idempotency check
+      .mockResolvedValueOnce({
+        // Inline copy: the block-scoped `saleReceipt` fixture above is not
+        // visible at file scope.
+        id: 'sale-1',
+        orderNumber: 'ORD-1001',
+        mark: '400001234567890',
+      }); // the sale being reversed
+    const tx = {
+      order: {
+        findUniqueOrThrow: jest.fn().mockResolvedValue({
+          // Inline copy: the block-scoped `refundOrder` fixture above is not
+          // visible at file scope.
+          id: 'o1',
+          orderNumber: 'ORD-1001',
+          branchId: 'b1',
+          totalAmount: 124,
+          items: [
+            {
+              id: 'i1',
+              nameSnapshot: 'Souvlaki',
+              lineTotal: 100,
+              quantity: 1,
+              taxRateSnapshot: 24,
+            },
+            {
+              id: 'i2',
+              nameSnapshot: 'Water',
+              lineTotal: 24,
+              quantity: 1,
+              taxRateSnapshot: 0,
+            },
+          ],
+          discountAmount: 24,
+          loyaltyDiscountAmount: 0,
+        }),
+      },
+      myDataReceipt: { create, findFirst },
+    } as never;
+
+    await svc.recordRefund(tx, 'o1', 'r-disc', 100, 'CASH');
+
+    const data = create.mock.calls[0][0].data;
+    const charges = JSON.parse(data.chargeItems);
+    const chargeSum = charges.reduce(
+      (s: number, ci: { Amount: number }) => s + ci.Amount,
+      0,
+    );
+
+    const items = charges.filter(
+      (ci: { Description: string }) => ci.Description !== 'Discount',
+    );
+    expect(items.map((ci: { Amount: number }) => ci.Amount)).toEqual([-100, -24]);
+    const discounts = charges.filter(
+      (ci: { Description: string }) => ci.Description === 'Discount',
+    );
+    // Mirrored discount lines are POSITIVE (IsReturn inverts the flag's sign
+    // convention) and sum back to the full 24 across their VAT rates.
+    const discountSum = discounts.reduce(
+      (s: number, ci: { Amount: number }) => s + ci.Amount,
+      0,
+    );
+    expect(discountSum).toBeCloseTo(24, 2);
+    const DISCOUNT_FLAG = 0x0000000000040000n;
+    for (const d of discounts) {
+      expect(BigInt(d.ftChargeItemCase) & DISCOUNT_FLAG).toBe(DISCOUNT_FLAG);
+    }
+
+    // The whole point: the fiscal document totals exactly the refunded money,
+    // not the pre-fix gross -104 netted by a second -24.
+    expect(chargeSum).toBeCloseTo(-100, 2);
+    const pays = JSON.parse(data.payItems);
+    expect(pays[0].Amount).toBeCloseTo(chargeSum, 2);
+    // VAT buckets carry the reversed discount on its own rate.
+    const buckets = JSON.parse(data.amounts) as {
+      ftAmount: number;
+      ftTaxCR: number;
+    }[];
+    const vat24 = buckets.find((b) => b.ftTaxCR === 24);
+    expect(vat24).toBeDefined();
+    expect(vat24!.ftAmount).toBeCloseTo(-80.65, 2); // -100 + 19.35
+  });
+
+  it('daily, monthly and yearly closing share one day without colliding', async () => {
+    // The composite unique key discriminates by documentType: all three rows
+    // carry closingDate 2026-12-01 and must coexist (verified against real
+    // Postgres; this pins the discriminator so a revert re-breaks loudly).
+    const { svc } = build();
+    const create = jest.fn().mockResolvedValue({});
+    const findFirst = jest.fn().mockResolvedValue(null);
+    const tx = { myDataReceipt: { create, findFirst } } as never;
+
+    await svc.recordDailyClosing(tx, 'b1', 'cc1', '2026-01-01');
+    await svc.recordMonthlyClosing(tx, 'b1', '2026-01');
+    await svc.recordYearlyClosing(tx, 'b1', '2026', '2026-01-01');
+
+    expect(create).toHaveBeenCalledTimes(3);
+    const rows = create.mock.calls.map((c) => c[0].data);
+    expect(rows.map((r) => r.documentType)).toEqual([
+      'CLOSING',
+      'MONTHLY_CLOSING',
+      'YEARLY_CLOSING',
+    ]);
+    for (const r of rows) {
+      expect(r.closingDate.toISOString()).toBe('2026-01-01T00:00:00.000Z');
+      expect(r.branchId).toBe('b1');
+    }
+    expect(rows[0].receiptCase).toBe(RECEIPT_CASE_DAILY_CLOSING);
+    expect(rows[1].receiptCase).toBe(RECEIPT_CASE_MONTHLY_CLOSING);
+    expect(rows[2].receiptCase).toBe(RECEIPT_CASE_YEARLY_CLOSING);
+    // Idempotency pre-checks must filter on the discriminator too — otherwise
+    // a day-1 daily closing would shadow the monthly one again.
+    expect(findFirst.mock.calls[1][0].where.documentType).toBe('MONTHLY_CLOSING');
+    expect(findFirst.mock.calls[2][0].where.documentType).toBe('YEARLY_CLOSING');
+  });
+});
