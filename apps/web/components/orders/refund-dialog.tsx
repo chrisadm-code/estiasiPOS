@@ -4,7 +4,7 @@ import { PaymentMethodButtons } from "@/components/pos/payment-method-buttons";
 import type { PaymentMethodDto } from "@estiasipos-restaurant/types";
 import { RotateCcw } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { toast } from "@/lib/toast";
 import { Button } from "@/components/ui/button";
 import {
@@ -60,13 +60,16 @@ export function RefundDialog({
   const [amountTouched, setAmountTouched] = useState(false);
 
   // Reset state when the dialog reopens.
-  useEffect(() => {
-    if (open) {
+  // Done in the open handler, not an effect: setState in an effect body
+  // triggers a cascading render (react-hooks/set-state-in-effect).
+  const handleOpenChange = (next: boolean) => {
+    if (next) {
       setReturned({});
       setAmountTouched(false);
       setRawAmount(String(maxAmount));
     }
-  }, [open, maxAmount]);
+    setOpen(next);
+  };
 
   const { data: order } = useQuery({
     queryKey: ["orders", "refund-items", branchId, orderId],
@@ -147,7 +150,7 @@ export function RefundDialog({
   };
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogTrigger
         render={
           <Button variant="ghost" size="icon" aria-label={t("orders.refund.aria", { orderNumber })} title={t("orders.refund.dialogTitle")} className="h-8 w-8 text-muted-foreground hover:text-destructive">

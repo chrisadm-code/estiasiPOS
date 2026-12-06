@@ -16,14 +16,16 @@ import { ApiError } from "@/lib/api";
 import { getDisplayTerminal, setDisplayTerminal } from "@/lib/customer-display";
 import { useI18n } from "@/lib/i18n/context";
 import { toast } from "@/lib/toast";
+import { useNow } from "@/hooks/use-now";
 
 const link = (term: Terminal) => `${typeof window === "undefined" ? "" : window.location.origin}/customer-display?t=${term.token}`;
 
 export default function CustomerScreenSettings() {
   const { t } = useI18n();
+  const now = useNow(15_000);
   const fail = (e: unknown) => toast.error(e instanceof ApiError ? e.message : t("set.cs.couldNotDoThat"));
   const seen = (iso: string | null) =>
-    iso && Date.now() - new Date(iso).getTime() < 15_000
+    iso && now - new Date(iso).getTime() < 15_000
       ? t("set.cs.connected")
       : iso
         ? t("set.cs.notSeen")

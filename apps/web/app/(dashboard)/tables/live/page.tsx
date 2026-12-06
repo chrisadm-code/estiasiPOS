@@ -10,6 +10,7 @@ import { useBranch } from "@/hooks/use-branch";
 import { type TableBoardRow, type TableState, useTableBoard } from "@/hooks/use-nfc";
 import { formatCurrency } from "@/lib/format";
 import { useI18n } from "@/lib/i18n/context";
+import { useNow } from "@/hooks/use-now";
 
 // Status colours follow one rule everywhere: grey = nothing happening, green = served and open, blue = kitchen working,
 // orange = money expected, red = a person must look. Colour is never the only signal: every card also says the state in words.
@@ -35,12 +36,13 @@ const ORDER: TableState[] = ["ATTENTION_REQUIRED", "PAYMENT_PENDING", "ORDER_PRO
 
 function TableCard({ row }: { row: TableBoardRow }) {
   const { t } = useI18n();
+  const now = useNow(30_000);
   const s = STATE_CHIP[row.state];
   const label = t(STATE_LABEL_KEY[row.state]);
 
   const since = (iso: string | null): string => {
     if (!iso) return "–";
-    const m = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60_000));
+    const m = Math.max(0, Math.round((now - new Date(iso).getTime()) / 60_000));
     return m < 1
       ? t("tables.stateJustNow")
       : m < 60
