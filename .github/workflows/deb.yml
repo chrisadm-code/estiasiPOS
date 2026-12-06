@@ -56,13 +56,26 @@ jobs:
           for f in dist/*.deb; do dpkg-deb -I "$f" | head -12; done
       - name: Pinned container images exist
         # A .deb whose image tag was never published installs fine and then
-        # dies at first start with "manifest unknown". Catch that here, in
-        # seconds, instead of 20 minutes into the install test.
+        # dies at first start with "manifest unknown". Catch that here instead
+        # of 20 minutes into the install test.
+        #
+        # This workflow runs in parallel with "Publish Docker images" for the
+        # same commit, so the tag may simply not have been pushed yet: wait for
+        # it for up to ~12 minutes, then fail with the real diagnosis.
         run: |
-          tag=$(dpkg-deb -x "$(ls dist/*_amd64.deb)" /tmp/x && grep -ohE 'ghcr.io/[^@ ]+:[^@ ]+' /tmp/x/usr/lib/estiasipos/docker-compose.yml | head -1)
-          echo "checking $tag"
-          docker manifest inspect "$tag" >/dev/null
-          echo "OK: $tag exists"
+          dpkg-deb -x "$(ls dist/*_amd64.deb)" /tmp/x
+          tag=$(grep -ohE 'ghcr.io/[^@ ]+:[^@ ]+' /tmp/x/usr/lib/estiasipos/docker-compose.yml | head -1)
+          echo "waiting for $tag"
+          for i in $(seq 1 24); do
+            if docker manifest inspect "$tag" >/dev/null 2>&1; then
+              echo "OK: $tag exists (attempt $i)"
+              exit 0
+            fi
+            echo "  attempt $i/24: not published yet"
+            sleep 30
+          done
+          echo "::error::$tag was never published. The deb would install and then fail at first start with 'manifest unknown'. Check the Publish Docker images run for this commit." >&2
+          exit 1
       - name: Scripts parse
         run: for f in packaging/deb/postinst packaging/deb/prerm packaging/deb/postrm packaging/deb/build.sh packaging/deb/test.sh; do bash -n "$f"; done
       - uses: actions/upload-artifact@v4
