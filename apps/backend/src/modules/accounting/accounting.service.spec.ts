@@ -1,4 +1,4 @@
-/* eslint-disable @typescript-eslint/require-await, @typescript-eslint/no-unsafe-return, @typescript-eslint/no-unsafe-member-access -- hand-built Prisma/jest mocks */
+/* eslint-disable @typescript-eslint/require-await, @typescript-eslint/no-unsafe-return -- hand-built Prisma/jest mocks */
 /* eslint-disable @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-call */
 import { AccountingService } from './accounting.service';
 import { BadRequestException } from '@nestjs/common';
@@ -25,10 +25,15 @@ describe('AccountingService day windows', () => {
     };
     const time = { tzForBranch: jest.fn().mockResolvedValue('Asia/Kolkata') };
     return {
-      svc: new AccountingService(prisma as never, time as never, { isEnabled: false } as never, {
-        assertDayOpen: jest.fn(),
-        assertInstantOpen: jest.fn(),
-      } as never),
+      svc: new AccountingService(
+        prisma as never,
+        time as never,
+        { isEnabled: false } as never,
+        {
+          assertDayOpen: jest.fn(),
+          assertInstantOpen: jest.fn(),
+        } as never,
+      ),
       prisma,
     };
   }
@@ -92,10 +97,15 @@ describe('AccountingService reports', () => {
     };
     const time = { tzForBranch: jest.fn().mockResolvedValue('Asia/Kolkata') };
     return {
-      svc: new AccountingService(prisma as never, time as never, { isEnabled: false } as never, {
-        assertDayOpen: jest.fn(),
-        assertInstantOpen: jest.fn(),
-      } as never),
+      svc: new AccountingService(
+        prisma as never,
+        time as never,
+        { isEnabled: false } as never,
+        {
+          assertDayOpen: jest.fn(),
+          assertInstantOpen: jest.fn(),
+        } as never,
+      ),
       prisma,
     };
   }
@@ -132,24 +142,33 @@ describe('AccountingService reports', () => {
   });
 });
 
-
 describe('AccountingService cash movements', () => {
   function setup(closing: unknown = null) {
     const prisma = {
-      payment: { aggregate: jest.fn().mockResolvedValue({ _sum: { amount: 0 } }) },
-      refund: { aggregate: jest.fn().mockResolvedValue({ _sum: { amount: 0 } }) },
-      expense: { aggregate: jest.fn().mockResolvedValue({ _sum: { amount: 0 } }) },
+      payment: {
+        aggregate: jest.fn().mockResolvedValue({ _sum: { amount: 0 } }),
+      },
+      refund: {
+        aggregate: jest.fn().mockResolvedValue({ _sum: { amount: 0 } }),
+      },
+      expense: {
+        aggregate: jest.fn().mockResolvedValue({ _sum: { amount: 0 } }),
+      },
       cashClosing: {
         findUnique: jest.fn().mockResolvedValue(closing),
       },
       cashMovement: {
         findUnique: jest.fn().mockResolvedValue(null),
         findMany: jest.fn().mockResolvedValue([]),
-        create: jest.fn().mockImplementation(({ data }: { data: Record<string, unknown> }) => ({
-          id: 'cm1',
-          createdAt: new Date('2026-12-04T10:00:00Z'),
-          ...data,
-        })),
+        create: jest
+          .fn()
+          .mockImplementation(
+            ({ data }: { data: Record<string, unknown> }) => ({
+              id: 'cm1',
+              createdAt: new Date('2026-12-04T10:00:00Z'),
+              ...data,
+            }),
+          ),
       },
       $transaction: jest
         .fn()
@@ -222,7 +241,7 @@ describe('AccountingService cash movements', () => {
 
   it('returns the existing row on a replayed clientRequestId', async () => {
     const { svc, prisma } = setup(null);
-    (prisma.cashMovement.findUnique as jest.Mock).mockResolvedValueOnce({
+    prisma.cashMovement.findUnique.mockResolvedValueOnce({
       id: 'already',
     });
     const row = (await svc.createMovement('b1', 'u1', {
@@ -254,10 +273,17 @@ describe('AccountingService monthly close', () => {
       $transaction: jest
         .fn()
         .mockImplementation(async (fn: (tx: unknown) => Promise<unknown>) =>
-          fn({ monthlyClosing: prisma.monthlyClosing, myDataReceipt: prisma.myDataReceipt }),
+          fn({
+            monthlyClosing: prisma.monthlyClosing,
+            myDataReceipt: prisma.myDataReceipt,
+          }),
         ),
-      payment: { aggregate: jest.fn().mockResolvedValue({ _sum: { amount: 0 } }) },
-      refund: { aggregate: jest.fn().mockResolvedValue({ _sum: { amount: 0 } }) },
+      payment: {
+        aggregate: jest.fn().mockResolvedValue({ _sum: { amount: 0 } }),
+      },
+      refund: {
+        aggregate: jest.fn().mockResolvedValue({ _sum: { amount: 0 } }),
+      },
       expense: {
         aggregate: jest.fn().mockResolvedValue({ _sum: { amount: 0 } }),
         groupBy: jest.fn().mockResolvedValue([]),
@@ -328,13 +354,17 @@ describe('AccountingService monthly close', () => {
     const { svc } = setup({
       myDataReceipt: {
         findMany: jest.fn().mockResolvedValue([
-          { closingDate: new Date('2026-11-01T00:00:00Z'), status: 'SUBMITTED' },
+          {
+            closingDate: new Date('2026-11-01T00:00:00Z'),
+            status: 'SUBMITTED',
+          },
           { closingDate: new Date('2026-11-02T00:00:00Z'), status: 'PENDING' },
           { closingDate: new Date('2026-11-03T00:00:00Z'), status: 'FAILED' },
         ]),
       },
     });
-    (svc as unknown as { mydata: { isEnabled: boolean } }).mydata.isEnabled = true;
+    (svc as unknown as { mydata: { isEnabled: boolean } }).mydata.isEnabled =
+      true;
     await expect(svc.closeMonth('b1', 'u1', '2026-11')).rejects.toThrow(
       /not submitted for 2 day\(s\): 2026-11-02 \(PENDING\), 2026-11-03 \(FAILED\)/,
     );
@@ -354,7 +384,8 @@ describe('AccountingService monthly close', () => {
 
   it('skips the daily-closing check while myDATA is disabled', async () => {
     const { svc } = setup();
-    (svc as unknown as { mydata: { isEnabled: boolean } }).mydata.isEnabled = true;
+    (svc as unknown as { mydata: { isEnabled: boolean } }).mydata.isEnabled =
+      true;
     await expect(svc.closeMonth('b1', 'u1', '2026-11')).resolves.toMatchObject({
       id: 'mc1',
     });
@@ -365,7 +396,9 @@ describe('AccountingService monthly close', () => {
       cashMovement: {
         findUnique: jest.fn().mockResolvedValue(null),
         findMany: jest.fn().mockResolvedValue([]),
-        create: jest.fn().mockResolvedValue({ id: 'cm1', createdAt: new Date() }),
+        create: jest
+          .fn()
+          .mockResolvedValue({ id: 'cm1', createdAt: new Date() }),
       },
       cashClosing: {
         findUnique: jest.fn().mockResolvedValue(null),
@@ -401,9 +434,14 @@ describe('AccountingService monthly close', () => {
     const { svc, prisma } = setup();
     // The real MonthlyLockService looks up the month prefix, so any day of
     // 2026-11 hits the lock row. Stubbed here at the delegate boundary.
-    (svc as unknown as { monthlyLock: { assertDayOpen: jest.Mock } }).monthlyLock.assertDayOpen =
-      jest.fn().mockRejectedValue(
-        new BadRequestException('That day falls into closed month 2026-11 — booking is no longer allowed'),
+    (
+      svc as unknown as { monthlyLock: { assertDayOpen: jest.Mock } }
+    ).monthlyLock.assertDayOpen = jest
+      .fn()
+      .mockRejectedValue(
+        new BadRequestException(
+          'That day falls into closed month 2026-11 — booking is no longer allowed',
+        ),
       );
     await expect(
       svc.createExpense('b1', 'u1', {
@@ -423,12 +461,6 @@ describe('AccountingService monthly close', () => {
 // window is open, and queues the fiskaltrust yearly receipt in the same
 // transaction.
 describe('AccountingService yearly close', () => {
-  interface MonthlySpec {
-    month: string;
-    net: number;
-    profit: number;
-    orders?: number;
-  }
   function row(month: string, net: number, profit: number, orders = 10) {
     return {
       month,
@@ -440,7 +472,9 @@ describe('AccountingService yearly close', () => {
       snapshotExpenses: net - profit,
       snapshotPayroll: 0,
       snapshotNetProfit: profit,
-      snapshotExpenseLines: JSON.stringify([{ category: 'Rent', amount: net - profit }]),
+      snapshotExpenseLines: JSON.stringify([
+        { category: 'Rent', amount: net - profit },
+      ]),
       snapshotCashSales: net,
       snapshotCashMovements: 0,
     };
@@ -459,13 +493,17 @@ describe('AccountingService yearly close', () => {
       monthlyClosing: {
         // Honour the month filter like the real client: closeYear enumerates
         // the fiscal window's months and selects them with `in`.
-        findMany: jest.fn().mockImplementation((args?: { where?: { month?: { in?: string[] } } }) => {
-          const wanted = args?.where?.month?.in;
-          const list = wanted
-            ? monthly.filter((m) => wanted.includes(m.month))
-            : monthly;
-          return Promise.resolve(list);
-        }),
+        findMany: jest
+          .fn()
+          .mockImplementation(
+            (args?: { where?: { month?: { in?: string[] } } }) => {
+              const wanted = args?.where?.month?.in;
+              const list = wanted
+                ? monthly.filter((m) => wanted.includes(m.month))
+                : monthly;
+              return Promise.resolve(list);
+            },
+          ),
       },
       cashClosing: {
         aggregate: jest.fn().mockResolvedValue({
@@ -477,7 +515,10 @@ describe('AccountingService yearly close', () => {
         .mockImplementation(async (fn: (tx: unknown) => Promise<unknown>) =>
           fn({
             yearlyClosing: prisma.yearlyClosing,
-            myDataReceipt: { findFirst: jest.fn().mockResolvedValue(null), create: jest.fn() },
+            myDataReceipt: {
+              findFirst: jest.fn().mockResolvedValue(null),
+              create: jest.fn(),
+            },
           }),
         ),
     };
@@ -494,15 +535,24 @@ describe('AccountingService yearly close', () => {
 
   it('sums the frozen months into the yearly snapshot', async () => {
     const { svc, prisma, mydata } = setupYear(
-      ['01', '02', '03'].map((m, i) =>
-        row(`2025-${m}`, [1000, 1500, 500][i], [200, 300, 100][i], i === 2 ? 4 : 10),
-      ).concat(
-        Array.from({ length: 9 }, (_, i) => row(`2025-${String(i + 4).padStart(2, '0')}`, 0, 0, 0)),
-      ),
+      ['01', '02', '03']
+        .map((m, i) =>
+          row(
+            `2025-${m}`,
+            [1000, 1500, 500][i],
+            [200, 300, 100][i],
+            i === 2 ? 4 : 10,
+          ),
+        )
+        .concat(
+          Array.from({ length: 9 }, (_, i) =>
+            row(`2025-${String(i + 4).padStart(2, '0')}`, 0, 0, 0),
+          ),
+        ),
     );
     const out = await svc.closeYear('b1', 'u1', '2025');
     expect(out.id).toBe('yc1');
-    const data = (prisma.yearlyClosing.create as jest.Mock).mock.calls[0][0].data;
+    const data = prisma.yearlyClosing.create.mock.calls[0][0].data;
     expect(data.snapshotOrders).toBe(24);
     expect(data.snapshotNetSales).toBe(3000);
     expect(data.snapshotNetProfit).toBe(600);
@@ -514,12 +564,18 @@ describe('AccountingService yearly close', () => {
     expect(data.windowFrom).toEqual(new Date('2025-01-01T00:00:00.000Z'));
     expect(data.windowTo).toEqual(new Date('2025-12-31T00:00:00.000Z'));
     expect(mydata.recordYearlyClosing).toHaveBeenCalledWith(
-      expect.anything(), 'b1', '2025', '2025-01-01',
+      expect.anything(),
+      'b1',
+      '2025',
+      '2025-01-01',
     );
   });
 
   it('refuses to close while months of the fiscal year are open', async () => {
-    const { svc } = setupYear([row('2026-01', 100, 10), row('2026-03', 100, 10)]);
+    const { svc } = setupYear([
+      row('2026-01', 100, 10),
+      row('2026-03', 100, 10),
+    ]);
     await expect(svc.closeYear('b1', 'u1', '2026')).rejects.toThrow(
       /not closed yet: 2026-02/,
     );
@@ -527,16 +583,20 @@ describe('AccountingService yearly close', () => {
 
   it('refuses a second close of the same year', async () => {
     const { svc, prisma } = setupYear([row('2025-01', 100, 10)]);
-    (prisma.yearlyClosing.findUnique as jest.Mock).mockResolvedValue({ id: 'yc0' });
-    await expect(svc.closeYear('b1', 'u1', '2025')).rejects.toThrow(/already closed/);
+    prisma.yearlyClosing.findUnique.mockResolvedValue({
+      id: 'yc0',
+    });
+    await expect(svc.closeYear('b1', 'u1', '2025')).rejects.toThrow(
+      /already closed/,
+    );
   });
 
   it('spans two calendar years with a non-calendar fiscal year', async () => {
     const { svc, prisma } = setupYear([]);
-    (prisma.branch.findUnique as jest.Mock).mockResolvedValue({
+    prisma.branch.findUnique.mockResolvedValue({
       restaurant: { fiscalYearStartMonth: 4 },
     });
-    (prisma.monthlyClosing.findMany as jest.Mock).mockImplementation(
+    prisma.monthlyClosing.findMany.mockImplementation(
       (args?: { where?: { month?: { in?: string[] } } }) =>
         Promise.resolve(
           (args?.where?.month?.in ?? []).map((m) =>
@@ -545,13 +605,13 @@ describe('AccountingService yearly close', () => {
         ),
     );
     await svc.closeYear('b1', 'u1', '2025');
-    const where = (prisma.monthlyClosing.findMany as jest.Mock).mock.calls[0][0].where;
+    const where = prisma.monthlyClosing.findMany.mock.calls[0][0].where;
     expect(where.month.in).toEqual(
       expect.arrayContaining(['2025-04', '2025-12', '2026-01', '2026-03']),
     );
     expect(where.month.in).toHaveLength(12);
     expect(where.month.in).not.toContain('2026-04');
-    const data = (prisma.yearlyClosing.create as jest.Mock).mock.calls[0][0].data;
+    const data = prisma.yearlyClosing.create.mock.calls[0][0].data;
     expect(data.windowFrom).toEqual(new Date('2025-04-01T00:00:00.000Z'));
     expect(data.windowTo).toEqual(new Date('2026-03-31T00:00:00.000Z'));
   });

@@ -27,7 +27,9 @@ import {
 } from './effective-permissions';
 
 /** A user row with the relations needed to build a session. */
-type LoginCandidate = Prisma.UserGetPayload<{ include: typeof permissionInclude }>;
+type LoginCandidate = Prisma.UserGetPayload<{
+  include: typeof permissionInclude;
+}>;
 
 /** bcrypt cost used for every stored password; the timing equaliser must
  * match it or a failed lookup is measurably cheaper than a wrong password. */

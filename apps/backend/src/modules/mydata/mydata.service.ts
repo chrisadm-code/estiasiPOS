@@ -1,3 +1,5 @@
+/* eslint-disable @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-return, @typescript-eslint/no-unused-vars */
+/* eslint-disable @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-return, @typescript-eslint/no-unsafe-argument -- fiskaltrust API responses are untyped JSON payloads */
 /**
  * mydata.service.ts — myDATA Belegsignierung via fiskaltrust CloudCashbox (Greece)
  *
@@ -48,11 +50,7 @@
  * License: AGPL-3.0-only (same as EstiasiPOS)
  */
 
-import {
-  BadRequestException,
-  Injectable,
-  Logger,
-} from '@nestjs/common';
+import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { ConfigService } from '@nestjs/config';
 import { Cron, CronExpression } from '@nestjs/schedule';
@@ -177,7 +175,11 @@ interface FtPosResponse {
   // The middleware echoes the processed line items. They carry the amounts it
   // actually booked, which is our only server-side proof of what the
   // ReceiptJournal displays.
-  ftChargeItems?: Array<{ description?: string; amount?: number; vatRate?: number }>;
+  ftChargeItems?: Array<{
+    description?: string;
+    amount?: number;
+    vatRate?: number;
+  }>;
   ftPayItems?: Array<{ description?: string; amount?: number }>;
 }
 
@@ -188,19 +190,19 @@ interface FtSignature {
   data?: string;
   ftSignatureCaption?: string;
   caption?: string;
-  ftSignatureFormat: number;  // 1 = QR, 2 = Text, 3 = Base64
+  ftSignatureFormat: number; // 1 = QR, 2 = Text, 3 = Base64
 }
 
 /** Parsed signature items for receipt printing */
 export interface ReceiptMyData {
-  qrCodeUrl: string;        // PosReceipt (001) — digital receipt URL → QR on bon
-  mark: string;             // invoiceMark (014) — AADE registration number
-  uid: string;              // invoiceUid (013) — myDATA hash
+  qrCodeUrl: string; // PosReceipt (001) — digital receipt URL → QR on bon
+  mark: string; // invoiceMark (014) — AADE registration number
+  uid: string; // invoiceUid (013) — myDATA hash
   authenticationCode: string; // (015) — verification code
   uniqueDocumentIdentifier: string; // (012) — Μοναδικός αριθμός παραστατικού
-  receiptNumber: number;    // ftReceiptNumber
-  timestamp: string;        // ftReceiptMoment
-  hash: string;             // ftReceiptHash
+  receiptNumber: number; // ftReceiptNumber
+  timestamp: string; // ftReceiptMoment
+  hash: string; // ftReceiptHash
   transmissionFailure: boolean; // (016) — connection loss flag
   providerFooter: string | null; // (011) — provider legal name (Route 1 only)
   sandbox: boolean;
@@ -225,7 +227,7 @@ const RECEIPT_CASE_POS_RECEIPT = COUNTRY_GR | 0x0000200000000001n;
 // the same signed amount; the item marks the money as moved, not sold.
 // Source: docs.fiskaltrust.cloud .../cash-register-integration/cash-drawer-movements
 const RECEIPT_CASE_PAYMENT_TRANSFER = COUNTRY_GR | 0x0000200000000002n;
-const CHARGE_ITEM_CASE_CASH_TRANSFER = COUNTRY_GR | 0x00002000000000A8n;
+const CHARGE_ITEM_CASE_CASH_TRANSFER = COUNTRY_GR | 0x00002000000000a8n;
 
 // DailyOperations closing receipts (type 2, case 2010-2013). fiskaltrust expects
 // the POS to send a daily closing for every queue; monthly and yearly closings
@@ -269,12 +271,11 @@ const RECEIPT_CASE_VOID =
 // The V nibble carries a rate *code*, so it is derived from the percentage here.
 // Source: docs.fiskaltrust.cloud/.../greece/reference-tables/ftchargeitemcase
 const CHARGE_ITEM_BASE = COUNTRY_GR | 0x0000200000000010n; // v=2, NN=00, S=1, V=0 (V is OR-ed in per line)
-const VAT_DISCOUNTED_1  = 1n; // Discounted-1 VAT rate (13%)
-const VAT_DISCOUNTED_2  = 2n; // Discounted-2 VAT rate (6%)
-const VAT_NORMAL        = 3n; // Normal VAT rate (24%)
+const VAT_DISCOUNTED_1 = 1n; // Discounted-1 VAT rate (13%)
+const VAT_DISCOUNTED_2 = 2n; // Discounted-2 VAT rate (6%)
+const VAT_NORMAL = 3n; // Normal VAT rate (24%)
 const VAT_SUPER_REDUCED = 4n; // Super-reduced-1 VAT rate (4%)
-const VAT_ZERO          = 7n; // Zero VAT rate (0%)
-const VAT_NOT_TAXABLE   = 8n; // Not Taxable
+const VAT_ZERO = 7n; // Zero VAT rate (0%)
 
 /**
  * Greek VAT percentage -> fiskaltrust V rate code.
@@ -287,12 +288,12 @@ const VAT_NOT_TAXABLE   = 8n; // Not Taxable
  * reduced) map onto the same reduced slots.
  */
 const VAT_CODE_BY_RATE = new Map<number, bigint>([
-  [24, VAT_NORMAL],        // standard
-  [17, VAT_NORMAL],        // island standard
-  [13, VAT_DISCOUNTED_1],  // reduced
-  [9, VAT_DISCOUNTED_1],   // island reduced
-  [6, VAT_DISCOUNTED_2],   // super-reduced
-  [4, VAT_SUPER_REDUCED],  // island super-reduced
+  [24, VAT_NORMAL], // standard
+  [17, VAT_NORMAL], // island standard
+  [13, VAT_DISCOUNTED_1], // reduced
+  [9, VAT_DISCOUNTED_1], // island reduced
+  [6, VAT_DISCOUNTED_2], // super-reduced
+  [4, VAT_SUPER_REDUCED], // island super-reduced
   [0, VAT_ZERO],
 ]);
 
@@ -333,7 +334,7 @@ const ITEM_RETURN_FLAG = 0x0000000000020000n;
 
 const BATCH = 100;
 const API_TIMEOUT = 15_000; // CloudCashbox may take time for myDATA round-trip
-const MAX_RETRIES = 10;     // before a PENDING receipt moves to FAILED
+const MAX_RETRIES = 10; // before a PENDING receipt moves to FAILED
 
 // ─── Signature matching helpers ──────────────────────────────────────────────
 
@@ -347,12 +348,18 @@ const MAX_RETRIES = 10;     // before a PENDING receipt moves to FAILED
  *
  * Source: docs.fiskaltrust.cloud/.../ftsignaturetype Table 3
  */
-function matchSigByCase(sigs: FtSignature[], sss: number): FtSignature | undefined {
-  return sigs.find(s => (s.ftSignatureType & 0xfff) === sss);
+function matchSigByCase(
+  sigs: FtSignature[],
+  sss: number,
+): FtSignature | undefined {
+  return sigs.find((s) => (s.ftSignatureType & 0xfff) === sss);
 }
 
-function matchSigByCaption(sigs: FtSignature[], captionIncludes: string): FtSignature | undefined {
-  return sigs.find(s =>
+function matchSigByCaption(
+  sigs: FtSignature[],
+  captionIncludes: string,
+): FtSignature | undefined {
+  return sigs.find((s) =>
     s.ftSignatureCaption?.toLowerCase().includes(captionIncludes.toLowerCase()),
   );
 }
@@ -374,8 +381,9 @@ export class MyDataService {
   // ─── Config ────────────────────────────────────────────────────────────────
 
   private get providerUrl(): string {
-    const url = this.config.get<string>('MYDATA_PROVIDER_URL')
-      ?? 'https://pos-api-sandbox.fiskaltrust.cloud';
+    const url =
+      this.config.get<string>('MYDATA_PROVIDER_URL') ??
+      'https://pos-api-sandbox.fiskaltrust.cloud';
     // PosSystem API v2 is addressed by base host + x-cashbox-id header.
     // Older installer configs embedded the cashbox ID in the path
     // (/v2/<cashboxId>) — strip it so endpoints resolve to /v2/sign etc.
@@ -422,8 +430,10 @@ export class MyDataService {
   }
 
   get isEnabled(): boolean {
-    return this.config.get<string>('MYDATA_ENABLED') === 'true'
-      && !!this.config.get<string>('MYDATA_API_KEY');
+    return (
+      this.config.get<string>('MYDATA_ENABLED') === 'true' &&
+      !!this.config.get<string>('MYDATA_API_KEY')
+    );
   }
 
   // ─── Health Check ──────────────────────────────────────────────────────────
@@ -445,7 +455,7 @@ export class MyDataService {
     } catch {
       // Fallback: GET auf die Basis-URL
       try {
-        const res = await fetch(`${this.providerUrl}`, {
+        await fetch(`${this.providerUrl}`, {
           method: 'GET',
           headers: { 'Content-Type': 'application/json' },
           signal: AbortSignal.timeout(5_000),
@@ -521,8 +531,12 @@ export class MyDataService {
     // the end of the list instead attributes them to the last position, which
     // is both wrong and can exceed that line's net value (myDATA error 241).
     const discountTotal =
-      Number(order.discountAmount ?? 0) + Number(order.loyaltyDiscountAmount ?? 0);
-    const grossSum = order.items.reduce((sum, it) => sum + Number(it.lineTotal), 0);
+      Number(order.discountAmount ?? 0) +
+      Number(order.loyaltyDiscountAmount ?? 0);
+    const grossSum = order.items.reduce(
+      (sum, it) => sum + Number(it.lineTotal),
+      0,
+    );
 
     // Split the discount across the lines in proportion to their value, then
     // push the rounding remainder onto the largest line so the parts add up to
@@ -532,7 +546,9 @@ export class MyDataService {
       let allocated = 0;
       order.items.forEach((item, idx) => {
         const share =
-          Math.round((discountTotal * Number(item.lineTotal) / grossSum) * 100) / 100;
+          Math.round(
+            ((discountTotal * Number(item.lineTotal)) / grossSum) * 100,
+          ) / 100;
         // A discount may not exceed the line's own net value (myDATA 241).
         discountShares[idx] = Math.min(share, Number(item.lineTotal));
         allocated += discountShares[idx];
@@ -541,7 +557,8 @@ export class MyDataService {
       if (drift !== 0) {
         let maxIdx = 0;
         order.items.forEach((item, idx) => {
-          if (Number(item.lineTotal) > Number(order.items[maxIdx].lineTotal)) maxIdx = idx;
+          if (Number(item.lineTotal) > Number(order.items[maxIdx].lineTotal))
+            maxIdx = idx;
         });
         discountShares[maxIdx] = Math.min(
           Math.round((discountShares[maxIdx] + drift) * 100) / 100,
@@ -611,10 +628,12 @@ export class MyDataService {
 
     // Discounts were already emitted directly after their position above — see
     // the GR rule that a flagged charge item is assigned to the line before it.
-    const amounts: FtAmount[] = [...vatBuckets.entries()].map(([rate, amt]) => ({
-      ftAmount: amt,
-      ftTaxCR: rate,
-    }));
+    const amounts: FtAmount[] = [...vatBuckets.entries()].map(
+      ([rate, amt]) => ({
+        ftAmount: amt,
+        ftTaxCR: rate,
+      }),
+    );
 
     await tx.myDataReceipt.create({
       data: {
@@ -623,14 +642,18 @@ export class MyDataService {
         branchId: order.branchId,
         receiptCase: RECEIPT_CASE_POS_RECEIPT,
         amounts: JSON.stringify(amounts),
-        chargeItems: JSON.stringify(chargeItems.map(ci => ({
-          ...ci,
-          ftChargeItemCase: ci.ftChargeItemCase?.toString(),
-        }))),
-        payItems: JSON.stringify(payItems.map(pi => ({
-          ...pi,
-          ftPayItemCase: pi.ftPayItemCase?.toString(),
-        }))),
+        chargeItems: JSON.stringify(
+          chargeItems.map((ci) => ({
+            ...ci,
+            ftChargeItemCase: ci.ftChargeItemCase?.toString(),
+          })),
+        ),
+        payItems: JSON.stringify(
+          payItems.map((pi) => ({
+            ...pi,
+            ftPayItemCase: pi.ftPayItemCase?.toString(),
+          })),
+        ),
         tableArea: order.table?.number ?? null,
         totalAmount: Number(order.totalAmount),
         cbReceiptMoment: order.updatedAt ?? new Date(),
@@ -782,10 +805,12 @@ export class MyDataService {
     for (const ci of chargeItems) {
       vatBuckets.set(ci.VATRate, (vatBuckets.get(ci.VATRate) ?? 0) + ci.Amount);
     }
-    const amounts: FtAmount[] = [...vatBuckets.entries()].map(([rate, amt]) => ({
-      ftAmount: amt,
-      ftTaxCR: rate,
-    }));
+    const amounts: FtAmount[] = [...vatBuckets.entries()].map(
+      ([rate, amt]) => ({
+        ftAmount: amt,
+        ftTaxCR: rate,
+      }),
+    );
 
     await tx.myDataReceipt.create({
       data: {
@@ -799,13 +824,16 @@ export class MyDataService {
           : RECEIPT_CASE_POS_RECEIPT,
         amounts: JSON.stringify(amounts),
         chargeItems: JSON.stringify(
-          chargeItems.map(ci => ({
+          chargeItems.map((ci) => ({
             ...ci,
             ftChargeItemCase: ci.ftChargeItemCase?.toString(),
           })),
         ),
         payItems: JSON.stringify(
-          payItems.map(pi => ({ ...pi, ftPayItemCase: pi.ftPayItemCase?.toString() })),
+          payItems.map((pi) => ({
+            ...pi,
+            ftPayItemCase: pi.ftPayItemCase?.toString(),
+          })),
         ),
         tableArea: null,
         totalAmount: chargeSum,
@@ -890,13 +918,16 @@ export class MyDataService {
         receiptCase: RECEIPT_CASE_PAYMENT_TRANSFER,
         amounts: JSON.stringify(amounts),
         chargeItems: JSON.stringify(
-          chargeItems.map(ci => ({
+          chargeItems.map((ci) => ({
             ...ci,
             ftChargeItemCase: ci.ftChargeItemCase?.toString(),
           })),
         ),
         payItems: JSON.stringify(
-          payItems.map(pi => ({ ...pi, ftPayItemCase: pi.ftPayItemCase?.toString() })),
+          payItems.map((pi) => ({
+            ...pi,
+            ftPayItemCase: pi.ftPayItemCase?.toString(),
+          })),
         ),
         tableArea: null,
         totalAmount: signed,
@@ -1087,11 +1118,16 @@ export class MyDataService {
         payItems: '[]',
         tableArea: null,
         totalAmount: 0,
-        cbReceiptMoment: new Date(Date.UTC(
-          Number(month.slice(0, 4)),
-          Number(month.slice(5, 7)),
-          0, 23, 59, 59,
-        )),
+        cbReceiptMoment: new Date(
+          Date.UTC(
+            Number(month.slice(0, 4)),
+            Number(month.slice(5, 7)),
+            0,
+            23,
+            59,
+            59,
+          ),
+        ),
         status: 'PENDING',
         sandbox: this.isSandbox,
         documentType: 'CLOSING',
@@ -1151,7 +1187,6 @@ export class MyDataService {
     });
   }
 
-
   /**
    * Cron-Job: alle 5 Minuten werden pending MyDataReceipts an die
    * CloudCashbox SaaS geschickt.
@@ -1171,7 +1206,9 @@ export class MyDataService {
       });
 
       if (pending.length === 0) return;
-      this.logger.log(`Sending ${pending.length} pending receipts to CloudCashbox/myDATA...`);
+      this.logger.log(
+        `Sending ${pending.length} pending receipts to CloudCashbox/myDATA...`,
+      );
 
       for (const receipt of pending) {
         try {
@@ -1262,7 +1299,6 @@ export class MyDataService {
     originalReceiptId?: string | null;
     closingDate?: Date | null;
   }): Promise<ReceiptMyData> {
-    const amounts: FtAmount[] = JSON.parse(receipt.amounts);
 
     // Stored line items may be in either shape: rows written before the v2
     // field fix carry ftChargeLine/ftChargeText/ftChargeAmount, newer rows
@@ -1273,7 +1309,7 @@ export class MyDataService {
     // codes in ftChargeItemCase are not percentages, so deriving the percentage
     // from them is guesswork — instead read the real rates from the order.
     const storedItems: any[] = JSON.parse(receipt.chargeItems);
-    const missingRate = storedItems.some(ci => ci.VATRate == null);
+    const missingRate = storedItems.some((ci) => ci.VATRate == null);
     const orderRates: number[] = missingRate
       ? (
           await this.prisma.orderItem.findMany({
@@ -1281,7 +1317,7 @@ export class MyDataService {
             orderBy: { id: 'asc' },
             select: { taxRateSnapshot: true },
           })
-        ).map(i => Number(i.taxRateSnapshot))
+        ).map((i) => Number(i.taxRateSnapshot))
       : [];
 
     const chargeItems: FtChargeItem[] = storedItems.map(
@@ -1405,7 +1441,9 @@ export class MyDataService {
 
     if (!res.ok) {
       const text = await res.text().catch(() => '');
-      throw new Error(`CloudCashbox POST /v2/sign failed: ${res.status} ${res.statusText} — ${text.slice(0, 500)}`);
+      throw new Error(
+        `CloudCashbox POST /v2/sign failed: ${res.status} ${res.statusText} — ${text.slice(0, 500)}`,
+      );
     }
 
     // Read the body as text so uint64 fields can be read at full precision.
@@ -1431,7 +1469,10 @@ export class MyDataService {
     // ftSignatureType is Int64 (country-coded). JSON.parse may lose precision.
     // We match by SignatureCase (low 12 bits) first, then by caption as fallback.
 
-    const findSig = (sss: number, captionFallback: string): FtSignature | undefined =>
+    const findSig = (
+      sss: number,
+      captionFallback: string,
+    ): FtSignature | undefined =>
       matchSigByCase(sigs, sss) ?? matchSigByCaption(sigs, captionFallback);
 
     const qrSig = findSig(0x001, 'fiskaltrust.gr');
@@ -1476,21 +1517,22 @@ export class MyDataService {
       // VAT number that the portal config does not seem to influence), so it is
       // surfaced on failure instead of being dropped.
       const stateData = (data as { ftStateData?: unknown }).ftStateData;
-      const stateDataText = typeof stateData === 'string'
-        ? stateData
-        : stateData === undefined || stateData === null
-          ? ''
-          : JSON.stringify(stateData);
+      const stateDataText =
+        typeof stateData === 'string'
+          ? stateData
+          : stateData === undefined || stateData === null
+            ? ''
+            : JSON.stringify(stateData);
 
       // Dump what the middleware actually booked. The echo carries the amounts,
       // which is the only server-side proof of what the ReceiptJournal shows.
       throw new Error(
         'CloudCashbox returned no MARK — myDATA submission may have failed. ' +
-        `Raw ftSignatures: ${sigs.map(s => JSON.stringify(s)).join(' | ') || '<none>'}. ` +
-        `ftState: ${exactState ?? data.ftState ?? '<none>'}. ` +
-        `Booked charge items: ${JSON.stringify(data.ftChargeItems ?? [])}. ` +
-        `Booked pay items: ${JSON.stringify(data.ftPayItems ?? [])}. ` +
-        `ftStateData: ${stateDataText ? stateDataText.slice(0, 6000) : '<none>'}.`,
+          `Raw ftSignatures: ${sigs.map((s) => JSON.stringify(s)).join(' | ') || '<none>'}. ` +
+          `ftState: ${exactState ?? data.ftState ?? '<none>'}. ` +
+          `Booked charge items: ${JSON.stringify(data.ftChargeItems ?? [])}. ` +
+          `Booked pay items: ${JSON.stringify(data.ftPayItems ?? [])}. ` +
+          `ftStateData: ${stateDataText ? stateDataText.slice(0, 6000) : '<none>'}.`,
       );
     }
 
@@ -1501,7 +1543,8 @@ export class MyDataService {
       authenticationCode: authSig?.ftSignature ?? '',
       uniqueDocumentIdentifier: udiSig?.ftSignature ?? '',
       receiptNumber: data.ftReceiptJournal?.ftReceiptNumber ?? 0,
-      timestamp: data.ftReceiptJournal?.ftReceiptMoment ?? new Date().toISOString(),
+      timestamp:
+        data.ftReceiptJournal?.ftReceiptMoment ?? new Date().toISOString(),
       hash: data.ftReceiptJournal?.ftReceiptHash ?? '',
       transmissionFailure: !!failureSig,
       providerFooter: providerSig?.ftSignatureCaption ?? null,
@@ -1568,7 +1611,9 @@ export class MyDataService {
       );
     }
 
-    this.logger.log(`Cancelling receipt ${original.orderNumber} (MARK=${original.mark})...`);
+    this.logger.log(
+      `Cancelling receipt ${original.orderNumber} (MARK=${original.mark})...`,
+    );
 
     const cancelBody = {
       ftCashBoxID: this.cashboxId,
@@ -1601,7 +1646,9 @@ export class MyDataService {
 
     if (!res.ok) {
       const text = await res.text().catch(() => '');
-      throw new Error(`CloudCashbox POST /v2/sign (cancel) failed: ${res.status} ${res.statusText} — ${text.slice(0, 500)}`);
+      throw new Error(
+        `CloudCashbox POST /v2/sign (cancel) failed: ${res.status} ${res.statusText} — ${text.slice(0, 500)}`,
+      );
     }
 
     const data: FtPosResponse = await res.json();
@@ -1613,7 +1660,8 @@ export class MyDataService {
       ftSignatureCaption: s.ftSignatureCaption ?? s.caption ?? s.Caption ?? '',
     }));
 
-    const cancelMarkSig = matchSigByCase(sigs, 0x014) ?? matchSigByCaption(sigs, 'invoiceMark');
+    const cancelMarkSig =
+      matchSigByCase(sigs, 0x014) ?? matchSigByCaption(sigs, 'invoiceMark');
     const cancelMark = cancelMarkSig?.ftSignature ?? null;
 
     await this.prisma.myDataReceipt.update({
@@ -1637,7 +1685,9 @@ export class MyDataService {
       },
     });
 
-    this.logger.log(`Receipt ${original.orderNumber} cancelled (cancel MARK=${cancelMark})`);
+    this.logger.log(
+      `Receipt ${original.orderNumber} cancelled (cancel MARK=${cancelMark})`,
+    );
   }
 
   // ─── Hilfsfunktionen ────────────────────────────────────────────────────────
@@ -1685,10 +1735,18 @@ export class MyDataService {
     const where = branchId ? { branchId } : {};
     const [total, submitted, pending, failed, cancelled] = await Promise.all([
       this.prisma.myDataReceipt.count({ where }),
-      this.prisma.myDataReceipt.count({ where: { ...where, status: 'SUBMITTED' } }),
-      this.prisma.myDataReceipt.count({ where: { ...where, status: 'PENDING' } }),
-      this.prisma.myDataReceipt.count({ where: { ...where, status: 'FAILED' } }),
-      this.prisma.myDataReceipt.count({ where: { ...where, status: 'CANCELLED' } }),
+      this.prisma.myDataReceipt.count({
+        where: { ...where, status: 'SUBMITTED' },
+      }),
+      this.prisma.myDataReceipt.count({
+        where: { ...where, status: 'PENDING' },
+      }),
+      this.prisma.myDataReceipt.count({
+        where: { ...where, status: 'FAILED' },
+      }),
+      this.prisma.myDataReceipt.count({
+        where: { ...where, status: 'CANCELLED' },
+      }),
     ]);
 
     return { total, submitted, pending, failed, cancelled };

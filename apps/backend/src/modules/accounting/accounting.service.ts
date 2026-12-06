@@ -117,7 +117,6 @@ export class AccountingService {
     // A movement must not run through a day whose closing exists on either
     // side silently; the day-close balance only counts movements recorded
     // before the closing, so rejects happen at record time, not audit time.
-    const signed = dto.direction === 'IN' ? dto.amount : -dto.amount;
     const data = {
       branchId,
       occurredOn,
@@ -161,7 +160,8 @@ export class AccountingService {
     });
     return round2(
       rows.reduce(
-        (sum, m) => sum + (m.direction === 'IN' ? Number(m.amount) : -Number(m.amount)),
+        (sum, m) =>
+          sum + (m.direction === 'IN' ? Number(m.amount) : -Number(m.amount)),
         0,
       ),
     );
@@ -311,7 +311,12 @@ export class AccountingService {
    * daily closing receipt. The check runs only while the fiscal integration is
    * enabled — without it there are no closing receipts to wait for.
    */
-  async closeMonth(branchId: string, userId: string, month: string, note?: string) {
+  async closeMonth(
+    branchId: string,
+    userId: string,
+    month: string,
+    note?: string,
+  ) {
     const { from, to } = monthBounds(month);
     const existing = await this.prisma.monthlyClosing.findUnique({
       where: { branchId_month: { branchId, month } },
@@ -354,7 +359,10 @@ export class AccountingService {
     // operator saw when they decided to close.
     const p = await this.profitAndLoss(branchId, from, to);
     const cash = await this.prisma.cashClosing.aggregate({
-      where: { branchId, businessDate: { gte: dayStart(from), lte: dayStart(to) } },
+      where: {
+        branchId,
+        businessDate: { gte: dayStart(from), lte: dayStart(to) },
+      },
       _sum: { cashSales: true, cashMovements: true, cashExpenses: true },
     });
 
@@ -430,7 +438,10 @@ export class AccountingService {
    * of its start. fiscalYearStartMonth=1 (default) keeps the plain calendar
    * year; =4 closes April-to-March like the Indian company year.
    */
-  fiscalYearBounds(year: string, startMonth: number): { from: string; to: string } {
+  fiscalYearBounds(
+    year: string,
+    startMonth: number,
+  ): { from: string; to: string } {
     if (!/^\d{4}$/.test(year))
       throw new BadRequestException('Year must look like 2026');
     if (!Number.isInteger(startMonth) || startMonth < 1 || startMonth > 12)
@@ -451,7 +462,12 @@ export class AccountingService {
    * the MonthlyClosing row exists for the branch, regardless of the calendar
    * year the month label carries (a fiscal year spans two calendar years).
    */
-  async closeYear(branchId: string, userId: string, year: string, note?: string) {
+  async closeYear(
+    branchId: string,
+    userId: string,
+    year: string,
+    note?: string,
+  ) {
     const branch = await this.prisma.branch.findUnique({
       where: { id: branchId },
       select: { restaurant: { select: { fiscalYearStartMonth: true } } },
@@ -468,7 +484,11 @@ export class AccountingService {
     // year label of the lock row is just "YYYY-MM", so enumerate months by
     // their own label.
     const months: string[] = [];
-    for (let d = new Date(`${from}T00:00:00.000Z`); d <= new Date(`${to}T00:00:00.000Z`); d.setUTCMonth(d.getUTCMonth() + 1)) {
+    for (
+      let d = new Date(`${from}T00:00:00.000Z`);
+      d <= new Date(`${to}T00:00:00.000Z`);
+      d.setUTCMonth(d.getUTCMonth() + 1)
+    ) {
       months.push(d.toISOString().slice(0, 7));
     }
     const closed = await this.prisma.monthlyClosing.findMany({
@@ -497,11 +517,17 @@ export class AccountingService {
         category: string;
         amount: number;
       }[]) {
-        expenseLines.set(l.category, round2((expenseLines.get(l.category) ?? 0) + l.amount));
+        expenseLines.set(
+          l.category,
+          round2((expenseLines.get(l.category) ?? 0) + l.amount),
+        );
       }
     }
     const cash = await this.prisma.cashClosing.aggregate({
-      where: { branchId, businessDate: { gte: dayStart(from), lte: dayStart(to) } },
+      where: {
+        branchId,
+        businessDate: { gte: dayStart(from), lte: dayStart(to) },
+      },
       _sum: { cashSales: true, cashMovements: true, cashExpenses: true },
     });
 

@@ -48,9 +48,13 @@ function build(candidates: unknown[]) {
     },
   };
   const jwt = { signAsync: jest.fn().mockResolvedValue('token') };
-  const svc = new AuthService(prisma as never, jwt as never, {
-    verifyLogin: jest.fn(),
-  } as never);
+  const svc = new AuthService(
+    prisma as never,
+    jwt as never,
+    {
+      verifyLogin: jest.fn(),
+    } as never,
+  );
   return { svc, prisma };
 }
 
@@ -79,7 +83,7 @@ describe('login timing equaliser', () => {
   it('costs one compare for an unknown email, and builds the hash at cost 12', async () => {
     const { svc } = build([]);
     await expectUnauthorized(
-      svc.login({ email: 'ghost@example.com', password: 'x' } as never),
+      svc.login({ email: 'ghost@example.com', password: 'x' }),
     );
     expect(compare).toHaveBeenCalledTimes(1);
     // The equaliser must be hashed at the same cost register() stores with.
@@ -90,7 +94,7 @@ describe('login timing equaliser', () => {
   it('costs the same one compare for a known email with a wrong password', async () => {
     const { svc } = build([user()]);
     await expectUnauthorized(
-      svc.login({ email: 'owner@example.com', password: 'wrong' } as never),
+      svc.login({ email: 'owner@example.com', password: 'wrong' }),
     );
     expect(compare).toHaveBeenCalledTimes(1);
     // the real check already paid; the equaliser must not add a second one
@@ -100,10 +104,10 @@ describe('login timing equaliser', () => {
   it('reuses the cached hash instead of re-hashing on every failed attempt', async () => {
     const { svc } = build([]);
     await expectUnauthorized(
-      svc.login({ email: 'ghost@example.com', password: 'x' } as never),
+      svc.login({ email: 'ghost@example.com', password: 'x' }),
     );
     await expectUnauthorized(
-      svc.login({ email: 'other@example.com', password: 'y' } as never),
+      svc.login({ email: 'other@example.com', password: 'y' }),
     );
     expect(compare).toHaveBeenCalledTimes(2);
     expect(hash).toHaveBeenCalledTimes(0); // warm from the first test
@@ -112,9 +116,9 @@ describe('login timing equaliser', () => {
   it('never compares against the old hand-written fake hash', async () => {
     const { svc } = build([]);
     await expectUnauthorized(
-      svc.login({ email: 'ghost@example.com', password: 'x' } as never),
+      svc.login({ email: 'ghost@example.com', password: 'x' }),
     );
-    const usedHash = compare.mock.calls[0][1] as string;
+    const usedHash = compare.mock.calls[0][1];
     expect(usedHash).not.toContain('invalidinvalid');
     expect(compare.mock.calls[0][0]).toBe('x');
   });
@@ -123,9 +127,7 @@ describe('login timing equaliser', () => {
 describe('phone login timing', () => {
   it('pads a too-short number to one compare instead of returning instantly', async () => {
     const { svc } = build([]);
-    await expectUnauthorized(
-      svc.login({ email: '12345', password: 'x' } as never),
-    );
+    await expectUnauthorized(svc.login({ email: '12345', password: 'x' }));
     expect(compare).toHaveBeenCalledTimes(1);
   });
 
@@ -135,7 +137,7 @@ describe('phone login timing', () => {
       user({ id: 'u2', phone: '+306900000002' }),
     ]);
     await expectUnauthorized(
-      svc.login({ email: '+306900000001', password: 'wrong' } as never),
+      svc.login({ email: '+306900000001', password: 'wrong' }),
     );
     expect(compare).toHaveBeenCalledTimes(1);
   });

@@ -382,7 +382,8 @@ describe('VERI*FACTU QR on the receipt', () => {
 
 describe('myDATA (Greece) block on the receipt', () => {
   const mydata: import('../mydata/mydata.service').ReceiptMyData = {
-    qrCodeUrl: 'https://www1.aade.gr/webtax/synallassontesQR?id=123&mark=400001234567890',
+    qrCodeUrl:
+      'https://www1.aade.gr/webtax/synallassontesQR?id=123&mark=400001234567890',
     mark: '400001234567890',
     uid: 'ABCDEF1234567890',
     authenticationCode: 'A1B2C3',
@@ -461,7 +462,10 @@ describe('myDATA (Greece) block on the receipt', () => {
   });
 
   it('prints a sandbox marker so a test receipt is never mistaken for a real one', () => {
-    const { text } = readJob(job(order, { ...mydata, sandbox: true }).buffer, 'CP1253');
+    const { text } = readJob(
+      job(order, { ...mydata, sandbox: true }).buffer,
+      'CP1253',
+    );
     expect(text).toContain('TEST (Sandbox)');
   });
 
@@ -486,7 +490,10 @@ describe('myDATA (Greece) block on the receipt', () => {
   });
 
   it('does not print a MARK-only block when mark is empty', () => {
-    const { text } = readJob(job(order, { ...mydata, mark: '' }).buffer, 'CP1253');
+    const { text } = readJob(
+      job(order, { ...mydata, mark: '' }).buffer,
+      'CP1253',
+    );
     expect(text).not.toContain('MARK:');
   });
 });

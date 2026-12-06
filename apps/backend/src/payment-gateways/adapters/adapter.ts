@@ -38,7 +38,8 @@ export interface CreatePaymentInput {
 
 export interface CreatePaymentResult {
   providerRef: string;
-  checkoutUrl: string;
+  /** Hosted page for the payer, or null for in-person payments collected on a reader. */
+  checkoutUrl: string | null;
 }
 
 export interface RemoteStatus {
@@ -99,6 +100,14 @@ export interface PaymentGatewayAdapter {
   readonly integration: string;
   /** Which fields are needed. Webhook secret is required to accept webhooks. */
   readonly fields: GatewayField[];
+  /**
+   * Card-present only: a one-time connection token so the POS browser can
+   * attach a physical reader to the merchant account without holding the
+   * secret key. Absent = this gateway has no in-person reader flow.
+   */
+  cardPresentConnectionToken?(ctx: GatewayContext): Promise<{
+    secret: string;
+  }>;
   /** Cashfree-style providers insist on a payer phone. */
   readonly requiresCustomerPhone?: boolean;
   /** Honest list of what is not implemented. */

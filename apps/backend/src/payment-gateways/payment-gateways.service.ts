@@ -8,7 +8,11 @@ import {
 import type { GatewayMode, PaymentGatewayConnection } from '@prisma/client';
 import { decryptSecret, encryptSecret } from '../integration-hub/secret-box';
 import { PrismaService } from '../prisma/prisma.service';
-import type { GatewayContext, PaymentGatewayAdapter } from './adapters/adapter';
+import type {
+  GatewayContext,
+  GatewayModeKey,
+  PaymentGatewayAdapter,
+} from './adapters/adapter';
 import { getAdapter, listAdapters } from './adapters/registry';
 import { BUILTIN_CATALOG, COUNTRY_NAMES, RESEARCHED_AT } from './catalog-data';
 
@@ -497,5 +501,40 @@ export class PaymentGatewaysService implements OnModuleInit {
 
   adaptersAvailable() {
     return listAdapters().map((a) => ({ key: a.key, name: a.name }));
+  }
+
+  /**
+   * Card-present only: hands the POS browser a one-time Stripe connection
+   * token so it can attach the reader. The merchant's secret key never leaves
+   * the server; a token is single-use and worthless to anything but a reader
+   * connect call.
+   */
+  async cardPresentConnectionToken(restaurantId: string) {
+    const active = await this.active(restaurantId);
+    if (!active) {
+      throw new BadRequestException(
+        'No online payment gateway is switched on. Set one up in Settings → Payment gateways.',
+      );
+    }
+    const { connection, adapter } = active;
+    if (!adapter.cardPresentConnectionToken) {
+      throw new BadRequestException(
+        `${adapter.name} does not support card-present readers`,
+      );
+    }
+    const mode: GatewayModeKey = connection.mode;
+    const keys = mode === 'TEST' ? connection.testKeys : connection.liveKeys;
+    if (
+      !adapter.fields
+        .filter((f) => f.required)
+        .every((f) => keys.includes(f.key))
+    ) {
+      throw new BadRequestException(
+        `The ${mode === 'TEST' ? 'Test' : 'Live'} credentials are incomplete`,
+      );
+    }
+    return adapter.cardPresentConnectionToken(
+      this.context(restaurantId, connection, mode),
+    );
   }
 }

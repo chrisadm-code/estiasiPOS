@@ -76,7 +76,10 @@ export class VerifactuService {
     const get = (k: string, d: string) =>
       (this.config.get<string>(k) ?? '').trim() || d;
     return {
-      name: get('VERIFACTU_PRODUCER_NAME', 'ESTIASIPOS INFOTECH PRIVATE LIMITED'),
+      name: get(
+        'VERIFACTU_PRODUCER_NAME',
+        'ESTIASIPOS INFOTECH PRIVATE LIMITED',
+      ),
       country: get('VERIFACTU_PRODUCER_COUNTRY', 'IN'),
       idType: get('VERIFACTU_PRODUCER_ID_TYPE', '04'),
       id: get('VERIFACTU_PRODUCER_ID', ''),

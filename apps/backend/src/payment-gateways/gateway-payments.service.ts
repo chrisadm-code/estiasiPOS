@@ -45,6 +45,13 @@ export class GatewayPaymentsService {
     private readonly orders: OrdersService,
   ) {}
 
+  // ----- card present ---------------------------------------------------------
+
+  /** POS-browser token for attaching a Stripe reader; delegates to the gateway settings service. */
+  async cardPresentConnectionToken(restaurantId: string) {
+    return this.gateways.cardPresentConnectionToken(restaurantId);
+  }
+
   // ----- URLs ----------------------------------------------------------------
 
   /** Public base URL for redirects and webhooks. A caller-supplied origin is only honoured if it is in CORS_ORIGIN. */
@@ -126,6 +133,10 @@ export class GatewayPaymentsService {
     }
 
     // Reuse an open link for the same bill instead of creating a second one.
+    // Card-present adapters leave checkoutUrl empty (the guest never opens a
+    // link), so the not-null guard only applies to hosted-checkout providers.
+    const cardPresent =
+      typeof adapter.cardPresentConnectionToken === 'function';
     const reusable = await this.prisma.gatewayPayment.findFirst({
       where: {
         orderId,
@@ -134,7 +145,7 @@ export class GatewayPaymentsService {
         status: 'CREATED',
         amountMinor,
         currency,
-        checkoutUrl: { not: null },
+        ...(cardPresent ? {} : { checkoutUrl: { not: null } }),
         createdAt: { gt: new Date(Date.now() - REUSE_WINDOW_MS) },
       },
       orderBy: { createdAt: 'desc' },

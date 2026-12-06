@@ -1286,7 +1286,8 @@ export class StockJournalController {
       include: { ingredient: { select: { name: true } } },
       orderBy: { occurredAt: 'asc' },
     });
-    if (rows.length === 0) throw new NotFoundException('No waste entries found');
+    if (rows.length === 0)
+      throw new NotFoundException('No waste entries found');
 
     const buffer = buildWasteSlipEscPos(
       {
@@ -1303,7 +1304,11 @@ export class StockJournalController {
     if (via === 'device') {
       // The phone/tablet prints it (Bluetooth or system print), so the server
       // only hands over the bytes.
-      return { ok: true as const, printed: rows.length, escpos: [buffer.toString('base64')] };
+      return {
+        ok: true as const,
+        printed: rows.length,
+        escpos: [buffer.toString('base64')],
+      };
     }
     try {
       await sendToBranchPrinter(branch, buffer);

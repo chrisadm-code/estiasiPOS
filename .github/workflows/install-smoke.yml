@@ -36,7 +36,7 @@ jobs:
       - name: One-line install (as published)
         if: github.event_name != 'pull_request'
         working-directory: ${{ runner.temp }}
-        run: curl -fsSL https://raw.githubusercontent.com/YOUR_GH_USER/estiasipos/master/scripts/quickstart.sh | bash
+        run: curl -fsSL https://raw.githubusercontent.com/chrisadm-code/estiasipos/master/scripts/quickstart.sh | bash
       - name: Install from this checkout (PR)
         if: github.event_name == 'pull_request'
         run: bash "$GITHUB_WORKSPACE/scripts/quickstart.sh"

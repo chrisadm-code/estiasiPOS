@@ -130,6 +130,21 @@ export const BUILTIN_CATALOG: CatalogSeed[] = [
     ],
   },
   {
+    key: 'stripe-terminal',
+    name: 'Stripe Terminal (Kartenterminal)',
+    countries: ['US', 'GB', 'ES'],
+    integration: 'In-person card-present payment on a Stripe reader',
+    docsUrl: 'https://docs.stripe.com/terminal',
+    adapter: 'stripe-terminal',
+    notes:
+      'Card present on a physical reader: the POS creates the PaymentIntent, the browser connects the reader with a one-time connection token, settlement is proven server-to-server. Reader availability per country must be checked in the Stripe dashboard before going live.',
+    sources: [
+      'https://docs.stripe.com/terminal',
+      'https://docs.stripe.com/api/payment_intents/create',
+      'https://docs.stripe.com/terminal/features/connect',
+    ],
+  },
+  {
     key: 'paypal-braintree',
     name: 'PayPal / Braintree',
     countries: ['US', 'GB'],

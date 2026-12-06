@@ -36,14 +36,16 @@ const fmt = (v: string | number | bigint): string => {
 };
 
 /** Builds the plain-text lines for one waste entry, so tests can assert wording. */
-export function wasteSlipLines(e: WasteSlipEntry, f: { timeZone?: string; locale?: string }): string[] {
-  const when = new Date(e.occurredAt).toLocaleString(f.locale, { timeZone: f.timeZone });
+export function wasteSlipLines(
+  e: WasteSlipEntry,
+  f: { timeZone?: string; locale?: string },
+): string[] {
+  const when = new Date(e.occurredAt).toLocaleString(f.locale, {
+    timeZone: f.timeZone,
+  });
   const name = e.ingredient?.name ?? '?';
   const qty = `${fmt(e.enteredQuantity)} ${e.enteredUnit}`;
-  const lines = [
-    e.reason,
-    `${name}  ${qty}`,
-  ];
+  const lines = [e.reason, `${name}  ${qty}`];
   if (e.location) lines.push(`Location: ${e.location}`);
   if (e.shift) lines.push(`Shift: ${e.shift}`);
   if (e.note) lines.push(`Note: ${e.note}`);
@@ -68,10 +70,16 @@ export function buildWasteSlipEscPos(
   w.rule('=');
   w.text(header.branchName, { align: 'center' });
   w.row('Printed by', header.userName);
-  w.row('Printed at', new Date().toLocaleString(header.locale, { timeZone: header.timeZone }));
+  w.row(
+    'Printed at',
+    new Date().toLocaleString(header.locale, { timeZone: header.timeZone }),
+  );
   w.rule();
   for (const e of entries) {
-    for (const line of wasteSlipLines(e, { timeZone: header.timeZone, locale: header.locale })) {
+    for (const line of wasteSlipLines(e, {
+      timeZone: header.timeZone,
+      locale: header.locale,
+    })) {
       w.text(line, { bold: line === e.reason });
     }
     w.rule();

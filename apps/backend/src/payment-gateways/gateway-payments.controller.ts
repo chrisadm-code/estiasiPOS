@@ -81,6 +81,12 @@ export class GatewayPaymentsController {
   }
 
   @Auth('bills.print')
+  @Post('payment-gateways/card-present/connection-token')
+  async connectionToken(@CurrentUser() u: SessionUser) {
+    return this.svc.cardPresentConnectionToken(u.restaurantId);
+  }
+
+  @Auth('bills.print')
   @Get('payment-gateways/active')
   active(@CurrentUser() u: SessionUser) {
     return this.svc.activeSummary(u.restaurantId);

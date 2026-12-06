@@ -35,7 +35,7 @@ jobs:
           echo "no answer (last code $code)" >&2; exit 1
       - name: Installed version is the latest release
         run: |
-          latest=$(curl -fsSLI -o /dev/null -w '%{url_effective}' https://github.com/YOUR_GH_USER/estiasipos/releases/latest | sed -n 's|.*/releases/tag/v\{0,1\}||p')
+          latest=$(curl -fsSLI -o /dev/null -w '%{url_effective}' https://github.com/chrisadm-code/estiasipos/releases/latest | sed -n 's|.*/releases/tag/v\{0,1\}||p')
           have=$(dpkg-query -W -f='${Version}' estiasipos)
           echo "latest=$latest installed=$have"; [ "$latest" = "$have" ]
       - name: Remove and purge

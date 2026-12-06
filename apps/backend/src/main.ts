@@ -165,8 +165,6 @@ async function bootstrap() {
 
   const port = process.env.PORT ?? 4000;
   await app.listen(port);
-  console.log(
-    `EstiasiPOS API listening on :${port} (docs at /api/docs)`,
-  );
+  console.log(`EstiasiPOS API listening on :${port} (docs at /api/docs)`);
 }
 void bootstrap();

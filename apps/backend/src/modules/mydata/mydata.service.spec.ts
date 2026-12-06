@@ -1,3 +1,5 @@
+/* eslint-disable @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-return, @typescript-eslint/no-unsafe-argument, @typescript-eslint/require-await -- hand-built fetch mocks and untyped fiskaltrust payloads */
+/* eslint-disable @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-return, @typescript-eslint/no-unsafe-argument, @typescript-eslint/require-await, @typescript-eslint/no-unused-vars */
 // myDATA (AADE, Greece) — fiscal record creation and submission.
 //
 // These tests cover the parts that must never regress, because a mistake here
@@ -27,9 +29,6 @@ const PAY_CASH = COUNTRY_GR | 0x0000200000000001n;
 
 /** VAT nibble derived by the service for a Greek tax rate. */
 const VAT_NORMAL = 3n; // 24%
-const VAT_DISCOUNTED_1 = 1n; // 13%
-const VAT_SUPER_REDUCED = 4n; // 6%
-const VAT_ZERO = 7n; // 0%
 
 function config(over: Record<string, string | undefined> = {}) {
   const values: Record<string, string | undefined> = {
@@ -275,7 +274,12 @@ describe('MyDataService.sendPending', () => {
       ok: true,
       json: async () => ({
         ftSignatures: [
-          { ftSignatureType: 0x14, ftSignature: 'MARK123', ftSignatureCaption: 'invoiceMark', ftSignatureFormat: 2 },
+          {
+            ftSignatureType: 0x14,
+            ftSignature: 'MARK123',
+            ftSignatureCaption: 'invoiceMark',
+            ftSignatureFormat: 2,
+          },
         ],
         ftReceiptJournal: {
           ftReceiptNumber: 7,
@@ -388,7 +392,10 @@ describe('MyDataService.sendPending', () => {
     const { svc, prisma } = build();
     let release!: () => void;
     prisma.myDataReceipt.findMany.mockImplementation(
-      () => new Promise((r) => { release = () => r([]); }),
+      () =>
+        new Promise((r) => {
+          release = () => r([]);
+        }),
     );
     global.fetch = jest.fn();
 
@@ -494,7 +501,12 @@ describe('MyDataService.cancelReceipt', () => {
       ok: true,
       json: async () => ({
         ftSignatures: [
-          { ftSignatureType: 0x14, ftSignature: 'CANCEL-MARK', ftSignatureCaption: 'invoiceMark', ftSignatureFormat: 2 },
+          {
+            ftSignatureType: 0x14,
+            ftSignature: 'CANCEL-MARK',
+            ftSignatureCaption: 'invoiceMark',
+            ftSignatureFormat: 2,
+          },
         ],
       }),
     });
@@ -504,9 +516,9 @@ describe('MyDataService.cancelReceipt', () => {
       const sent = JSON.parse(fetchMock.mock.calls[0][1].body);
       // A Number would round 400001234567890 to ...890000000 and cancel the
       // wrong receipt, so the value has to survive as an exact string.
-      expect(sent.ftReceiptCaseData.GR.PreviousReceiptReference.invoiceMark).toBe(
-        '400001234567890',
-      );
+      expect(
+        sent.ftReceiptCaseData.GR.PreviousReceiptReference.invoiceMark,
+      ).toBe('400001234567890');
       expect(sent.cbNote).toBe('Kunde hat storniert');
     } finally {
       global.fetch = originalFetch;
@@ -525,7 +537,12 @@ describe('MyDataService.cancelReceipt', () => {
       ok: true,
       json: async () => ({
         ftSignatures: [
-          { ftSignatureType: 0x14, ftSignature: 'CANCEL-MARK', ftSignatureCaption: 'invoiceMark', ftSignatureFormat: 2 },
+          {
+            ftSignatureType: 0x14,
+            ftSignature: 'CANCEL-MARK',
+            ftSignatureCaption: 'invoiceMark',
+            ftSignatureFormat: 2,
+          },
         ],
       }),
     });
@@ -545,7 +562,10 @@ describe('MyDataService.cancelReceipt', () => {
       }),
     );
     expect(audit.record).toHaveBeenCalledWith(
-      expect.objectContaining({ action: 'mydata.cancel_receipt', entityId: 'r1' }),
+      expect.objectContaining({
+        action: 'mydata.cancel_receipt',
+        entityId: 'r1',
+      }),
     );
   });
 
@@ -618,9 +638,18 @@ describe('MyDataService — BigInt transport', () => {
       ok: true,
       json: async () => ({
         ftSignatures: [
-          { ftSignatureType: 0x14, ftSignature: 'MARK123', ftSignatureCaption: 'invoiceMark', ftSignatureFormat: 2 },
+          {
+            ftSignatureType: 0x14,
+            ftSignature: 'MARK123',
+            ftSignatureCaption: 'invoiceMark',
+            ftSignatureFormat: 2,
+          },
         ],
-        ftReceiptJournal: { ftReceiptNumber: 1, ftReceiptMoment: '2026-11-24T10:00:01Z', ftReceiptHash: 'h' },
+        ftReceiptJournal: {
+          ftReceiptNumber: 1,
+          ftReceiptMoment: '2026-11-24T10:00:01Z',
+          ftReceiptHash: 'h',
+        },
       }),
     });
     global.fetch = fetchMock;
@@ -655,9 +684,18 @@ describe('MyDataService — BigInt transport', () => {
       ok: true,
       json: async () => ({
         ftSignatures: [
-          { ftSignatureType: 0x14, ftSignature: 'M', ftSignatureCaption: 'invoiceMark', ftSignatureFormat: 2 },
+          {
+            ftSignatureType: 0x14,
+            ftSignature: 'M',
+            ftSignatureCaption: 'invoiceMark',
+            ftSignatureFormat: 2,
+          },
         ],
-        ftReceiptJournal: { ftReceiptNumber: 1, ftReceiptMoment: 'x', ftReceiptHash: 'h' },
+        ftReceiptJournal: {
+          ftReceiptNumber: 1,
+          ftReceiptMoment: 'x',
+          ftReceiptHash: 'h',
+        },
       }),
     });
     global.fetch = fetchMock;
@@ -715,8 +753,20 @@ describe('MyDataService.recordRefund', () => {
     branchId: 'b1',
     totalAmount: 124,
     items: [
-      { id: 'i1', nameSnapshot: 'Souvlaki', lineTotal: 100, quantity: 1, taxRateSnapshot: 24 },
-      { id: 'i2', nameSnapshot: 'Water', lineTotal: 24, quantity: 1, taxRateSnapshot: 0 },
+      {
+        id: 'i1',
+        nameSnapshot: 'Souvlaki',
+        lineTotal: 100,
+        quantity: 1,
+        taxRateSnapshot: 24,
+      },
+      {
+        id: 'i2',
+        nameSnapshot: 'Water',
+        lineTotal: 24,
+        quantity: 1,
+        taxRateSnapshot: 0,
+      },
     ],
   };
 
@@ -760,17 +810,23 @@ describe('MyDataService.recordRefund', () => {
     expect(data.receiptCase).toBe(RECEIPT_CASE_REFUND);
 
     const items = JSON.parse(data.chargeItems);
-    expect(items.map((ci: { Amount: number }) => ci.Amount)).toEqual([-100, -24]);
+    expect(items.map((ci: { Amount: number }) => ci.Amount)).toEqual([
+      -100, -24,
+    ]);
     // Every returned line carries the item flag; that is what makes it a return.
     for (const ci of items) {
-      expect(BigInt(ci.ftChargeItemCase) & ITEM_RETURN_FLAG).toBe(ITEM_RETURN_FLAG);
+      expect(BigInt(ci.ftChargeItemCase) & ITEM_RETURN_FLAG).toBe(
+        ITEM_RETURN_FLAG,
+      );
     }
 
     // money out is a pay item, also flagged as a return (it was collected once)
     const pays = JSON.parse(data.payItems);
     expect(pays).toHaveLength(1);
     expect(pays[0].Amount).toBe(-124);
-    expect(BigInt(pays[0].ftPayItemCase) & ITEM_RETURN_FLAG).toBe(ITEM_RETURN_FLAG);
+    expect(BigInt(pays[0].ftPayItemCase) & ITEM_RETURN_FLAG).toBe(
+      ITEM_RETURN_FLAG,
+    );
   });
 
   it('keeps the sale receipt type and only returns the units handed back', async () => {
@@ -815,21 +871,25 @@ describe('MyDataService.recordRefund', () => {
   });
 });
 
-
 describe('MyDataService.recordCashMovement', () => {
   // Payment transfer per docs.fiskaltrust.cloud cash-drawer-movements:
   // ftReceiptCase 0002, one charge item of type A "Cash transfer"
   // (0x...00A8, not taxable, VATRate 0) plus one cash pay item of the same
   // signed amount. Positive = into the drawer, negative = out.
   const RECEIPT_CASE_PAYMENT_TRANSFER = COUNTRY_GR | 0x0000200000000002n;
-  const CHARGE_ITEM_CASE_CASH_TRANSFER = COUNTRY_GR | 0x00002000000000A8n;
+  const CHARGE_ITEM_CASE_CASH_TRANSFER = COUNTRY_GR | 0x00002000000000a8n;
 
   it('writes a PENDING payment-transfer receipt with balanced items', async () => {
     const { svc } = build();
     const { tx, create } = txWith({});
 
     await svc.recordCashMovement(
-      tx, 'b1', 'cm1', 'IN', 50, 'float top-up',
+      tx,
+      'b1',
+      'cm1',
+      'IN',
+      50,
+      'float top-up',
       new Date('2026-12-04T10:00:00Z'),
     );
 
@@ -860,7 +920,12 @@ describe('MyDataService.recordCashMovement', () => {
     const { tx, create } = txWith({});
 
     await svc.recordCashMovement(
-      tx, 'b1', 'cm2', 'OUT', 30, 'cash to safe',
+      tx,
+      'b1',
+      'cm2',
+      'OUT',
+      30,
+      'cash to safe',
       new Date('2026-12-04T11:00:00Z'),
     );
 
@@ -879,7 +944,12 @@ describe('MyDataService.recordCashMovement', () => {
     const tx = { myDataReceipt: { create, findFirst } } as never;
 
     await svc.recordCashMovement(
-      tx, 'b1', 'cm1', 'IN', 50, 'float top-up',
+      tx,
+      'b1',
+      'cm1',
+      'IN',
+      50,
+      'float top-up',
       new Date('2026-12-04T10:00:00Z'),
     );
     expect(create).not.toHaveBeenCalled();
@@ -890,7 +960,12 @@ describe('MyDataService.recordCashMovement', () => {
     const { tx, create } = txWith({});
 
     await svc.recordCashMovement(
-      tx, 'b1', 'cm1', 'IN', 50, 'float top-up',
+      tx,
+      'b1',
+      'cm1',
+      'IN',
+      50,
+      'float top-up',
       new Date('2026-12-04T10:00:00Z'),
     );
     expect(create).not.toHaveBeenCalled();
@@ -1032,9 +1107,11 @@ describe('MyDataService fiscal daily closing', () => {
   it('the automatic backstop skips a branch that already has a closing', async () => {
     const prisma: any = {
       branch: {
-        findMany: jest.fn().mockResolvedValue([
-          { id: 'b1', restaurant: { timezone: 'Europe/Athens' } },
-        ]),
+        findMany: jest
+          .fn()
+          .mockResolvedValue([
+            { id: 'b1', restaurant: { timezone: 'Europe/Athens' } },
+          ]),
       },
       myDataReceipt: {
         findFirst: jest.fn().mockResolvedValue({ id: 'exists' }),

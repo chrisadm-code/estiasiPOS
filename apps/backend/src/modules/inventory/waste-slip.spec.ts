@@ -1,4 +1,8 @@
-import { buildWasteSlipEscPos, wasteSlipLines, type WasteSlipEntry } from './waste-slip';
+import {
+  buildWasteSlipEscPos,
+  wasteSlipLines,
+  type WasteSlipEntry,
+} from './waste-slip';
 
 const entry = (over: Partial<WasteSlipEntry> = {}): WasteSlipEntry => ({
   id: 'w1',
@@ -19,7 +23,9 @@ describe('waste slip', () => {
   it('renders item, quantity and reason without any receipt markers', () => {
     const lines = wasteSlipLines(entry(), {});
     expect(lines).toContain('SPOILED');
-    expect(lines.some((l) => l.startsWith('Feta') && l.includes('0.4 kg'))).toBe(true);
+    expect(
+      lines.some((l) => l.startsWith('Feta') && l.includes('0.4 kg')),
+    ).toBe(true);
     expect(lines.join('\n')).toContain('Fridge broke');
     expect(lines.join('\n')).toContain('Maria');
   });
@@ -42,7 +48,14 @@ describe('waste slip', () => {
   it('supports several entries on one slip', () => {
     const buf = buildWasteSlipEscPos(
       { branchName: 'Center', userName: 'Nikos' },
-      [entry(), entry({ id: 'w2', reason: 'EXPIRED', ingredient: { name: 'Tomatoes' } })],
+      [
+        entry(),
+        entry({
+          id: 'w2',
+          reason: 'EXPIRED',
+          ingredient: { name: 'Tomatoes' },
+        }),
+      ],
     );
     expect(buf.toString('latin1')).toContain('Tomatoes');
   });

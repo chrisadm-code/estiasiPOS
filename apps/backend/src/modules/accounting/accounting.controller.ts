@@ -15,12 +15,10 @@ import {
   cashMovementSchema,
   expenseSchema,
   monthlyClosingSchema,
-  yearlyClosingSchema,
   type CashClosingDto,
   type CashMovementDto,
   type ExpenseDto,
   type MonthlyClosingDto,
-  type YearlyClosingDto,
   type SessionUser,
 } from '@estiasipos-restaurant/types';
 import { Auth } from '../../common/decorators/auth.decorator';
@@ -177,12 +175,7 @@ export class AccountingController {
     @Body() body: MonthlyClosingDto,
   ) {
     await this.access(u, branchId);
-    return this.accounting.closeMonth(
-      branchId,
-      u.id,
-      body.month,
-      body.note,
-    );
+    return this.accounting.closeMonth(branchId, u.id, body.month, body.note);
   }
 
   @Auth('accounting.manage')
@@ -205,6 +198,42 @@ export class AccountingController {
     await this.access(u, branchId);
     const snap = await this.accounting.monthlySnapshot(branchId, month);
     if (!snap) throw new NotFoundException('Month is not closed');
+    return snap;
+  }
+
+  @Auth('accounting.manage')
+  @AuditAction('year.closed', 'YearlyClosing')
+  @Post('yearly-closing')
+  @UsePipes(new ZodValidationPipe(yearlyClosingSchema))
+  async closeYear(
+    @CurrentUser() u: SessionUser,
+    @Query('branchId') branchId: string,
+    @Body() body: YearlyClosingDto,
+  ) {
+    await this.access(u, branchId);
+    return this.accounting.closeYear(branchId, u.id, body.year, body.note);
+  }
+
+  @Auth('accounting.manage')
+  @Get('yearly-closing')
+  async yearlyClosings(
+    @CurrentUser() u: SessionUser,
+    @Query('branchId') branchId: string,
+  ) {
+    await this.access(u, branchId);
+    return this.accounting.listYearlyClosings(branchId);
+  }
+
+  @Auth('accounting.manage')
+  @Get('yearly-closing/snapshot')
+  async yearlySnapshot(
+    @CurrentUser() u: SessionUser,
+    @Query('branchId') branchId: string,
+    @Query('year') year: string,
+  ) {
+    await this.access(u, branchId);
+    const snap = await this.accounting.yearlySnapshot(branchId, year);
+    if (!snap) throw new NotFoundException('Year is not closed');
     return snap;
   }
 
