@@ -34,48 +34,50 @@ jobs:
       - name: Build both architectures
         run: |
           VERSION="${{ github.event.inputs.version }}"; VERSION="${VERSION#v}"
-          TAGGED=0
           if [ -z "$VERSION" ]; then
-            # A tag that points at this exact commit is a release; a tag
-            # further back is not (the package would pin images that were
-            # built for an older tree).
+            # A tag pointing at this exact commit is a release; a tag further
+            # back is not (the package would pin images for an older tree).
             VERSION="$(git describe --tags --exact-match 2>/dev/null | sed 's/^v//')"
-            [ -n "$VERSION" ] && TAGGED=1
           fi
+
           if [ -n "$VERSION" ]; then
-            # Explicit release build (workflow_dispatch input or vX.Y.Z tag):
-            # the publish workflow tags these images with the same version.
+            # Release build: publish.yml tags these images with the version.
             IMAGE_TAG="$VERSION"
           else
-            # Dev build off master: publish.yml pushes :edge and :sha-<sha>.
-            VERSION="0.0.0-dev.$(git rev-parse --short HEAD)"
-            IMAGE_TAG="sha-$(git rev-parse --short HEAD)"
+            # Dev build off master. publish.yml pushes :sha-<sha> for the same
+            # commit, but it only triggers on app-path changes — a commit that
+            # touches just .github/workflows/ never gets its own images. Wait
+            # briefly for the sha tag, then fall back to :edge, which is the
+            # newest published master build.
+            SHA=$(git rev-parse --short HEAD)
+            VERSION="0.0.0-dev.$SHA"
+            IMAGE_TAG="sha-$SHA"
+            IMG="ghcr.io/chrisadm-code/estiasipos-backend"
+            for i in $(seq 1 8); do
+              if docker manifest inspect "$IMG:$IMAGE_TAG" >/dev/null 2>&1; then break; fi
+              echo "  $IMG:$IMAGE_TAG not published yet ($i/8)"
+              sleep 30
+            done
+            if ! docker manifest inspect "$IMG:$IMAGE_TAG" >/dev/null 2>&1; then
+              echo "::warning::No image was published for this commit (publish.yml only runs on app changes). Pinning :edge instead — this dev package then runs the newest master build, not this exact tree."
+              IMAGE_TAG="edge"
+            fi
           fi
+
           echo "deb version: $VERSION — pinned container images: $IMAGE_TAG"
           IMAGE_TAG="$IMAGE_TAG" packaging/deb/build.sh "$VERSION"
           for f in dist/*.deb; do dpkg-deb -I "$f" | head -12; done
-      - name: Pinned container images exist
-        # A .deb whose image tag was never published installs fine and then
-        # dies at first start with "manifest unknown". Catch that here instead
-        # of 20 minutes into the install test.
-        #
-        # This workflow runs in parallel with "Publish Docker images" for the
-        # same commit, so the tag may simply not have been pushed yet: wait for
-        # it for up to ~12 minutes, then fail with the real diagnosis.
+      - name: Pinned container images resolve
+        # A .deb whose image tag does not exist installs fine and then dies at
+        # first start with "manifest unknown". Prove the tag we wrote into the
+        # package actually resolves, right here.
         run: |
           dpkg-deb -x "$(ls dist/*_amd64.deb)" /tmp/x
-          tag=$(grep -ohE 'ghcr.io/[^@ ]+:[^@ ]+' /tmp/x/usr/lib/estiasipos/docker-compose.yml | head -1)
-          echo "waiting for $tag"
-          for i in $(seq 1 24); do
-            if docker manifest inspect "$tag" >/dev/null 2>&1; then
-              echo "OK: $tag exists (attempt $i)"
-              exit 0
-            fi
-            echo "  attempt $i/24: not published yet"
-            sleep 30
+          for img in $(grep -ohE 'ghcr.io/[^@ ]+:[^@ ]+' /tmp/x/usr/lib/estiasipos/docker-compose.yml | sort -u); do
+            echo "checking $img"
+            docker manifest inspect "$img" >/dev/null
+            echo "  OK"
           done
-          echo "::error::$tag was never published. The deb would install and then fail at first start with 'manifest unknown'. Check the Publish Docker images run for this commit." >&2
-          exit 1
       - name: Scripts parse
         run: for f in packaging/deb/postinst packaging/deb/prerm packaging/deb/postrm packaging/deb/build.sh packaging/deb/test.sh; do bash -n "$f"; done
       - uses: actions/upload-artifact@v4
