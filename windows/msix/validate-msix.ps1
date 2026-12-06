@@ -127,6 +127,18 @@ try {
         }
     }
 
+    Test-Check "Package Identity Name is not a placeholder" {
+        # makeappx rejects a Name with spaces outright (schema pattern
+        # [-.A-Za-z0-9]+), so a literal "YOUR ..." placeholder here means the
+        # Store-reserved identity was never filled in. Fail loudly rather
+        # than shipping an unpackable manifest.
+        $name = $manifest.Package.Identity.Name
+        if ([string]::IsNullOrWhiteSpace($name)) { throw "Identity Name is empty" }
+        if ($name -match 'your (publisher|app)id|your appidentity') {
+            throw "Identity Name is still a placeholder ('$name') — set the real Partner Center-reserved package identity before shipping"
+        }
+    }
+
     Test-Check "Package identity (Name/Version/Architecture) is well-formed" {
         $identity = $manifest.Package.Identity
         if ([string]::IsNullOrWhiteSpace($identity.Name)) { throw "Identity Name is empty" }

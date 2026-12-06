@@ -6,14 +6,20 @@
   IgnorableNamespaces="uap rescap">
 
   <!--
-    Package identity. Name/Publisher come from Partner Center's "View
-    product identity" page for this app (Store ID 9NRG9BVFCMN5, PFN
-    YOUR PublisherID.YourAppIdentity_wsh4jzg5a6682) — Publisher MUST
+    Package identity. Publisher comes from Partner Center's "View product
+    identity" page for this app (Store ID 9NRG9BVFCMN5) — Publisher MUST
     exactly match the CN issued there, or Store validation and any
     Add-AppxPackage install reject the package.
+
+    Name is the MSIX package identity and must satisfy the schema pattern
+    [-.A-Za-z0-9]+ (a literal placeholder like "YOUR PublisherID..." is
+    rejected by makeappx). It currently keeps the fork's inherited upstream
+    identity; a Store submission must replace it with the Name that Partner
+    Center actually reserved (the PFN then becomes <Name>_wsh4jzg5a6682,
+    since the publisher hash derives from the Publisher CN above).
   -->
   <Identity
-    Name="YOUR PublisherID.YourAppIdentity"
+    Name="NodedrInfotech.OrderRestro"
     Publisher="CN=11C721FC-E399-4888-B532-7BFCD5C491B3"
     Version="1.0.16.0"
     ProcessorArchitecture="x64" />

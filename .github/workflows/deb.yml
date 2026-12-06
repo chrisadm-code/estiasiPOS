@@ -34,10 +34,35 @@ jobs:
       - name: Build both architectures
         run: |
           VERSION="${{ github.event.inputs.version }}"; VERSION="${VERSION#v}"
-          [ -n "$VERSION" ] || VERSION="$(git describe --tags --abbrev=0 2>/dev/null | sed 's/^v//')"
-          [ -n "$VERSION" ] || VERSION="0.0.0-dev.$(git rev-parse --short HEAD)"
-          packaging/deb/build.sh "$VERSION"
+          TAGGED=0
+          if [ -z "$VERSION" ]; then
+            # A tag that points at this exact commit is a release; a tag
+            # further back is not (the package would pin images that were
+            # built for an older tree).
+            VERSION="$(git describe --tags --exact-match 2>/dev/null | sed 's/^v//')"
+            [ -n "$VERSION" ] && TAGGED=1
+          fi
+          if [ -n "$VERSION" ]; then
+            # Explicit release build (workflow_dispatch input or vX.Y.Z tag):
+            # the publish workflow tags these images with the same version.
+            IMAGE_TAG="$VERSION"
+          else
+            # Dev build off master: publish.yml pushes :edge and :sha-<sha>.
+            VERSION="0.0.0-dev.$(git rev-parse --short HEAD)"
+            IMAGE_TAG="sha-$(git rev-parse --short HEAD)"
+          fi
+          echo "deb version: $VERSION — pinned container images: $IMAGE_TAG"
+          IMAGE_TAG="$IMAGE_TAG" packaging/deb/build.sh "$VERSION"
           for f in dist/*.deb; do dpkg-deb -I "$f" | head -12; done
+      - name: Pinned container images exist
+        # A .deb whose image tag was never published installs fine and then
+        # dies at first start with "manifest unknown". Catch that here, in
+        # seconds, instead of 20 minutes into the install test.
+        run: |
+          tag=$(dpkg-deb -x "$(ls dist/*_amd64.deb)" /tmp/x && grep -ohE 'ghcr.io/[^@ ]+:[^@ ]+' /tmp/x/usr/lib/estiasipos/docker-compose.yml | head -1)
+          echo "checking $tag"
+          docker manifest inspect "$tag" >/dev/null
+          echo "OK: $tag exists"
       - name: Scripts parse
         run: for f in packaging/deb/postinst packaging/deb/prerm packaging/deb/postrm packaging/deb/build.sh packaging/deb/test.sh; do bash -n "$f"; done
       - uses: actions/upload-artifact@v4

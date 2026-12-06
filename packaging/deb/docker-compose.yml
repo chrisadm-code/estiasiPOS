@@ -17,7 +17,7 @@ services:
       timeout: 5s
       retries: 10
   backend:
-    image: ghcr.io/chrisadm-code/estiasipos-backend:@VERSION@
+    image: ghcr.io/chrisadm-code/estiasipos-backend:@IMAGE_TAG@
     container_name: estiasipos-backend
     restart: unless-stopped
     environment:
@@ -44,7 +44,7 @@ services:
       - 'c 189:* rmw'
       - 'c 180:* rmw'
   web:
-    image: ghcr.io/chrisadm-code/estiasipos-web:@VERSION@
+    image: ghcr.io/chrisadm-code/estiasipos-web:@IMAGE_TAG@
     container_name: estiasipos-web
     restart: unless-stopped
     ports:

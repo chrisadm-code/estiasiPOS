@@ -7,11 +7,17 @@ set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd); root=$(cd "$here/../.." && pwd)
 . "$here/product.conf"
 ver="${1:?version, e.g. 1.2.3}"; ver="${ver#v}"
+# Container image tag the package pins. It is NOT always the deb version:
+# a plain push to master produces deb version 0.0.0-dev.<sha> but the
+# publish workflow tags those images sha-<sha>. Only real releases
+# (vX.Y.Z) get an image tag equal to the version. Callers set IMAGE_TAG;
+# it falls back to the version for release builds.
+imgtag="${IMAGE_TAG:-$ver}"
 archs="${2:-amd64 arm64}"; out="${OUT_DIR:-$root/dist}"; mkdir -p "$out"
 for arch in $archs; do
   stage=$(mktemp -d); pkg="$stage/p"
   mkdir -p "$pkg/DEBIAN" "$pkg/usr/lib/$PKG" "$pkg/usr/share/$PKG" "$pkg/lib/systemd/system" "$pkg/usr/share/doc/$PKG"
-  sed "s/@VERSION@/$ver/g" "$here/docker-compose.yml" > "$pkg/usr/lib/$PKG/docker-compose.yml"
+  sed "s/@IMAGE_TAG@/$imgtag/g" "$here/docker-compose.yml" > "$pkg/usr/lib/$PKG/docker-compose.yml"
   # Shipped as an example; postinst creates /etc/$PKG/$PKG.env from it once, so the settings and generated secrets
   # (which match the data volumes) survive remove, purge and upgrades.
   sed "s/@VERSION@/$ver/g" "$here/$PKG.env" > "$pkg/usr/share/$PKG/$PKG.env.example"

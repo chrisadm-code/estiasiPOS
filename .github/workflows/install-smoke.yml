@@ -49,7 +49,7 @@ jobs:
 
       - name: Logs on failure
         if: failure()
-        working-directory: ${{ runner.temp }}/nodedr-restaurant-pos-grc-compatible-pos
+        working-directory: ${{ runner.temp }}/nodedr-restaurant-pos-grc-compatible
         run: docker compose logs --tail=80
 
   windows-script-syntax:
