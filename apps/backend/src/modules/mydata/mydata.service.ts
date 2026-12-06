@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-return, @typescript-eslint/no-unused-vars */
 /* eslint-disable @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-return, @typescript-eslint/no-unsafe-argument -- fiskaltrust API responses are untyped JSON payloads */
 /**
  * mydata.service.ts — myDATA Belegsignierung via fiskaltrust CloudCashbox (Greece)
@@ -1299,7 +1298,6 @@ export class MyDataService {
     originalReceiptId?: string | null;
     closingDate?: Date | null;
   }): Promise<ReceiptMyData> {
-
     // Stored line items may be in either shape: rows written before the v2
     // field fix carry ftChargeLine/ftChargeText/ftChargeAmount, newer rows
     // carry Quantity/Amount/VATRate. Normalize to the v2 model here so

@@ -15,10 +15,12 @@ import {
   cashMovementSchema,
   expenseSchema,
   monthlyClosingSchema,
+  yearlyClosingSchema,
   type CashClosingDto,
   type CashMovementDto,
   type ExpenseDto,
   type MonthlyClosingDto,
+  type YearlyClosingDto,
   type SessionUser,
 } from '@estiasipos-restaurant/types';
 import { Auth } from '../../common/decorators/auth.decorator';
