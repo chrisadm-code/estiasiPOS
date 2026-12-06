@@ -1665,10 +1665,54 @@ export class OrdersService {
     let settlement!: ReturnType<typeof settlePayments>;
     try {
       await this.prisma.$transaction(async (tx) => {
+        // Serialise concurrent checkouts of this order. The PAID update's
+        // `status: 'OPEN'` guard protects the settling path on its own, but two
+        // simultaneous PARTIAL payments would both read `locked === false` and
+        // both apply lockedFigures and redeem coupon/loyalty/gift-card. A
+        // transaction-scoped advisory lock (same pattern as table-session and
+        // order-number) makes the loser wait, then the re-read below decides.
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${'checkout:' + orderId}))`;
+
+        // `locked` above was computed from the pre-transaction read; under the
+        // lock this count is authoritative. If another partial payment slipped
+        // in meanwhile, the bill is already fixed: reuse its stored figures and
+        // only record the new payment against the current balance.
+        const reread = await tx.order.findUniqueOrThrow({
+          where: { id: orderId },
+          select: {
+            _count: { select: { payments: true } },
+            totalAmount: true,
+            loyaltyPointsRedeemed: true,
+            loyaltyDiscountAmount: true,
+            payments: { select: { amount: true } },
+          },
+        });
+        const lockedNow = locked || reread._count.payments > 0;
+        // True when the pre-transaction read saw no payments, but another
+        // partial payment fixed the bill in between (possible only for the
+        // partial path — the paid path is decided by the OPEN guard below).
+        const alreadyLockedByAnother = lockedNow && !locked;
+        if (alreadyLockedByAnother) {
+          // The stored bill is the source of truth; the pre-transaction
+          // computation (discounts, coupons, loyalty) is discarded. The
+          // balance comes from the payments actually stored now, not from the
+          // pre-transaction read the caller worked from.
+          const paidNow = round2(
+            reread.payments.reduce((s, p) => s + Number(p.amount), 0),
+          );
+          const storedBalance = round2(Number(reread.totalAmount) - paidNow);
+          settlement = settlePayments({
+            balance: storedBalance,
+            payments: dto.payments,
+            giftCardApplied: 0,
+            allowPartial: dto.allowPartial,
+          });
+        }
+
         let actualPointsRedeemed = order.loyaltyPointsRedeemed;
         let loyaltyDiscountAmount = Number(order.loyaltyDiscountAmount);
 
-        if (!locked) {
+        if (!lockedNow) {
           loyaltyDiscountAmount = 0;
           actualPointsRedeemed = 0;
           if (auto.couponId) {
@@ -1717,7 +1761,10 @@ export class OrdersService {
           dto.payments.reduce((sum, p) => sum + p.amount, 0),
         );
         let giftCardApplied = 0;
-        if (dto.giftCardCode) {
+        // Only the checkout that fixes the bill may redeem a gift card — and
+        // only against the balance it computed. A late-comer against an
+        // already-fixed bill settles against the stored balance instead.
+        if (dto.giftCardCode && !alreadyLockedByAnother) {
           const remainingAfterManual = round2(balance - manualTotal);
           if (remainingAfterManual > 0) {
             const result = await this.giftCards.debit(
@@ -1737,12 +1784,14 @@ export class OrdersService {
           }
         }
 
-        settlement = settlePayments({
-          balance,
-          payments: dto.payments,
-          giftCardApplied,
-          allowPartial: dto.allowPartial,
-        });
+        if (!alreadyLockedByAnother) {
+          settlement = settlePayments({
+            balance,
+            payments: dto.payments,
+            giftCardApplied,
+            allowPartial: dto.allowPartial,
+          });
+        }
 
         const paymentRows = settlement.payments.map((p, i) => ({
           method: p.method as never,
@@ -1767,8 +1816,10 @@ export class OrdersService {
         }
 
         // The bill's figures are fixed by the first payment, whether or not
-        // it settles the bill.
-        const lockedFigures = locked
+        // it settles the bill. lockedNow (re-checked under the advisory lock)
+        // is authoritative: a payment that slipped in between the outer read
+        // and this transaction makes the bill already fixed.
+        const lockedFigures = lockedNow
           ? {}
           : {
               ...(effectiveCustomerId && !order.customerId

@@ -6,12 +6,19 @@ export function buildUpiUri(opts: {
   amount: number;
   note?: string;
   ref?: string;
+  /** ISO-4217 code of the restaurant's configured currency; defaults to INR. */
+  currency?: string | null;
 }): string {
   const q = new URLSearchParams();
   q.set('pa', opts.vpa);
   if (opts.name) q.set('pn', opts.name.slice(0, 60));
   if (opts.amount > 0) q.set('am', opts.amount.toFixed(2));
-  q.set('cu', 'INR');
+  q.set(
+    'cu',
+    opts.currency && /^[A-Za-z]{3}$/.test(opts.currency)
+      ? opts.currency.toUpperCase()
+      : 'INR',
+  );
   if (opts.note) q.set('tn', opts.note.slice(0, 60));
   if (opts.ref) q.set('tr', opts.ref.slice(0, 35));
   return `upi://pay?${q.toString().replace(/\+/g, '%20')}`;
@@ -36,6 +43,7 @@ export function upiForBill(opts: {
   balanceDue: number;
   isProvisional: boolean;
   currencySymbol?: string;
+  currency?: string | null;
 }): ReceiptUpi | null {
   const vpa = opts.vpa?.trim();
   if (!vpa || !opts.isProvisional || !(opts.balanceDue > 0)) return null;
@@ -46,6 +54,7 @@ export function upiForBill(opts: {
       amount: opts.balanceDue,
       note: `Order ${opts.orderNumber}`,
       ref: opts.orderNumber,
+      currency: opts.currency,
     }),
     amountText: `${opts.currencySymbol ?? 'Rs '}${opts.balanceDue.toFixed(2)}`,
     payee: opts.payeeName?.trim() || null,

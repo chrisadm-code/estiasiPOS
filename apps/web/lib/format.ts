@@ -5,6 +5,11 @@ export function setDefaultCurrency(code?: string | null): void {
   if (code && /^[A-Za-z]{3}$/.test(code)) defaultCurrency = code.toUpperCase();
 }
 
+/** The currently configured default currency ("INR" until settings load). */
+export function getDefaultCurrency(): string {
+  return defaultCurrency;
+}
+
 export function formatCurrency(
   value: number | string,
   currency = defaultCurrency,

@@ -15,6 +15,27 @@ describe('UPI QR on the bill', () => {
     expect(uri).toBe('upi://pay?pa=a%40b&pn=My%20Shop&am=12.50&cu=INR');
   });
 
+  it('carries the restaurant currency in cu (EUR deployments)', () => {
+    const eur = buildUpiUri({ vpa: 'a@b', amount: 12.5, currency: 'EUR' });
+    expect(eur).toContain('cu=EUR');
+    expect(eur).not.toContain('cu=INR');
+    // Lowercase codes are normalised, junk falls back to INR.
+    expect(buildUpiUri({ vpa: 'a@b', amount: 1, currency: 'eur' })).toContain(
+      'cu=EUR',
+    );
+    expect(buildUpiUri({ vpa: 'a@b', amount: 1, currency: 'EU?' })).toContain(
+      'cu=INR',
+    );
+    expect(buildUpiUri({ vpa: 'a@b', amount: 1, currency: null })).toContain(
+      'cu=INR',
+    );
+  });
+
+  it('upiForBill forwards the currency to the deep link', () => {
+    expect(upiForBill({ ...base, currency: 'EUR' })?.uri).toContain('cu=EUR');
+    expect(upiForBill(base)?.uri).toContain('cu=INR');
+  });
+
   it('only appears on an unpaid bill with a UPI id and an amount due', () => {
     expect(upiForBill(base)?.uri).toContain('am=1080.00');
     expect(upiForBill({ ...base, vpa: null })).toBeNull();

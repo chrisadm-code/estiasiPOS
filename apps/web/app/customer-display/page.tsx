@@ -6,7 +6,7 @@ import { QRCodeSVG } from "qrcode.react";
 import { Suspense, useCallback, useEffect, useState } from "react";
 import { playPaymentReceived } from "@/lib/celebrate";
 import { subscribeDisplay, type DisplayState } from "@/lib/customer-display";
-import { formatCurrency } from "@/lib/format";
+import { formatCurrency, getDefaultCurrency } from "@/lib/format";
 import { useBranch } from "@/hooks/use-branch";
 import { useDisplaySettings } from "@/hooks/use-settings";
 
@@ -104,7 +104,7 @@ function OrderScreen({ state, currency }: { state: DisplayState; currency: strin
 function LocalDisplay() {
   const { branchId } = useBranch();
   const { data: settings } = useDisplaySettings(branchId);
-  const currency = settings?.restaurant.currency || "INR";
+  const currency = settings?.restaurant.currency || getDefaultCurrency();
   const [state, setState] = useState<DisplayState>({ kind: "idle" });
   useEffect(() => subscribeDisplay(setState), []);
 

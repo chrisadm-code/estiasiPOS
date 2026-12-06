@@ -6,7 +6,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { api, ApiError } from "@/lib/api";
-import { formatCurrency } from "@/lib/format";
+import { formatCurrency, getDefaultCurrency } from "@/lib/format";
 import { buildUpiUri } from "@/lib/upi";
 import { useI18n } from "@/lib/i18n/context";
 
@@ -68,7 +68,7 @@ export default function PublicBillPage({ params }: { params: Promise<{ token: st
   }
 
   const order = data?.order;
-  const currency = data?.currency ?? "INR";
+  const currency = data?.currency ?? getDefaultCurrency();
   const upiUri =
     data?.upi && order && order.balanceDue > 0
       ? buildUpiUri({
@@ -76,6 +76,7 @@ export default function PublicBillPage({ params }: { params: Promise<{ token: st
           name: data.upi.payeeName,
           amount: order.balanceDue,
           note: `Order ${order.orderNumber}`,
+          currency,
         })
       : null;
 

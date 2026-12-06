@@ -227,6 +227,7 @@ export function CheckoutPanel({
           amount: upiAmount,
           note: `Order ${order.id.slice(-6).toUpperCase()}`,
           ref: order.id,
+          currency: settings?.restaurant.currency,
         });
 
   // Mirror the QR to the customer-facing screen while UPI is selected, and

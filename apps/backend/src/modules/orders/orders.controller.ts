@@ -171,6 +171,7 @@ function upiFor(order: ReceiptData, overrides: BillOverrides) {
     orderNumber: order.orderNumber,
     balanceDue: overrides.balanceDue,
     isProvisional: overrides.isProvisional,
+    currency: r.currency,
   });
 }
 

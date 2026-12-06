@@ -1,6 +1,18 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { formatCurrency, setDefaultCurrency } from "./format.ts";
+import { formatCurrency, getDefaultCurrency, setDefaultCurrency } from "./format.ts";
+
+test("getDefaultCurrency reports the configured default", () => {
+  try {
+    setDefaultCurrency("EUR");
+    assert.equal(getDefaultCurrency(), "EUR");
+    setDefaultCurrency(null);
+    assert.equal(getDefaultCurrency(), "EUR"); // invalid/missing does not reset
+  } finally {
+    setDefaultCurrency("INR");
+  }
+  assert.equal(getDefaultCurrency(), "INR");
+});
 
 test("formatCurrency follows the configured default currency", () => {
   try {
