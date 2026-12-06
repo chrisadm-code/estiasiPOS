@@ -31,12 +31,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v4
         if: github.event_name == 'pull_request'
       - name: One-line install (as published)
         if: github.event_name != 'pull_request'
         working-directory: ${{ runner.temp }}
-        run: curl -fsSL https://raw.githubusercontent.com/chrisadm-code/estiasipos/master/scripts/quickstart.sh | bash
+        run: curl -fsSL https://raw.githubusercontent.com/chrisadm-code/nodedr-restaurant-pos-grc-compatible/master/scripts/quickstart.sh | bash
       - name: Install from this checkout (PR)
         if: github.event_name == 'pull_request'
         run: bash "$GITHUB_WORKSPACE/scripts/quickstart.sh"
@@ -49,14 +49,14 @@ jobs:
 
       - name: Logs on failure
         if: failure()
-        working-directory: ${{ runner.temp }}/estiasipos-pos
+        working-directory: ${{ runner.temp }}/nodedr-restaurant-pos-grc-compatible-pos
         run: docker compose logs --tail=80
 
   windows-script-syntax:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v4
       - name: PowerShell quickstart parses
         shell: pwsh
         run: |

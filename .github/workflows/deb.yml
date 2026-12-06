@@ -29,7 +29,7 @@ jobs:
   build:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v4
         with: { fetch-depth: 0 } # need tags to pick the latest release
       - name: Build both architectures
         run: |
@@ -40,7 +40,7 @@ jobs:
           for f in dist/*.deb; do dpkg-deb -I "$f" | head -12; done
       - name: Scripts parse
         run: for f in packaging/deb/postinst packaging/deb/prerm packaging/deb/postrm packaging/deb/build.sh packaging/deb/test.sh; do bash -n "$f"; done
-      - uses: actions/upload-artifact@v5
+      - uses: actions/upload-artifact@v4
         with: { name: debs, path: "dist/*", if-no-files-found: error }
 
   test:
@@ -54,8 +54,8 @@ jobs:
           - { arch: arm64, runner: ubuntu-24.04-arm }
     runs-on: ${{ matrix.runner }}
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/download-artifact@v5
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
         with: { name: debs, path: dist }
       - name: Verify checksum
         run: cd dist && sha256sum -c ./*_${{ matrix.arch }}.deb.sha256
@@ -70,7 +70,7 @@ jobs:
     runs-on: ubuntu-24.04
     container: debian:12
     steps:
-      - uses: actions/download-artifact@v5
+      - uses: actions/download-artifact@v4
         with: { name: debs, path: dist }
       - name: Add Docker's repository as the installer does, then simulate the install
         run: |
@@ -94,8 +94,8 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/download-artifact@v5
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
         with: { name: debs, path: dist }
       - name: Create or update the release
         env:
