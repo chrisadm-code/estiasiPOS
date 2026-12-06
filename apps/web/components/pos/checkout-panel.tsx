@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { QueryError } from "@/components/ui/query-error";
 import { OnlinePayment } from "@/components/pos/online-payment";
+import { TerminalPayment } from "@/components/pos/terminal-payment";
 import { BillShareDialog } from "@/components/pos/bill-share-dialog";
 import { PaymentMethodButtons } from "@/components/pos/payment-method-buttons";
 import { CustomerPicker } from "@/components/pos/customer-picker";
@@ -732,6 +733,9 @@ export function CheckoutPanel({
           )}
 
           {remainingDue > 0 && <OnlinePayment orderId={order.id} branchId={branchId} />}
+          {remainingDue > 0 && branchId && (
+            <TerminalPayment orderId={order.id} branchId={branchId} />
+          )}
 
           <div className="flex items-center justify-between gap-3 rounded-lg border border-border px-3 py-2">
             <Label htmlFor="split" className="text-xs text-muted-foreground">

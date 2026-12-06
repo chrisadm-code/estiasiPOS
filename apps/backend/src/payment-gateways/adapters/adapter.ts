@@ -36,10 +36,21 @@ export interface CreatePaymentInput {
   customer?: { name?: string; phone?: string; email?: string };
 }
 
+/** Client secret for a payment that already exists at the provider (card-present). */
+export interface ClientSecretResult {
+  clientSecret: string;
+}
+
 export interface CreatePaymentResult {
   providerRef: string;
   /** Hosted page for the payer, or null for in-person payments collected on a reader. */
   checkoutUrl: string | null;
+  /**
+   * Card-present only: the PaymentIntent's client secret for the POS browser
+   * SDK (collectPaymentMethod/processPayment). Not a card secret and useless
+   * without the reader; returned on create, not persisted.
+   */
+  clientSecret?: string;
 }
 
 export interface RemoteStatus {
@@ -107,6 +118,13 @@ export interface PaymentGatewayAdapter {
    */
   cardPresentConnectionToken?(ctx: GatewayContext): Promise<{
     secret: string;
+  }>;
+  /**
+   * Card-present only: the browser SDK's key for a payment that already
+   * exists at the provider (a reused attempt after a POS reload).
+   */
+  cardPresentClientSecret?(ctx: GatewayContext, providerRef: string): Promise<{
+    clientSecret: string;
   }>;
   /** Cashfree-style providers insist on a payer phone. */
   readonly requiresCustomerPhone?: boolean;

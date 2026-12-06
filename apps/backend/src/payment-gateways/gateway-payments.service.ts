@@ -52,6 +52,49 @@ export class GatewayPaymentsService {
     return this.gateways.cardPresentConnectionToken(restaurantId);
   }
 
+  /**
+   * Browser SDK key for a payment that already exists at the provider (a
+   * reused attempt after the POS reloaded). Resolves the adapter from the
+   * payment row so the caller only needs the payment id.
+   */
+  async cardPresentClientSecret(
+    restaurantId: string,
+    branchId: string,
+    id: string,
+  ) {
+    const p = await this.prisma.gatewayPayment.findFirst({
+      where: { id, restaurantId, branchId },
+    });
+    if (!p) throw new NotFoundException('Payment not found');
+    if (!p.providerRef || p.status !== 'CREATED') {
+      throw new BadRequestException('This payment is not waiting on a reader');
+    }
+    const conn = await this.prisma.paymentGatewayConnection.findUnique({
+      where: {
+        restaurantId_provider: {
+          restaurantId: p.restaurantId,
+          provider: p.provider,
+        },
+      },
+    });
+    const entry = await this.prisma.paymentGatewayCatalogEntry.findFirst({
+      where: {
+        key: p.provider,
+        OR: [{ restaurantId: p.restaurantId }, { restaurantId: null }],
+      },
+      orderBy: { restaurantId: 'desc' },
+    });
+    const adapter = getAdapter(entry?.adapter);
+    if (!conn || !adapter?.cardPresentClientSecret) {
+      throw new BadRequestException('This gateway does not use card readers');
+    }
+    const mode: GatewayModeKey = p.mode;
+    return adapter.cardPresentClientSecret(
+      this.gateways.context(restaurantId, conn, mode),
+      p.providerRef,
+    );
+  }
+
   // ----- URLs ----------------------------------------------------------------
 
   /** Public base URL for redirects and webhooks. A caller-supplied origin is only honoured if it is in CORS_ORIGIN. */
@@ -180,7 +223,9 @@ export class GatewayPaymentsService {
         where: { id: row.id },
         data: { providerRef: r.providerRef, checkoutUrl: r.checkoutUrl },
       });
-      return this.present(saved);
+      // Card-present only: the client secret rides along on the create
+      // response and is never stored; a reloaded POS re-fetches it below.
+      return { ...this.present(saved), clientSecret: r.clientSecret };
     } catch (e) {
       const msg =
         e instanceof GatewayError

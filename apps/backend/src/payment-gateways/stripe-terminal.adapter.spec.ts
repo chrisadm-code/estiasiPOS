@@ -33,7 +33,7 @@ describe('stripe-terminal adapter', () => {
     expect(t).toEqual({ secret: 'ct_test_1' });
     const [url, init] = f.mock.calls[0] as [string, RequestInit];
     expect(url).toBe(
-      'https://api.stripe.com/v1/terminal/reader_connections/connection_tokens',
+      'https://api.stripe.com/v1/terminal/connection_tokens',
     );
     expect(init.method).toBe('POST');
     expect((init.headers as Record<string, string>).Authorization).toBe(
@@ -57,7 +57,7 @@ describe('stripe-terminal adapter', () => {
     const body = String(init.body);
     expect(body).toContain('amount=1990');
     expect(body).toContain('currency=eur');
-    expect(body).toContain('payment_method_types%5B%5D=card_present');
+    expect(body).toContain('allowed_payment_method_types%5B%5D=card_present');
     expect(body).toContain('capture_method=automatic');
     expect(body).toContain('metadata%5BgatewayPaymentId%5D=gp1');
     expect((init.headers as Record<string, string>)['Idempotency-Key']).toBe(

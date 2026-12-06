@@ -1,6 +1,7 @@
 import { createHash } from 'crypto';
 import {
   GatewayError,
+  type ClientSecretResult,
   type CreatePaymentInput,
   type CreatePaymentResult,
   type GatewayContext,
@@ -17,7 +18,7 @@ import { hmacHex, safeEqual } from './signature';
 
 // Stripe Terminal (in-person card-present payments on a physical reader).
 // Docs:
-//   https://docs.stripe.com/terminal/features/connect  (connection tokens)
+//   https://docs.stripe.com/api/terminal/connection_tokens  (POST /v1/terminal/connection_tokens)
 //   https://docs.stripe.com/api/payment_intents/create (card_present PI)
 //   https://docs.stripe.com/terminal/payments/connect-reader
 // The server creates the PaymentIntent; the browser POS connects the reader
@@ -54,10 +55,12 @@ interface StripePaymentIntent {
   amount: number | null;
   amount_received: number | null;
   currency: string | null;
+  /** One-time key the POS browser SDK needs to collect on the reader. */
+  client_secret?: string | null;
   metadata?: Record<string, string> | null;
 }
 
-/** One-time browser token for attaching a reader, only card-present adapters hand these out. */
+  /** One-time browser token for attaching a reader, only card-present adapters hand these out. */
 export interface ConnectionToken {
   secret: string;
 }
@@ -97,13 +100,33 @@ export const stripeTerminalAdapter: PaymentGatewayAdapter = {
    * without ever holding the secret key.
    */
   async cardPresentConnectionToken(ctx): Promise<ConnectionToken> {
+    // Endpoint verified against https://docs.stripe.com/api/terminal/connection_tokens
     const r = await gatewayFetch<{ secret: string }>(
-      `${API}/v1/terminal/reader_connections/connection_tokens`,
+      `${API}/v1/terminal/connection_tokens`,
       { method: 'POST', headers: auth(ctx) },
     );
     if (!r.secret)
       throw new GatewayError('Stripe returned no connection token');
     return { secret: r.secret };
+  },
+
+  /**
+   * Key for a payment that already exists at the provider: a reused attempt
+   * whose create response the caller never saw (POS reload mid-flow).
+   */
+  async cardPresentClientSecret(
+    ctx,
+    providerRef,
+  ): Promise<ClientSecretResult> {
+    const pi = await gatewayFetch<StripePaymentIntent>(
+      `${API}/v1/payment_intents/${encodeURIComponent(providerRef)}`,
+      { headers: auth(ctx) },
+    );
+    if (!pi.client_secret)
+      throw new GatewayError(
+        'Stripe returned no client secret for this payment',
+      );
+    return { clientSecret: pi.client_secret };
   },
 
   async testConnection(ctx): Promise<TestOutcome> {
@@ -129,7 +152,9 @@ export const stripeTerminalAdapter: PaymentGatewayAdapter = {
     const body = form([
       ['amount', String(i.amountMinor)],
       ['currency', i.currency.toLowerCase()],
-      ['payment_method_types[]', 'card_present'],
+      // Param name verified against the current PI-create docs
+      // (Stripe-Version 2026-11-18.endive) and the Terminal collect guide.
+      ['allowed_payment_method_types[]', 'card_present'],
       ['capture_method', 'automatic'],
       ['description', i.description],
       ['metadata[gatewayPaymentId]', i.reference],
@@ -148,7 +173,11 @@ export const stripeTerminalAdapter: PaymentGatewayAdapter = {
       },
     );
     if (!r.id) throw new GatewayError('Stripe returned no PaymentIntent id');
-    return { providerRef: r.id, checkoutUrl: null };
+    return {
+      providerRef: r.id,
+      checkoutUrl: null,
+      clientSecret: r.client_secret ?? undefined,
+    };
   },
 
   async fetchStatus(ctx, providerRef): Promise<RemoteStatus> {

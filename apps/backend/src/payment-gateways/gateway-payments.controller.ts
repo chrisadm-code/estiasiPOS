@@ -87,6 +87,16 @@ export class GatewayPaymentsController {
   }
 
   @Auth('bills.print')
+  @Get('gateway-payments/:id/card-present/client-secret')
+  async clientSecret(
+    @CurrentUser() u: SessionUser,
+    @Query('branchId') branchId: string,
+    @Param('id') id: string,
+  ) {
+    return this.svc.cardPresentClientSecret(u.restaurantId, branchId, id);
+  }
+
+  @Auth('bills.print')
   @Get('payment-gateways/active')
   active(@CurrentUser() u: SessionUser) {
     return this.svc.activeSummary(u.restaurantId);

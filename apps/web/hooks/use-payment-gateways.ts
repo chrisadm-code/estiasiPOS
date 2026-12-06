@@ -147,7 +147,7 @@ export function useGatewayActions() {
 export function useCreateGatewayPayment(branchId: string) {
   return useMutation({
     mutationFn: (v: { orderId: string; customerPhone?: string; customerName?: string }) =>
-      api.post<GatewayPaymentRow>(`/orders/${v.orderId}/gateway-payments?branchId=${branchId}`, {
+      api.post<GatewayPaymentRow & { clientSecret?: string }>(`/orders/${v.orderId}/gateway-payments?branchId=${branchId}`, {
         customerPhone: v.customerPhone || undefined,
         customerName: v.customerName || undefined,
         origin: typeof window === "undefined" ? undefined : window.location.origin,
@@ -158,6 +158,29 @@ export function useCreateGatewayPayment(branchId: string) {
 export function useRefreshGatewayPayment(branchId: string) {
   return useMutation({
     mutationFn: (id: string) => api.post<GatewayPaymentRow>(`/gateway-payments/${id}/refresh?branchId=${branchId}`),
+  });
+}
+
+export interface CardPresentToken {
+  secret: string;
+}
+
+export interface CardPresentSecret {
+  clientSecret: string;
+}
+
+/** One-time token the POS browser needs to attach a Stripe reader. */
+export function useCardPresentConnectionToken() {
+  return useMutation({
+    mutationFn: () => api.post<CardPresentToken>("/payment-gateways/card-present/connection-token"),
+  });
+}
+
+/** Browser SDK key for a payment that already exists at the provider. */
+export function useCardPresentClientSecret(branchId: string) {
+  return useMutation({
+    mutationFn: (id: string) =>
+      api.get<CardPresentSecret>(`/gateway-payments/${id}/card-present/client-secret?branchId=${branchId}`),
   });
 }
 
