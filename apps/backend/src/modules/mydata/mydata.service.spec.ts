@@ -1131,9 +1131,8 @@ describe('MyDataService fiscal daily closing', () => {
 });
 
 describe('MyDataService — regression: fiscal blockers (2026-12)', () => {
-  // Tip: Type of Service S=3 with V=8 (Not Taxable) per GR reference table
-  // ftchargeitemcase Table 2/1. Delivery: normal goods, V=3 (24%).
-  const CHARGE_ITEM_CASE_TIP = COUNTRY_GR | 0x0000200000000038n;
+  // Tip charge item case (S=3, V=8 Not Taxable, GR reference table 2/1) is
+  // asserted bitwise from the service response in the tip-balance test below.
   const RECEIPT_CASE_DAILY_CLOSING = COUNTRY_GR | 0x0000200000002011n;
   const RECEIPT_CASE_MONTHLY_CLOSING = COUNTRY_GR | 0x0000200000002012n;
   const RECEIPT_CASE_YEARLY_CLOSING = COUNTRY_GR | 0x0000200000002013n;
@@ -1165,7 +1164,9 @@ describe('MyDataService — regression: fiscal blockers (2026-12)', () => {
     );
     expect(chargeSum).toBe(paySum);
 
-    const tip = charges.find((ci: { Description: string }) => ci.Description === 'Tip');
+    const tip = charges.find(
+      (ci: { Description: string }) => ci.Description === 'Tip',
+    );
     expect(tip).toBeDefined();
     expect(tip.Amount).toBe(10);
     // S nibble 3 (Tip), V nibble 8 (Not Taxable) — employee money, not turnover.
@@ -1242,7 +1243,9 @@ describe('MyDataService — regression: fiscal blockers (2026-12)', () => {
     const items = charges.filter(
       (ci: { Description: string }) => ci.Description !== 'Discount',
     );
-    expect(items.map((ci: { Amount: number }) => ci.Amount)).toEqual([-100, -24]);
+    expect(items.map((ci: { Amount: number }) => ci.Amount)).toEqual([
+      -100, -24,
+    ]);
     const discounts = charges.filter(
       (ci: { Description: string }) => ci.Description === 'Discount',
     );
@@ -1287,7 +1290,15 @@ describe('MyDataService — regression: fiscal blockers (2026-12)', () => {
     await svc.recordYearlyClosing(tx, 'b1', '2026', '2026-01-01');
 
     expect(create).toHaveBeenCalledTimes(3);
-    const rows = create.mock.calls.map((c) => c[0].data);
+    const rows = create.mock.calls.map(
+      (c) =>
+        c[0].data as {
+          documentType: string;
+          closingDate: Date;
+          receiptCase: bigint;
+          branchId: string;
+        },
+    );
     expect(rows.map((r) => r.documentType)).toEqual([
       'CLOSING',
       'MONTHLY_CLOSING',
@@ -1302,7 +1313,11 @@ describe('MyDataService — regression: fiscal blockers (2026-12)', () => {
     expect(rows[2].receiptCase).toBe(RECEIPT_CASE_YEARLY_CLOSING);
     // Idempotency pre-checks must filter on the discriminator too — otherwise
     // a day-1 daily closing would shadow the monthly one again.
-    expect(findFirst.mock.calls[1][0].where.documentType).toBe('MONTHLY_CLOSING');
-    expect(findFirst.mock.calls[2][0].where.documentType).toBe('YEARLY_CLOSING');
+    expect(findFirst.mock.calls[1][0].where.documentType).toBe(
+      'MONTHLY_CLOSING',
+    );
+    expect(findFirst.mock.calls[2][0].where.documentType).toBe(
+      'YEARLY_CLOSING',
+    );
   });
 });

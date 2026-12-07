@@ -123,7 +123,10 @@ export interface PaymentGatewayAdapter {
    * Card-present only: the browser SDK's key for a payment that already
    * exists at the provider (a reused attempt after a POS reload).
    */
-  cardPresentClientSecret?(ctx: GatewayContext, providerRef: string): Promise<{
+  cardPresentClientSecret?(
+    ctx: GatewayContext,
+    providerRef: string,
+  ): Promise<{
     clientSecret: string;
   }>;
   /** Cashfree-style providers insist on a payer phone. */

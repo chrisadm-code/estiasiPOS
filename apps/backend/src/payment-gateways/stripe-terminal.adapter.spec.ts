@@ -32,9 +32,7 @@ describe('stripe-terminal adapter', () => {
     const t = await stripeTerminalAdapter.cardPresentConnectionToken!(ctx());
     expect(t).toEqual({ secret: 'ct_test_1' });
     const [url, init] = f.mock.calls[0] as [string, RequestInit];
-    expect(url).toBe(
-      'https://api.stripe.com/v1/terminal/connection_tokens',
-    );
+    expect(url).toBe('https://api.stripe.com/v1/terminal/connection_tokens');
     expect(init.method).toBe('POST');
     expect((init.headers as Record<string, string>).Authorization).toBe(
       'Bearer sk_test_x',

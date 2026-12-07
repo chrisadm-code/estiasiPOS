@@ -60,7 +60,7 @@ interface StripePaymentIntent {
   metadata?: Record<string, string> | null;
 }
 
-  /** One-time browser token for attaching a reader, only card-present adapters hand these out. */
+/** One-time browser token for attaching a reader, only card-present adapters hand these out. */
 export interface ConnectionToken {
   secret: string;
 }
@@ -114,10 +114,7 @@ export const stripeTerminalAdapter: PaymentGatewayAdapter = {
    * Key for a payment that already exists at the provider: a reused attempt
    * whose create response the caller never saw (POS reload mid-flow).
    */
-  async cardPresentClientSecret(
-    ctx,
-    providerRef,
-  ): Promise<ClientSecretResult> {
+  async cardPresentClientSecret(ctx, providerRef): Promise<ClientSecretResult> {
     const pi = await gatewayFetch<StripePaymentIntent>(
       `${API}/v1/payment_intents/${encodeURIComponent(providerRef)}`,
       { headers: auth(ctx) },
