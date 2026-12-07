@@ -81,6 +81,10 @@ export function TerminalPayment({
   const [readerLabel, setReaderLabel] = useState<string | null>(null);
   const terminalRef = useRef<Terminal | null>(null);
   const flowRef = useRef<TerminalFlow | null>(null);
+  // Render-ready mirror of flowRef.current != null: the retry button is only
+  // shown when a reader session exists, but the rules forbid reading a ref
+  // during render — event handlers keep using flowRef.current directly.
+  const [hasFlow, setHasFlow] = useState(false);
 
   useEffect(() => {
     return () => {
@@ -175,6 +179,7 @@ export function TerminalPayment({
         clientSecret,
         intentRef: null,
       };
+      setHasFlow(true);
       setPhase("collecting");
       const collected = await t.collectPaymentMethod(clientSecret);
       if (isErr(collected) || !hasIntent(collected)) {
@@ -227,6 +232,7 @@ export function TerminalPayment({
     setPhase("idle");
     setError(null);
     flowRef.current = null;
+    setHasFlow(false);
   };
 
   const amount = pay
@@ -294,7 +300,7 @@ export function TerminalPayment({
             <XCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
             {error}
           </span>
-          {flowRef.current && phase === "failed" && (
+          {hasFlow && phase === "failed" && (
             <Button type="button" size="sm" variant="outline" onClick={() => void retryCollect()}>
               Try again on the reader
             </Button>
