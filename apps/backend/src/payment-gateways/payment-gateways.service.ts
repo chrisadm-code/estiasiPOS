@@ -136,7 +136,13 @@ export class PaymentGatewaysService implements OnModuleInit {
       note: 'Provider availability, merchant approval, payment methods and settlement depend on the provider’s current rules and your merchant account. Choosing a country only filters this list; it does not decide where you may open an account.',
       providers: rows.slice(0, MAX_SHOWN).map((r) => {
         const adapter = getAdapter(r.adapter);
+        // A connection row records the country it was set up for. Attaching it
+        // regardless of the selected country showed "Stripe Terminal" under
+        // Spain even though that connection was created for Greece (stripe=
+        // ES, stripe-terminal=GR live). A gateway that is not listed for the
+        // selected country must appear untouched — no saved state, no toggle.
         const c = byProvider.get(r.key);
+        const conn = c && c.country.toUpperCase() === code ? c : null;
         return {
           key: r.key,
           name: r.name,
@@ -151,7 +157,7 @@ export class PaymentGatewaysService implements OnModuleInit {
             requiresCustomerPhone: false,
             limitations: [],
           }),
-          connection: c ? this.view(restaurantId, c, adapter) : null,
+          connection: conn ? this.view(restaurantId, conn, adapter) : null,
         };
       }),
       customProviderAllowed: true,
