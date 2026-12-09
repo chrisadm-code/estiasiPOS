@@ -180,9 +180,9 @@ run('Bulk CSV import (e2e)', () => {
     const cat = `T${tag} Starters`;
     const file = () =>
       menuCsv([
-        `T${tag} Paneer Tikka,${cat},280,160,5,TS-${tag}-1,"Char-grilled, with chutney",T${tag} Tandoor,yes,MEDIUM,dairy;nuts,,,yes`,
-        `T${tag} Chicken 65,${cat},320,,5,TS-${tag}-2,,T${tag} Tandoor,no,HOT,,,,yes`,
-        `T${tag} Masala Chai,T${tag} Drinks,40,,5,TS-${tag}-3,,,yes,NONE,dairy,06:00,22:00,yes`,
+        `T${tag} Paneer Tikka,${cat},280,160,13,TS-${tag}-1,"Char-grilled, with chutney",T${tag} Tandoor,yes,MEDIUM,dairy;nuts,,,yes`,
+        `T${tag} Chicken 65,${cat},320,,13,TS-${tag}-2,,T${tag} Tandoor,no,HOT,,,,yes`,
+        `T${tag} Masala Chai,T${tag} Drinks,40,,24,TS-${tag}-3,,,yes,NONE,dairy,06:00,22:00,yes`,
       ]);
 
     it('a preview shows what would happen and saves nothing', async () => {
@@ -214,7 +214,7 @@ run('Bulk CSV import (e2e)', () => {
       expect(tikka.station?.name).toBe(`T${tag} Tandoor`);
       expect(Number(tikka.price)).toBe(280);
       expect(Number(tikka.halfPrice)).toBe(160);
-      expect(Number(tikka.taxRatePercent)).toBe(5);
+      expect(Number(tikka.taxRatePercent)).toBe(13);
       expect(tikka.description).toBe('Char-grilled, with chutney');
       expect(tikka.allergens).toEqual(['dairy', 'nuts']);
       expect(tikka.spiceLevel).toBe('MEDIUM');
@@ -250,7 +250,7 @@ run('Bulk CSV import (e2e)', () => {
 
     it('an edit updates only what changed, and blank cells never wipe existing data', async () => {
       const edited = menuCsv([
-        `T${tag} Paneer Tikka,${cat},300,,5,TS-${tag}-1,,,,,,,,`,
+        `T${tag} Paneer Tikka,${cat},300,,13,TS-${tag}-1,,,,,,,,`,
       ]);
       const pre = await send(manager, 'menu', 'preview', edited).expect(201);
       expect(pre.body.rows[0]).toMatchObject({

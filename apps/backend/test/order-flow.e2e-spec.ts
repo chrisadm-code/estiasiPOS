@@ -39,7 +39,7 @@ run('Order flow: accept, kitchen, bill, payment, roles (e2e)', () => {
   const events: { event: string; payload: any }[] = [];
   const agents: Record<string, Agent> = {};
   const tables: Record<string, string> = {};
-  let menuItemId: string; // 100.00 incl. 18% tax
+  let menuItemId: string; // 100.00 incl. 13% tax (Greek dine-in rate)
   let item2Id: string; // 50.00, no tax
 
   const call = (role: string) => ({
@@ -188,7 +188,7 @@ run('Order flow: accept, kitchen, bill, payment, roles (e2e)', () => {
           })
           .expect(201)
       ).body.id as string;
-    menuItemId = await mk('Paneer', 100, 18);
+    menuItemId = await mk('Paneer', 100, 13);
     item2Id = await mk('Naan', 50, 0);
   });
 
@@ -212,7 +212,7 @@ run('Order flow: accept, kitchen, bill, payment, roles (e2e)', () => {
 
       // Accepting is separate from paying: it cannot be settled unaccepted.
       const pay = await cashier.post(`/orders/${order.id}/checkout${q}`, {
-        payments: [{ method: 'CASH', amount: 118 }],
+        payments: [{ method: 'CASH', amount: 113 }],
       });
       expect(pay.status).toBe(409);
       expect(pay.body.message).toMatch(/accept/i);
@@ -483,7 +483,7 @@ run('Order flow: accept, kitchen, bill, payment, roles (e2e)', () => {
       expect(
         (
           await cashier.post(`/orders/${order.id}/checkout${q}`, {
-            payments: [{ method: 'CASH', amount: 236 }],
+            payments: [{ method: 'CASH', amount: 226 }],
           })
         ).status,
       ).toBe(400);
@@ -593,8 +593,9 @@ run('Order flow: accept, kitchen, bill, payment, roles (e2e)', () => {
   // ----------------------------------------------------------- bill + pay
   describe('bill, discount and payment', () => {
     let order: any;
-    const total = 200; // 2 x 100 incl. 18% tax
-    const taxAfter10 = 27.46; // 200 - 200/1.18 = 30.51, scaled by 0.9
+    const total = 200; // 2 x 100 incl. 13% tax
+    // 200 - 200/1.13 = 23.01 tax, scaled by the 180/200 the discount leaves.
+    const taxAfter10 = 20.71;
 
     beforeAll(async () => {
       order = await newDineIn(tables.H);
