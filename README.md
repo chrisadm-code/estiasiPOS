@@ -21,7 +21,7 @@ dine-in, takeaway, delivery and kitchen operations.
 [![PRs welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](./CONTRIBUTING.md)
 [![Status](https://img.shields.io/badge/status-active%20development-orange.svg)](./ROADMAP.md)
 
-Developed by [EstiasiPOS Infotech Private Limited](https://github.com/chrisadm-code/)
+Developed by the EstiasiPOS project ([chrisadm-code](https://github.com/chrisadm-code/))
 
 **[Try EstiasiPOS](https://estiasipos.example/)**
 
@@ -569,7 +569,7 @@ See [`MAINTAINERS.md`](./MAINTAINERS.md) for project maintainers.
 
 ## Case study
 
-Maintainer: [YOUR NAME](https://YOUR_CONTACT.example/)
+Maintainer: YOUR NAME · christinidisadm@gmail.com
 
 
 

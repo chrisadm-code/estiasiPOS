@@ -4,7 +4,7 @@ EstiasiPOS is released under the [GNU AGPL-3.0](LICENSE). Anyone may use, modify
 
 If you want to use or modify EstiasiPOS without those obligations (for example to run a modified, closed-source service), a separate commercial licence is available from the copyright holder.
 
-Contact: YOUR_EMAIL@example.com
+Contact: christinidisadm@gmail.com
 
 ## Name and logo
 

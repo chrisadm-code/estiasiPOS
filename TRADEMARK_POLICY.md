@@ -26,7 +26,7 @@ owned by Nodedr Infotech Private Limited and Raktim Ranjit.
 ## Ask first
 Written permission is needed to use the marks in a product or company name,
 domain name, app-store listing, or in a way that suggests an official
-relationship. Contact: YOUR_EMAIL@example.com.
+relationship. Contact: christinidisadm@gmail.com.
 
 This policy is a statement of the owners' intent, not legal advice. Trademark
 registration status has not been verified; see the licensing report.

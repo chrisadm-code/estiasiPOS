@@ -56,7 +56,7 @@
             <uap:ShowOn Tile="wide310x150Logo" />
           </uap:ShowNameOnTiles>
         </uap:DefaultTile>
-        <uap:SplashScreen Image="Assets\SplashScreen.png" BackgroundColor="#0F0F11" />
+        <uap:SplashScreen Image="Assets\SplashScreen.png" BackgroundColor="#161616" />
       </uap:VisualElements>
     </Application>
   </Applications>

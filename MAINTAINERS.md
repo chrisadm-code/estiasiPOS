@@ -2,7 +2,7 @@
 
 | Name | Role | Contact |
 |---|---|---|
-| YOUR NAME | Lead Maintainer | YOUR_EMAIL@example.com |
+| YOUR NAME | Lead Maintainer | christinidisadm@gmail.com |
 
 ## Copyright
 

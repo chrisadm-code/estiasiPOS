@@ -291,4 +291,4 @@ Questions or bugs: [open an issue](https://github.com/chrisadm-code/estiasipos/i
 
 ---
 
-<sub>EstiasiPOS is developed by [EstiasiPOS Infotech Private Limited](https://www.estiasipos.example/) · [estiasipos.example](https://www.estiasipos.example/)</sub>
+<sub>EstiasiPOS is developed by the EstiasiPOS project · [estiasipos.example](https://estiasipos.example/)</sub>
