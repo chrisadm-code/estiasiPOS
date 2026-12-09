@@ -477,6 +477,32 @@ export class MyDataService {
   }
 
   /**
+   * Deterministic UUID (v5-shaped) for the x-operation-id idempotency key.
+   *
+   * The operation id must (a) be stable per receipt so a retry after a lost
+   * response returns the stored result instead of signing a second document,
+   * and (b) be accepted by the fiskaltrust middleware. Free-form strings like
+   * `ft-<cuid2>` fail requirement (b): the sandbox answers POST /v2/sign with
+   * HTTP 500 "An error occurred while processing your request" before any
+   * validation (observed 2026-12-09, receipts 20261209-0001..0008) while the
+   * same body with a real UUID returns 201. Hash the receipt id into the UUID
+   * namespace to satisfy both — same input always yields the same UUID.
+   */
+  static operationIdFor(receiptId: string): string {
+    const hash = createHash('sha1')
+      .update('estiasipos-mydata-operation')
+      .update(receiptId)
+      .digest('hex');
+    return [
+      hash.slice(0, 8),
+      hash.slice(8, 12),
+      `5${hash.slice(13, 16)}`, // version 5 nibble
+      `${((parseInt(hash.slice(16, 17), 16) & 0x3) | 0x8).toString(16)}${hash.slice(17, 20)}`, // RFC 4122 variant
+      hash.slice(20, 32),
+    ].join('-');
+  }
+
+  /**
    * The per-branch MyDataSettings row, or null when the branch has none (then
    * everything falls back to the env config, exactly as before).
    */
@@ -2017,7 +2043,10 @@ export class MyDataService {
       // already processed whenever the response was lost — a duplicated
       // fiscal document. The same id makes the provider return the stored
       // result instead of signing again.
-      headers: this.authHeadersFor(resolved, `ft-${receipt.id}`),
+      headers: this.authHeadersFor(
+        resolved,
+        MyDataService.operationIdFor(receipt.id),
+      ),
       body: jsonBody,
       signal: AbortSignal.timeout(API_TIMEOUT),
     });

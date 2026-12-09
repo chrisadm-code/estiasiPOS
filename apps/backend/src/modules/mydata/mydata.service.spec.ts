@@ -1613,3 +1613,29 @@ describe('MyDataService — regression: fiscal blockers (2026-12)', () => {
     );
   });
 });
+
+describe('MyDataService.operationIdFor', () => {
+  it('returns a valid UUID-formatted idempotency key', () => {
+    const id = MyDataService.operationIdFor('cmww261z1001lsx01gu8ebi0f');
+    expect(id).toMatch(
+      /^[0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
+    );
+  });
+
+  it('is deterministic per receipt (retry returns the same key)', () => {
+    const a = MyDataService.operationIdFor('cmww261z1001lsx01gu8ebi0f');
+    const b = MyDataService.operationIdFor('cmww261z1001lsx01gu8ebi0f');
+    expect(a).toBe(b);
+  });
+
+  it('differs between receipts', () => {
+    expect(MyDataService.operationIdFor('r1')).not.toBe(
+      MyDataService.operationIdFor('r2'),
+    );
+  });
+
+  it('never emits the legacy ft-<cuid> form the sandbox rejects with HTTP 500', () => {
+    const id = MyDataService.operationIdFor('cmww261z1001lsx01gu8ebi0f');
+    expect(id.startsWith('ft-')).toBe(false);
+  });
+});
