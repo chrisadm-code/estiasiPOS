@@ -2897,7 +2897,7 @@
   "pos.checkout.printBillBluetooth": "Εκτύπωση λογαριασμού (Bluetooth)",
   "pos.checkout.printBillThermal": "Εκτύπωση λογαριασμού (θερμικό)",
   "pos.checkout.printBillThermalTitle": "Εκτυπώνει τον λογαριασμό στον θερμικό εκτυπωτή. Δεν χρεώνεται τίποτα και το συρτάρι μετρητών μένει κλειστό.",
-  "pos.checkout.printBillTitle": "Εκτυπώνει τον λογαριασμό για τον πελάτη. Δεν χρεώνεται τίποτα και το τραπέζι παραμένει ανοιχτό.",
+  "pos.checkout.printBillTitle": "Εκτυπώνει τον λογαριασμό για τον πελάτη. Δεν χρεώνεται τίποτα και η παραγγελία παραμένει ανοιχτή (ΔΕΝ ΕΧΕΙ ΚΛΕΙΣΕΙ).",
   "pos.checkout.printKotError": "Δεν ήταν δυνατή η εκτύπωση στον εκτυπωτή κουζίνας",
   "pos.checkout.printReceiptBrowser": "Εκτύπωση απόδειξης (περιηγητής)",
   "pos.checkout.printReprint": "Εκτύπωση REPRINT",

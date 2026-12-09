@@ -2897,7 +2897,7 @@
   "pos.checkout.printBillBluetooth": "Print bill (Bluetooth)",
   "pos.checkout.printBillThermal": "Print bill (thermal)",
   "pos.checkout.printBillThermalTitle": "Prints the bill on the thermal printer. Nothing is charged and the cash drawer stays shut.",
-  "pos.checkout.printBillTitle": "Prints the bill for the guest. Nothing is charged and the table stays open.",
+  "pos.checkout.printBillTitle": "Prints the bill for the guest. Nothing is charged and the order stays open (NOT CLOSED).",
   "pos.checkout.printKotError": "Could not print to the kitchen printer",
   "pos.checkout.printReceiptBrowser": "Print receipt (browser)",
   "pos.checkout.printReprint": "Print a REPRINT",
