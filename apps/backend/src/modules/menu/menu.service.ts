@@ -9,6 +9,11 @@ import type {
   MenuItemDto,
   ModifierGroupDto,
 } from '@estiasipos-restaurant/types';
+import {
+  greekVatRateMessage,
+  isGreekBranch,
+  isGreekVatRate,
+} from '@estiasipos-restaurant/types';
 import { AuditService } from '../../audit/audit.service';
 import { PrismaService } from '../../prisma/prisma.service';
 
@@ -111,6 +116,7 @@ export class MenuService {
   async createItem(branchId: string, dto: MenuItemDto) {
     const { modifierGroupIds, ...rest } = dto;
     await this.assertModifierGroupsInBranch(branchId, modifierGroupIds);
+    await this.assertGreekVatRate(branchId, rest.taxRatePercent);
     return this.prisma.menuItem.create({
       data: {
         ...rest,
@@ -137,6 +143,7 @@ export class MenuService {
     if (modifierGroupIds) {
       await this.assertModifierGroupsInBranch(branchId, modifierGroupIds);
     }
+    await this.assertGreekVatRate(branchId, rest.taxRatePercent);
 
     const updated = await this.prisma.$transaction(async (tx) => {
       if (modifierGroupIds) {
@@ -244,6 +251,35 @@ export class MenuService {
     };
   }
 
+  /**
+   * A Greek branch may only sell at rates myDATA knows. Without this the wrong
+   * rate is saved silently and only surfaces as a rejected fiskaltrust submit
+   * after checkout, where the cashier sees a failed receipt instead of a menu
+   * problem. Country "GR" and an enabled myDATA connection both count as Greek,
+   * so a wrong country field cannot smuggle a non-Greek rate through.
+   */
+  private async assertGreekVatRate(
+    branchId: string,
+    taxRatePercent: number | undefined | null,
+  ) {
+    if (taxRatePercent === undefined || taxRatePercent === null) return;
+    const rate = Number(taxRatePercent);
+    if (isGreekVatRate(rate)) return;
+    const branch = await this.prisma.branch.findUnique({
+      where: { id: branchId },
+      select: { country: true, myDataSettings: { select: { enabled: true } } },
+    });
+    if (
+      !isGreekBranch({
+        country: branch?.country,
+        mydataEnabled: branch?.myDataSettings?.enabled,
+      })
+    ) {
+      return;
+    }
+    throw new BadRequestException(greekVatRateMessage(rate));
+  }
+
   private async assertModifierGroupsInBranch(
     branchId: string,
     modifierGroupIds: string[],
@@ -321,9 +357,12 @@ export class MenuService {
     });
   }
 
-  createModifierGroup(branchId: string, dto: ModifierGroupDto) {
+  async createModifierGroup(branchId: string, dto: ModifierGroupDto) {
     const { modifiers, ...rest } = dto;
     this.assertGroupShape(rest);
+    for (const m of modifiers) {
+      await this.assertGreekVatRate(branchId, m.taxRatePercent);
+    }
     return this.prisma.modifierGroup.create({
       data: {
         ...rest,
@@ -363,6 +402,9 @@ export class MenuService {
         where: { id },
       });
       this.assertGroupShape({ ...current, ...rest });
+    }
+    for (const m of modifiers ?? []) {
+      await this.assertGreekVatRate(branchId, m.taxRatePercent);
     }
     return this.prisma.$transaction(async (tx) => {
       if (modifiers) {

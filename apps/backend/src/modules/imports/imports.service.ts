@@ -4,6 +4,11 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 import type { Prisma, PrismaClient } from '@prisma/client';
+import {
+  greekVatRateMessage,
+  isGreekBranch,
+  isGreekVatRate,
+} from '@estiasipos-restaurant/types';
 import { AuditService } from '../../audit/audit.service';
 import { PrismaService } from '../../prisma/prisma.service';
 import { CsvError, parseCsv, type ParsedCsv } from './csv';
@@ -216,11 +221,26 @@ export class ImportsService {
     opts: ImportOptions,
     apply: boolean,
   ) {
-    const [cats, stations, items] = await Promise.all([
+    const [cats, stations, items, branch] = await Promise.all([
       db.menuCategory.findMany({ where: { branchId } }),
       db.kitchenStation.findMany({ where: { branchId } }),
       db.menuItem.findMany({ where: { branchId } }),
+      db.branch.findUnique({
+        where: { id: branchId },
+        select: {
+          country: true,
+          myDataSettings: { select: { enabled: true } },
+        },
+      }),
     ]);
+    // A Greek branch can only import rates myDATA will accept. Catching it here
+    // turns a silent bad master-data row into a per-line preview error instead
+    // of a rejected receipt after the first checkout.
+    const greek = isGreekBranch({
+      country: branch?.country,
+      mydataEnabled: branch?.myDataSettings?.enabled,
+    });
+    const errors: RowIssue[] = [];
     const catId = new Map(cats.map((c) => [lower(c.name), c.id]));
     const stationId = new Map(stations.map((s) => [lower(s.name), s.id]));
     const bySku = new Map(
@@ -257,6 +277,18 @@ export class ImportsService {
     const claimed = new Set<string>(); // an existing item can be matched by one row only
 
     for (const r of rows) {
+      if (
+        greek &&
+        r.taxRatePercent !== undefined &&
+        !isGreekVatRate(r.taxRatePercent)
+      ) {
+        errors.push({
+          line: r.line,
+          name: r.name,
+          messages: [greekVatRateMessage(r.taxRatePercent)],
+        });
+        continue;
+      }
       const cid = catId.get(lower(r.category));
       let match = r.sku ? bySku.get(lower(r.sku)) : undefined;
       const matchedBySku = !!match;
@@ -445,7 +477,7 @@ export class ImportsService {
     return {
       rows: planned,
       warnings,
-      errors: [] as RowIssue[],
+      errors,
       newCategories,
       newStations,
     };

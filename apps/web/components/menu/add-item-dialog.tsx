@@ -31,6 +31,7 @@ import {
   type MenuCategory,
 } from "@/hooks/use-menu";
 import { useDisplaySettings } from "@/hooks/use-settings";
+import { GREEK_VAT_RATES, isGreekVatRate } from "@estiasipos-restaurant/types";
 import { ApiError } from "@/lib/api";
 import { useI18n } from "@/lib/i18n/context";
 
@@ -48,7 +49,7 @@ export function AddItemDialog({
   const [stationId, setStationId] = useState<string>("");
   const [price, setPrice] = useState("");
   const [halfPrice, setHalfPrice] = useState("");
-  const [taxRatePercent, setTaxRatePercent] = useState("5");
+  const [taxRatePercent, setTaxRatePercent] = useState("");
   const [isVeg, setIsVeg] = useState(true);
   const [optionDrafts, setOptionDrafts] = useState<GroupDraft[]>([]);
   const [savingOptions, setSavingOptions] = useState(false);
@@ -64,12 +65,22 @@ export function AddItemDialog({
   const priceLabel =
     settings?.branch.taxMode === "EXCLUSIVE" ? t("menu.priceExclTax") : t("menu.priceInclTax");
 
+  // A Greek branch can only sell at rates myDATA knows: 13% is the dine-in food
+  // rate, 24% the standard one. The old hardcoded 5% default produced articles
+  // that were only rejected at the first myDATA submit, after the receipt had
+  // already been rung up.
+  const greekBranch = settings?.branch.country?.toUpperCase() === "GR";
+  const defaultTaxRate = greekBranch ? "13" : "0";
+  // Empty means "not touched yet": the field then shows the branch default, so
+  // a dialog opened before settings arrive cannot freeze a stale 0% in place.
+  const rate = taxRatePercent === "" ? defaultTaxRate : taxRatePercent;
+
   const reset = () => {
     setName("");
     setCategoryId("");
     setStationId("");
     setPrice("");
-    setTaxRatePercent("5");
+    setTaxRatePercent("");
     setIsVeg(true);
     setOptionDrafts([]);
     setImageUrl(undefined);
@@ -101,6 +112,11 @@ export function AddItemDialog({
       toast.error(problem);
       return;
     }
+    const submitRate = Number(rate);
+    if (greekBranch && !isGreekVatRate(submitRate)) {
+      toast.error(t("menu.greekVatInvalid", { rate: submitRate, rates: GREEK_VAT_RATES.join(", ") }));
+      return;
+    }
     // Option groups are written first (the item needs their ids), then the item is created pointing at them.
     let modifierGroupIds: string[] = [];
     if (optionDrafts.length > 0) {
@@ -122,7 +138,7 @@ export function AddItemDialog({
         stationId: stationId || undefined,
         price: Number(price),
         halfPrice: halfPrice.trim() === "" ? undefined : Number(halfPrice),
-        taxRatePercent: Number(taxRatePercent),
+        taxRatePercent: Number(rate),
         isVeg,
         isVegan: false,
         isJain: false,
@@ -261,11 +277,17 @@ export function AddItemDialog({
                   min="0"
                   max="100"
                   step="0.01"
-                  value={taxRatePercent}
+                  value={rate}
                   onChange={(e) => setTaxRatePercent(e.target.value)}
                   required
+                  aria-invalid={greekBranch && !isGreekVatRate(Number(rate))}
                   className="rounded-xl"
                 />
+                {greekBranch && (
+                  <p className="text-xs text-muted-foreground">
+                    {t("menu.greekVatHint", { rates: GREEK_VAT_RATES.join(", ") })}
+                  </p>
+                )}
               </div>
             </div>
 

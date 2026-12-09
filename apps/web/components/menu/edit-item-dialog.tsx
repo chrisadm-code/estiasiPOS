@@ -33,6 +33,7 @@ import { StockTrackingSection, type StockTrackingHandle } from "@/components/men
 import { ItemOptionsEditor, draftsFromItem, problemWithDrafts, saveOptionDrafts, type GroupDraft } from "@/components/menu/item-options-editor";
 import { useQueryClient } from "@tanstack/react-query";
 import { useDisplaySettings } from "@/hooks/use-settings";
+import { GREEK_VAT_RATES, isGreekVatRate } from "@estiasipos-restaurant/types";
 import { ApiError } from "@/lib/api";
 import { useI18n } from "@/lib/i18n/context";
 
@@ -74,6 +75,10 @@ export function EditItemDialog({
   const priceLabel =
     settings?.branch.taxMode === "EXCLUSIVE" ? t("menu.priceExclTax") : t("menu.priceInclTax");
 
+  // Same Greek-rate guard as the add dialog: an article saved at a rate myDATA
+  // does not know is only rejected after checkout, which hides the real cause.
+  const greekBranch = settings?.branch.country?.toUpperCase() === "GR";
+
   const onFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -96,6 +101,11 @@ export function EditItemDialog({
     const problem = problemWithDrafts(optionDrafts, t);
     if (problem) {
       toast.error(problem);
+      return;
+    }
+    const rate = Number(taxRatePercent);
+    if (greekBranch && !isGreekVatRate(rate)) {
+      toast.error(t("menu.greekVatInvalid", { rate, rates: GREEK_VAT_RATES.join(", ") }));
       return;
     }
     setIsSubmitting(true);
@@ -258,8 +268,14 @@ export function EditItemDialog({
                   value={taxRatePercent}
                   onChange={(e) => setTaxRatePercent(e.target.value)}
                   required
+                  aria-invalid={greekBranch && taxRatePercent !== "" && !isGreekVatRate(Number(taxRatePercent))}
                   className="rounded-xl"
                 />
+                {greekBranch && (
+                  <p className="text-xs text-muted-foreground">
+                    {t("menu.greekVatHint", { rates: GREEK_VAT_RATES.join(", ") })}
+                  </p>
+                )}
               </div>
             </div>
 

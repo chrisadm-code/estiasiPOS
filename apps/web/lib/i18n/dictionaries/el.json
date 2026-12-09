@@ -2092,6 +2092,8 @@
   "menu.tax": "ΦΠΑ",
   "menu.taxPercent": "{rate}% ΦΠΑ",
   "menu.taxRate": "Συντελεστής ΦΠΑ %",
+  "menu.greekVatInvalid": "Ο συντελεστής ΦΠΑ {rate}% δεν ισχύει στην Ελλάδα. Χρησιμοποίησε: {rates}%.",
+  "menu.greekVatHint": "Ελληνικοί συντελεστές: {rates}% — κάθε άλλη τιμή απορρίπτεται από το myDATA.",
   "menu.title": "Μενού",
   "menu.upTo": "Έως",
   "menu.uploading": "Μεταφόρτωση…",

@@ -2092,6 +2092,8 @@
   "menu.tax": "Tax",
   "menu.taxPercent": "{rate}% tax",
   "menu.taxRate": "Tax rate %",
+  "menu.greekVatInvalid": "VAT rate {rate}% does not exist in Greece. Use one of: {rates}%.",
+  "menu.greekVatHint": "Greek rates: {rates}% — any other value is rejected by myDATA.",
   "menu.title": "Menu",
   "menu.upTo": "Up to",
   "menu.uploading": "Uploading…",

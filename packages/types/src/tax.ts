@@ -108,3 +108,44 @@ export const branchTaxSettingsSchema = z.object({
   taxId: z.string().max(50).optional().nullable(),
 });
 export type BranchTaxSettingsDto = z.infer<typeof branchTaxSettingsSchema>;
+
+/**
+ * VAT percentages in force in Greece (EL).
+ *
+ * Source: European Commission, "VAT rates applied in EU member countries" —
+ * standard 24%, reduced 6 / 13 / 17%, super-reduced 4%, plus the island rates
+ * (17% standard, 9% reduced) and 0%. Kept as one list so the menu, the CSV
+ * import and the myDATA charge-item mapping cannot drift apart: a rate outside
+ * it can never be fiscalised, and fiskaltrust only says so after a full
+ * submit round-trip ("VATRate ... is invalid for the given Type of VAT").
+ */
+export const GREEK_VAT_RATES = [0, 4, 6, 9, 13, 17, 24] as const;
+export type GreekVatRate = (typeof GREEK_VAT_RATES)[number];
+
+export function isGreekVatRate(rate: number): boolean {
+  return (GREEK_VAT_RATES as readonly number[]).includes(rate);
+}
+
+/**
+ * Whether a branch is fiscalised in Greece, so its articles may only carry
+ * Greek VAT rates. Either the branch is declared Greek (country "GR") or a
+ * myDATA connection is switched on for it — the latter matters because a
+ * misconfigured country must not silently let a non-Greek rate through to a
+ * myDATA submission.
+ */
+export function isGreekBranch(input: {
+  country?: string | null;
+  mydataEnabled?: boolean | null;
+}): boolean {
+  return (
+    input.country?.toUpperCase() === "GR" || input.mydataEnabled === true
+  );
+}
+
+/** User-facing reason a VAT rate cannot be used on a Greek branch. */
+export function greekVatRateMessage(rate: number): string {
+  return (
+    `VAT rate ${rate}% does not exist in Greece. ` +
+    `Valid Greek rates are ${GREEK_VAT_RATES.join(", ")}% — myDATA rejects every other rate.`
+  );
+}

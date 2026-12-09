@@ -60,6 +60,7 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { Prisma } from '@prisma/client';
+import { GREEK_VAT_RATES as SHARED_GREEK_VAT_RATES } from '@estiasipos-restaurant/types';
 import { AuditService } from '../../audit/audit.service';
 import { PrismaService } from '../../prisma/prisma.service';
 import { addDaysToDate, localDate, localMinuteAndDay } from '../../common/time';
@@ -303,21 +304,16 @@ const VAT_CODE_BY_RATE = new Map<number, bigint>([
 ]);
 
 /**
- * VAT rates in force in Greece.
+ * VAT rates in force in Greece — the shared list from @estiasipos-restaurant/types,
+ * as a Set for O(1) lookups here.
  *
- * Source: European Commission, "VAT rates applied in EU member countries" —
- * Greece (EL): standard 24%, reduced 6 / 13 / 17%, super-reduced 4%.
- * aade.gr/en/.../basic-vat-rates refuses automated requests (403 via Akamai),
- * so the Commission table is used; it is the reference fiskaltrust links to
- * from its own GST/VAT documentation.
- *
- * Also covered: 9% (island rates, reduced by 30% from 2024/2026) and 0%.
- *
- * This set is a local guard only. A rate outside it can never be fiscalised in
- * Greece, and fiskaltrust only reports that after a full submit round-trip —
- * which burns retries and hides the real cause, namely wrong article data.
+ * One list for menu validation, CSV import and this submit guard, so a rate the
+ * menu happily accepts can never be one this guard rejects (or vice versa).
+ * A rate outside it can never be fiscalised in Greece, and fiskaltrust only
+ * reports that after a full submit round-trip — which burns retries and hides
+ * the real cause, namely wrong article data.
  */
-const GREEK_VAT_RATES = new Set([0, 4, 6, 9, 13, 17, 24]);
+const GREEK_VAT_RATES = new Set<number>(SHARED_GREEK_VAT_RATES);
 
 // ftPayItemCase: CCCC_vlll_gggg_xxPP — PP is the payment type byte
 //   01 = cash, 04 = POS/e-POS (card terminal)

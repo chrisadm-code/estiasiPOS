@@ -71,6 +71,12 @@ async function main() {
       restaurantId: restaurant.id,
       name: 'Main Branch',
       address: '123 Demo Street',
+      // Greece. The column defaults to 'IN' (the fork's origin), which would
+      // label receipts "GST" and let non-Greek rates through the menu guard,
+      // while myDATA still expects Greek rates.
+      country: 'GR',
+      taxRegime: 'EU_VAT',
+      taxMode: 'INCLUSIVE',
     },
   });
 
