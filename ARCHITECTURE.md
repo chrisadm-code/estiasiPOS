@@ -5,23 +5,23 @@
 | Layer | Choice | Why |
 |---|---|---|
 | Monorepo | pnpm workspaces + Turborepo | 20 product domains, shared design system + types across `web`/`backend`. Turborepo gives cached/parallel builds without Nx's heavier config surface. |
-| Backend | **NestJS** (TypeScript) | This is the one deliberate deviation from `estiasipos-pos`'s plain Express. A 20-module, RBAC-everywhere, plugin-ready system needs real dependency injection, a module boundary per domain, decorator-based guards for permissions, and first-class WebSocket + OpenAPI support out of the box. Express would work but every one of those becomes hand-rolled infrastructure instead of a framework primitive. GraphQL (future, per spec) is also a `@nestjs/graphql` module away without a rewrite. |
+| Backend | **NestJS** (TypeScript) | This is the one deliberate deviation from `nodedr-pos`'s plain Express. A 20-module, RBAC-everywhere, plugin-ready system needs real dependency injection, a module boundary per domain, decorator-based guards for permissions, and first-class WebSocket + OpenAPI support out of the box. Express would work but every one of those becomes hand-rolled infrastructure instead of a framework primitive. GraphQL (future, per spec) is also a `@nestjs/graphql` module away without a rewrite. |
 | ORM / DB | **Prisma**, PostgreSQL primary target | See "Database strategy" below — this is the one place we deviate from the literal brief ("SQLite for single-location") and the reasoning is spelled out, not hand-waved. |
 | Realtime | Socket.IO (NestJS gateway) | Table status, KDS ticket updates, and QR-order status push all need server→client push, not polling. One gateway module, namespaced per concern (`/kds`, `/tables`, `/orders`). |
-| Frontend | Next.js (App Router) + TypeScript + Tailwind v4 | Matches `estiasipos-pos`'s proven frontend stack. App Router gives layouts-per-section (POS vs. back-office vs. KDS vs. public QR-order site) without a separate app per surface. |
+| Frontend | Next.js (App Router) + TypeScript + Tailwind v4 | Matches `nodedr-pos`'s proven frontend stack. App Router gives layouts-per-section (POS vs. back-office vs. KDS vs. public QR-order site) without a separate app per surface. |
 | UI components | shadcn/ui (Base UI primitives, not Radix — see `DESIGN_SYSTEM.md`) | Ships as owned source in `packages/ui`, not a black-box dependency — required for the level of visual customization the design bar demands. |
 | Data fetching | TanStack Query | Cache + optimistic updates for the "no layout shift, optimistic UI" requirement. |
 | Forms | React Hook Form + Zod | Same Zod schemas shared between frontend validation and backend DTOs via `packages/types`. |
 | Tables | TanStack Table | Sorting/filtering/virtualization for 10,000+ menu items / 500+ tables / millions of orders — a plain `<table>` map does not scale to the stated performance targets. |
-| Charts | Recharts | Proven in `estiasipos-pos` already (theme-aware via CSS vars). |
+| Charts | Recharts | Proven in `nodedr-pos` already (theme-aware via CSS vars). |
 | Drag & drop | dnd-kit | Floor designer (drag/resize/rotate tables) and KDS column drag. |
 | i18n | Lightweight client-side context (`apps/web/lib/i18n`) | en/es/fr, no locale routing or middleware. Deliberately not `next-intl` (see [ROADMAP](./ROADMAP.md)). |
 | Auth | JWT (httpOnly cookie) + PIN quick-switch | Session cookie for a logged-in device/terminal; PIN re-auth for fast staff handoff on a shared till, same UX restaurants actually use. 2FA (TOTP) optional per user, per spec. |
-| Containerization | Docker + Docker Compose | Matches `estiasipos-pos`; `postgres`, `backend`, `web` services. |
+| Containerization | Docker + Docker Compose | Matches `nodedr-pos`; `postgres`, `backend`, `web` services. |
 
-## Why NestJS over the Express pattern `estiasipos-pos` uses
+## Why NestJS over the Express pattern `nodedr-pos` uses
 
-`estiasipos-pos` is a single-domain app (products, invoices, customers) where
+`nodedr-pos` is a single-domain app (products, invoices, customers) where
 Express + a handful of route files is the right amount of structure. This
 project has 20 domains that need to be independently addable, independently
 permission-gated, and eventually plugin-loadable. NestJS's module system
@@ -45,7 +45,7 @@ is trivial to run locally and is not a "cloud" or "internet" dependency —
 it's still 100% self-hosted/offline). This buys:
 - Real concurrency for the stated 100+ concurrent staff / 500+ tables
   targets (SQLite's single-writer model is a genuine ceiling here, unlike
-  in `estiasipos-pos`'s single-cashier-terminal retail case).
+  in `nodedr-pos`'s single-cashier-terminal retail case).
 - JSON columns (modifier snapshots, recipe data), full-text search, and
   window functions used throughout reporting.
 - Zero schema fork between single-location and multi-branch — a branch is
@@ -54,7 +54,7 @@ it's still 100% self-hosted/offline). This buys:
 
 SQLite support is **not abandoned**, just sequenced honestly: it is a
 later-phase deployment target (a `sqlite` Prisma driver-adapter build, same
-pattern `estiasipos-pos` already validated with `better-sqlite3`) for very small
+pattern `nodedr-pos` already validated with `better-sqlite3`) for very small
 single-till operators who don't want to run Postgres at all. It is tracked
 in `ROADMAP.md` Phase 8, not silently dropped.
 
@@ -67,7 +67,7 @@ in `ROADMAP.md` Phase 8, not silently dropped.
   restaurant's LAN. Terminals are just browser tabs on that LAN. There is no
   internet dependency for the restaurant to keep operating — order taking,
   billing, KDS, printing all work with the WAN cable unplugged. This is the
-  same model `estiasipos-pos` already ships and is fully honest.
+  same model `nodedr-pos` already ships and is fully honest.
 - **What we do NOT claim:** a single terminal continuing to take orders
   *while disconnected from its own local server* (true multi-writer
   offline with client-side conflict resolution/CRDTs). That is a
@@ -146,7 +146,7 @@ represent, so the API keeps them apart and enforces each on the server.
 ## Monorepo layout
 
 ```
-estiasipos-pos/
+estiasipos/
 ├── apps/
 │   ├── backend/        # NestJS API — REST (versioned /api/v1), Swagger, Socket.IO gateways
 │   └── web/             # Next.js — back-office, POS, KDS, public QR-ordering site (route groups)
@@ -165,12 +165,12 @@ estiasipos-pos/
 └── DESIGN_SYSTEM.md
 ```
 
-## Reused from `estiasipos-pos` (patterns, not code copy-paste)
+## Reused from `nodedr-pos` (patterns, not code copy-paste)
 
 - JWT httpOnly cookie session pattern + secret-in-volume bootstrap.
 - `pdfkit` HTML+PDF receipt rendering approach (vector-drawn separator
   lines, explicit column-gap padding — both learned the hard way, see
-  `estiasipos-pos` memory).
+  `nodedr-pos` memory).
 - ESC/POS USB printing: kernel-driver detach + usblp char-device-first
   transport (`/dev/usb/lp0`) as the primary path, libusb class-7 as
   fallback only.

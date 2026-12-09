@@ -5,11 +5,11 @@ import { createRequire } from 'node:module';
 const { splitImage, createBody } = createRequire(import.meta.url)('./server.js');
 
 test('splitImage separates repo and tag, and defaults to latest', () => {
-  assert.deepEqual(splitImage('ghcr.io/YOUR_GH_USER/estiasipos-backend:1.4.0'), {
-    repo: 'ghcr.io/YOUR_GH_USER/estiasipos-backend',
+  assert.deepEqual(splitImage('ghcr.io/chrisadm-code/estiasipos-backend:1.4.0'), {
+    repo: 'ghcr.io/chrisadm-code/estiasipos-backend',
     tag: '1.4.0',
   });
-  assert.deepEqual(splitImage('ghcr.io/YOUR_GH_USER/x'), { repo: 'ghcr.io/YOUR_GH_USER/x', tag: 'latest' });
+  assert.deepEqual(splitImage('ghcr.io/chrisadm-code/x'), { repo: 'ghcr.io/chrisadm-code/x', tag: 'latest' });
 });
 
 test('splitImage does not mistake a registry port for a tag', () => {

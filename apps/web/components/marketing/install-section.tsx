@@ -9,7 +9,7 @@ import { useDownloadStats } from "@/hooks/use-download-stats";
 import { useI18n } from "@/lib/i18n/context";
 
 const INSTALL_COMMAND =
-  "git clone https://github.com/YOUR_GH_USER/estiasipos.git && cd estiasipos-pos && ./install.sh";
+  "git clone https://github.com/chrisadm-code/estiasipos.git && cd estiasipos && ./install.sh";
 
 const channels = [
   {

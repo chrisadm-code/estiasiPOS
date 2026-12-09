@@ -23,7 +23,7 @@ services:
       - estiasipos-pos
 
   backend:
-    image: ghcr.io/YOUR_GH_USER/estiasipos-backend:1.42.0
+    image: ghcr.io/chrisadm-code/estiasipos-backend:1.42.0
     container_name: estiasipos-backend
     hostname: estiasipos-backend
     restart: unless-stopped
@@ -85,7 +85,7 @@ services:
             en_US: Auto-generated login security key. Created automatically on first launch — leave it alone.
 
   web:
-    image: ghcr.io/YOUR_GH_USER/estiasipos-web:1.42.0
+    image: ghcr.io/chrisadm-code/estiasipos-web:1.42.0
     container_name: estiasipos-web
     hostname: estiasipos-web
     restart: unless-stopped
@@ -110,7 +110,7 @@ services:
   # own hardened updater is published by .github/workflows/docker-publish.yml;
   # :edge tracks master until the next version tag publishes a pinned tag.
   updater:
-    image: ghcr.io/YOUR_GH_USER/estiasipos-updater:edge
+    image: ghcr.io/chrisadm-code/estiasipos-updater:edge
     container_name: estiasipos-updater
     hostname: estiasipos-updater
     restart: unless-stopped
@@ -138,14 +138,14 @@ x-casaos:
     - arm64
   main: web
   author: EstiasiPOS Team (fork of Nodedr OrderRestro)
-  developer: YOUR_GH_USER
+  developer: chrisadm-code
   category: Finance
-  icon: https://cdn.jsdelivr.net/gh/YOUR_GH_USER/estiasipos-pos@master/casaos/icon.png
-  thumbnail: https://cdn.jsdelivr.net/gh/YOUR_GH_USER/estiasipos-pos@master/casaos/thumbnail.png
+  icon: https://cdn.jsdelivr.net/gh/chrisadm-code/estiasipos@master/casaos/icon.png
+  thumbnail: https://cdn.jsdelivr.net/gh/chrisadm-code/estiasipos@master/casaos/thumbnail.png
   screenshot_link:
-    - https://cdn.jsdelivr.net/gh/YOUR_GH_USER/estiasipos-pos@master/casaos/screenshot-1.png
-    - https://cdn.jsdelivr.net/gh/YOUR_GH_USER/estiasipos-pos@master/casaos/screenshot-2.png
-    - https://cdn.jsdelivr.net/gh/YOUR_GH_USER/estiasipos-pos@master/casaos/screenshot-3.png
+    - https://cdn.jsdelivr.net/gh/chrisadm-code/estiasipos@master/casaos/screenshot-1.png
+    - https://cdn.jsdelivr.net/gh/chrisadm-code/estiasipos@master/casaos/screenshot-2.png
+    - https://cdn.jsdelivr.net/gh/chrisadm-code/estiasipos@master/casaos/screenshot-3.png
   title:
     en_US: EstiasiPOS
   tagline:
@@ -333,6 +333,6 @@ x-casaos:
       management with QR ordering, reservations, inventory, customer
       loyalty/CRM, and billing.
   website: "https://estiasipos.example/"
-  repo: "https://github.com/YOUR_GH_USER/estiasipos-pos"
+  repo: "https://github.com/chrisadm-code/estiasipos"
   support: "https://estiasipos.example/contact"
-  docs: "https://github.com/YOUR_GH_USER/estiasipos-pos#readme"
+  docs: "https://github.com/chrisadm-code/estiasipos#readme"

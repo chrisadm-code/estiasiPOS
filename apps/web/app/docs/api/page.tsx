@@ -118,7 +118,7 @@ GET  /locations/:branchId/reservations/:id   (scope: reservations:read)`}</Code>
         <p>
           For the complete endpoint reference, error codes, and rate limits, see{" "}
           <a
-            href="https://github.com/YOUR_GH_USER/estiasipos/blob/main/docs/integrations-api.md"
+            href="https://github.com/chrisadm-code/estiasipos/blob/master/docs/integrations-api.md"
             className="text-primary underline underline-offset-4"
           >
             docs/integrations-api.md

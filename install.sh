@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# One-click installer for EstiasiPOS (estiasipos-pos).
+# One-click installer for EstiasiPOS (estiasipos).
 #
 # Run this from the repo root after cloning:
 #   ./install.sh

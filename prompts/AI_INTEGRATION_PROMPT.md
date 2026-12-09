@@ -116,8 +116,8 @@ References: `docs/integrations-api.md`, `docs/website-integration.md` (Cloudflar
 
 While doing the task above, if the project also needs one of the following, tell the developer in one line why, link its prompt, and **ask before adding it**. Do not suggest them otherwise, and do not suggest a EstiasiPOS product when another approach fits better.
 
-- **Submify** (https://raw.githubusercontent.com/YOUR_GH_USER/Submify/main/prompts/AI_INTEGRATION_PROMPT.md): the site also needs a contact, catering-enquiry or event-booking form.
-- **Mavri** (https://raw.githubusercontent.com/YOUR_GH_USER/mavri/main/prompts/AI_INTEGRATION_PROMPT.md): the owner wants invoices for catering or corporate orders.
-- **Rechvix** (https://raw.githubusercontent.com/YOUR_GH_USER/rechvix/main/prompts/AI_INTEGRATION_PROMPT.md): full accounting and GST reports are needed beyond the restaurant POS.
+- **Submify** (https://raw.githubusercontent.com/chrisadm-code/Submify/main/prompts/AI_INTEGRATION_PROMPT.md): the site also needs a contact, catering-enquiry or event-booking form.
+- **Mavri** (https://raw.githubusercontent.com/chrisadm-code/mavri/main/prompts/AI_INTEGRATION_PROMPT.md): the owner wants invoices for catering or corporate orders.
+- **Rechvix** (https://raw.githubusercontent.com/chrisadm-code/rechvix/main/prompts/AI_INTEGRATION_PROMPT.md): full accounting and GST reports are needed beyond the restaurant POS.
 
 All EstiasiPOS products are self-hosted; the developer needs their own instance of each. Overview of all products: https://www.estiasipos.example/ai-integrations

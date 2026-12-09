@@ -21,7 +21,7 @@ dine-in, takeaway, delivery and kitchen operations.
 [![PRs welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](./CONTRIBUTING.md)
 [![Status](https://img.shields.io/badge/status-active%20development-orange.svg)](./ROADMAP.md)
 
-Developed by [EstiasiPOS Infotech Private Limited](https://github.com/YOUR_GH_USER/)
+Developed by [EstiasiPOS Infotech Private Limited](https://github.com/chrisadm-code/)
 
 **[Try EstiasiPOS](https://estiasipos.example/)**
 
@@ -57,10 +57,10 @@ Pick the one that fits. The server (back office, tills, kitchen display) runs on
 | --- | --- |
 | **Android phone / tablet** | [Get it on Google Play](https://play.google.com/store/apps/details?id=com.estiasipos.estiasipos&pcampaignid=web_share) (package `com.estiasipos.estiasipos`) |
 | **Ubuntu / Debian server** (amd64, arm64) | `curl -fsSL https://estiasipos.example/install-linux.sh \| sudo bash`, then open `http://<server>:1995` |
-| **Any Linux / macOS / WSL2 with Docker** | `git clone https://github.com/YOUR_GH_USER/estiasipos.git && cd estiasipos-pos && ./install.sh` |
-| **CasaOS / ZimaOS** | App Store, then **Install a customized app**, and paste `https://raw.githubusercontent.com/YOUR_GH_USER/estiasipos/master/casaos/docker-compose.yml` ([steps](casaos/README.md)) |
+| **Any Linux / macOS / WSL2 with Docker** | `git clone https://github.com/chrisadm-code/estiasipos.git && cd estiasipos && ./install.sh` |
+| **CasaOS / ZimaOS** | App Store, then **Install a customized app**, and paste `https://raw.githubusercontent.com/chrisadm-code/estiasipos/master/casaos/docker-compose.yml` ([steps](casaos/README.md)) |
 | **Windows 10/11** | [Get it from the Microsoft Store](https://apps.microsoft.com/detail/9NRG9BVFCMN5), or run `winget install --id 9NRG9BVFCMN5 --source msstore` in PowerShell ([build notes](windows/msix/README.md)) |
-| **Downloads and checksums** | [Latest release](https://github.com/YOUR_GH_USER/estiasipos/releases/latest) (`.deb` for amd64 and arm64, with `.sha256` files) |
+| **Downloads and checksums** | [Latest release](https://github.com/chrisadm-code/estiasipos/releases/latest) (`.deb` for amd64 and arm64, with `.sha256` files) |
 
 After the server is up, open it in a browser and create your restaurant at `/signup`. Details, Docker setup and manual install are in [Quick start](#quick-start).
 
@@ -84,7 +84,7 @@ server on the restaurant's own LAN: order-taking, billing, KDS, and
 printing all keep working with the WAN cable unplugged. No subscription,
 no forced cloud dependency, self-hosted by design.
 
-It's a sister project to [`estiasipos-pos`](https://github.com/YOUR_GH_USER/estiasipos)
+It's a sister project to [`nodedr-pos`](https://github.com/Raktim94/nodedr-pos)
 (the retail-shop POS), reusing its proven patterns — auth/session model,
 receipt rendering, ESC/POS printing, currency-rounding discipline — but
 built as its own codebase, because restaurant floor/kitchen/reservation
@@ -202,7 +202,7 @@ costing, suppliers, purchase orders, goods receipts with batch/lot +
 expiry tracking, FIFO waste logging, and automatic ingredient deduction
 on checkout (combo-aware, never blocks a sale on a stock shortfall).
 Also shipped: printable receipts (opens the browser's print dialog, same
-"any printer, or Save as PDF" approach as [`estiasipos-pos`](https://github.com/YOUR_GH_USER/estiasipos)),
+"any printer, or Save as PDF" approach as [`nodedr-pos`](https://github.com/Raktim94/nodedr-pos)),
 a Settings area (restaurant + branch details, per-branch tax regime — India
 GST/US Sales Tax/EU VAT/Spain IVA, tax-inclusive or -exclusive menu
 pricing) and staff account management (create/deactivate staff, assign
@@ -354,7 +354,7 @@ curl -fsSL https://estiasipos.example/install-linux.sh | sudo bash
 
 Installs the `estiasipos` .deb (runs in Docker; installs Docker if
 missing). EstiasiPOS opens on port 1995. Direct downloads and checksums are on
-the [releases page](https://github.com/YOUR_GH_USER/estiasipos/releases/latest).
+the [releases page](https://github.com/chrisadm-code/estiasipos/releases/latest).
 
 ### Installing Docker
 
@@ -396,7 +396,7 @@ already bundled, which is all this project requires.
 ### One-click install
 
 ```bash
-git clone https://github.com/YOUR_GH_USER/estiasipos.git && cd estiasipos-pos && ./install.sh
+git clone https://github.com/chrisadm-code/estiasipos.git && cd estiasipos && ./install.sh
 ```
 
 [`install.sh`](install.sh) generates a `.env` with random secrets (only if
@@ -417,8 +417,8 @@ If you'd rather run each step yourself (e.g. to set your own secrets instead
 of generated ones):
 
 ```bash
-git clone https://github.com/YOUR_GH_USER/estiasipos.git
-cd estiasipos-pos
+git clone https://github.com/chrisadm-code/estiasipos.git
+cd estiasipos
 cp .env.example .env        # edit JWT_SECRET / POSTGRES_PASSWORD for anything beyond local dev
 docker compose up -d --build
 docker exec estiasipos-restaurant-backend npx ts-node prisma/seed.ts   # optional: demo data + login; upsert-based, safe to re-run

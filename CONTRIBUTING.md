@@ -72,8 +72,8 @@ Docker for it.
 ### Option A — full stack via Docker
 
 ```bash
-git clone https://github.com/YOUR_GH_USER/estiasipos.git
-cd estiasipos-pos
+git clone https://github.com/chrisadm-code/estiasipos.git
+cd estiasipos
 cp .env.example .env                 # edit JWT_SECRET / POSTGRES_PASSWORD for anything beyond local dev
 docker compose up -d --build
 docker exec estiasipos-restaurant-backend npx ts-node prisma/seed.ts   # first run only — demo data + login
@@ -82,7 +82,7 @@ docker exec estiasipos-restaurant-backend npx ts-node prisma/seed.ts   # first r
 Open <http://localhost:1995> and sign in with `owner@demo.local` /
 `Password123!` (seeded demo account — never use this in a real
 deployment). The backend API and Swagger docs (`/api/docs`) are reachable
-only through the web app's `/api` proxy, matching `estiasipos-pos`'s pattern —
+only through the web app's `/api` proxy, matching `nodedr-pos`'s pattern —
 they are not published directly to the host.
 
 ### Option B — local dev (apps run on the host, Postgres in Docker)
@@ -130,7 +130,7 @@ a module, not threading new routes through a shared app — see
 ## Conventions that are not optional
 
 These are documented, previously-learned-the-hard-way rules (some
-inherited from this project's sister repo, `estiasipos-pos`, which hit these
+inherited from this project's sister repo, `nodedr-pos`, which hit these
 bugs in production). PRs that violate them will be asked to change before
 merge, regardless of otherwise-good code:
 
@@ -197,7 +197,7 @@ Fix loyalty point drift on repeated redemptions
 Running balance was updated with a DB-side increment on a Float column,
 which compounds rounding error over many transactions. Switched to a
 rounded read-modify-write set, matching the rule this project inherited
-from estiasipos-pos's original bug.
+from nodedr-pos's original bug.
 ```
 
 No fixed prefix convention (`feat:`/`fix:`) is enforced yet — clear prose
@@ -249,7 +249,7 @@ PR.
 
 ## Questions & discussion
 
-Use [GitHub Discussions](https://github.com/YOUR_GH_USER/estiasipos/discussions)
+Use [GitHub Discussions](https://github.com/chrisadm-code/estiasipos/discussions)
 for "how do I…" / "why does X work this way" / general chat. Use Issues
 for concrete bugs and feature requests. Keep architecture debates in
 Discussions or a tagged issue rather than scattered across PR comments,

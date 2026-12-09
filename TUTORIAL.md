@@ -11,14 +11,14 @@ Get from zero to your first UPI-paid order in about ten minutes, then set up sta
 You need a machine that stays on in the restaurant (a mini PC, an old laptop, a NAS or a VPS) with Docker. The database is created for you on first start.
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/YOUR_GH_USER/estiasipos/master/scripts/quickstart.sh | bash
+curl -fsSL https://raw.githubusercontent.com/chrisadm-code/estiasipos/master/scripts/quickstart.sh | bash
 ```
 
 Or from a clone:
 
 ```bash
-git clone https://github.com/YOUR_GH_USER/estiasipos.git
-cd estiasipos-pos
+git clone https://github.com/chrisadm-code/estiasipos.git
+cd estiasipos
 ./install.sh
 ```
 
@@ -287,7 +287,7 @@ EstiasiPOS has a REST API (`/api/v1`, docs at `/api/docs`), API keys, webhooks a
 
 Everything lives in your Postgres volume. Use **Settings → Backup** for scheduled backups, and test a restore before you need one.
 
-Questions or bugs: [open an issue](https://github.com/YOUR_GH_USER/estiasipos/issues).
+Questions or bugs: [open an issue](https://github.com/chrisadm-code/estiasipos/issues).
 
 ---
 

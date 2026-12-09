@@ -20,7 +20,7 @@ don't need to wait for this to land in the official app store:
 2. Paste this URL (or the raw file contents):
 
    ```
-   https://raw.githubusercontent.com/YOUR_GH_USER/estiasipos-pos/master/casaos/docker-compose.yml
+   https://raw.githubusercontent.com/chrisadm-code/estiasipos/master/casaos/docker-compose.yml
    ```
 
 3. **Before starting the app**, change the placeholder Postgres password in
@@ -29,7 +29,7 @@ don't need to wait for this to land in the official app store:
    Leaving the shipped placeholder is not safe beyond a quick local trial.
    There is no `JWT_SECRET` field: the app generates one itself on first boot.
 4. Install. CasaOS pulls the pre-built
-   `ghcr.io/YOUR_GH_USER/estiasipos-backend` and `...-web` images —
+   `ghcr.io/chrisadm-code/estiasipos-backend` and `...-web` images —
    there is no build step, so it works even though CasaOS never touches
    this repo's source.
 5. Open it from the CasaOS dashboard, or go straight to
@@ -42,7 +42,7 @@ convention CasaOS's own backup/restore UI expects for every other app.
 
 ## Why three containers
 
-Unlike sibling project [estiasipos-pos](https://github.com/YOUR_GH_USER/estiasipos-pos)
+Unlike sibling project [nodedr-pos](https://github.com/Raktim94/nodedr-pos)
 (SQLite, two containers), this app uses Postgres for concurrency across
 500+ tables/100+ staff — see the main [ARCHITECTURE.md](../ARCHITECTURE.md).
 The manifest declares `main: web` since that's the browsable service;
@@ -71,16 +71,16 @@ not `:latest`, tags). To publish a new version:
    **and** `linux/arm64` (a lot of CasaOS/ZimaOS boxes are ARM SBCs) and
    pushes them to **GHCR**, authenticated with the automatic
    `secrets.GITHUB_TOKEN` — no manually-created registry credential needed,
-   same as sibling project estiasipos-pos.
+   same as sibling project nodedr-pos.
 3. Confirm both new tags exist at
-   `ghcr.io/YOUR_GH_USER/estiasipos-backend` and
-   `ghcr.io/YOUR_GH_USER/estiasipos-web` before updating this file —
+   `ghcr.io/chrisadm-code/estiasipos-backend` and
+   `ghcr.io/chrisadm-code/estiasipos-web` before updating this file —
    CasaOS installs will fail outright if the pinned tag doesn't exist yet.
 4. **First publish only:** GHCR packages default to private even when
    pushed from a public repo — a CasaOS install on someone else's box would
    get an auth error pulling a private image. Check/set visibility to
    Public once under each package's own Settings on GitHub
-   (`github.com/YOUR_GH_USER?tab=packages` → the package → Package settings →
+   (`github.com/chrisadm-code?tab=packages` → the package → Package settings →
    Change visibility). Not needed again on later pushes to the same package.
 
 ## Submitting to the official CasaOS App Store

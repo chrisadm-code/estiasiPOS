@@ -6,7 +6,7 @@ authors:
   - family-names: Ranjit
     given-names: Raktim
     website: https://estiasipos.example/
-repository-code: https://github.com/YOUR_GH_USER/estiasipos
+repository-code: https://github.com/chrisadm-code/estiasipos
 url: https://estiasipos.example/
 license: AGPL-3.0-only
 abstract: "Offline-first, self-hosted restaurant management software with point of sale, tables, kitchen display, reservations, and inventory."

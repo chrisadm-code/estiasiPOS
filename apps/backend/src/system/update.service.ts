@@ -16,7 +16,7 @@ export interface VersionInfo {
   checkedAt: string;
 }
 
-const GITHUB_REPO = 'YOUR_GH_USER/estiasipos-pos';
+const GITHUB_REPO = 'chrisadm-code/estiasipos';
 // Avoid hammering GitHub's unauthenticated rate limit (60 req/hr per IP,
 // shared across every self-hosted install behind the same egress IP in the
 // worst case) — a check this infrequent is still fast enough to surface a
@@ -78,7 +78,7 @@ export class UpdateService {
   }
 
   // Hands the update to the `updater` sidecar container (updater/server.js),
-  // same design as estiasipos-pos. A container can't safely replace itself, and
+  // same design as nodedr-pos. A container can't safely replace itself, and
   // giving this API the Docker socket would be far more privilege than a POS
   // backend should hold — the sidecar is reachable only on the internal
   // Docker network, only with UPDATER_TOKEN, and only ever swaps the image
@@ -160,8 +160,8 @@ export class UpdateService {
   private async imageTagExists(tag: string): Promise<boolean | null> {
     // Both containers are replaced by an update, so both tags must exist.
     const repos = [
-      'YOUR_GH_USER/estiasipos-backend',
-      'YOUR_GH_USER/estiasipos-web',
+      'chrisadm-code/estiasipos-backend',
+      'chrisadm-code/estiasipos-web',
     ];
     const version = tag.replace(/^v/i, '');
     let missing = false;
@@ -211,7 +211,7 @@ export class UpdateService {
       {
         headers: {
           Accept: 'application/vnd.github+json',
-          'User-Agent': 'estiasipos-pos-update-check',
+          'User-Agent': 'estiasipos-update-check',
         },
         signal: AbortSignal.timeout(5000),
       },

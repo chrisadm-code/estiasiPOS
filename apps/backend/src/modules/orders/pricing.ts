@@ -1,5 +1,5 @@
 // Server-authoritative pricing. Mirrors the hard-won lesson from
-// estiasipos-pos (see its project memory): the price entered against a menu
+// nodedr-pos (see its project memory): the price entered against a menu
 // item is TAX-INCLUSIVE, not tax-exclusive — GST/VAT must be backed OUT of
 // it, never added on top. A flat/percent discount is computed against the
 // tax-inclusive subtotal directly (the rupee amount a cashier actually

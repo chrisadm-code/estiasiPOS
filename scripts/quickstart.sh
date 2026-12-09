@@ -9,15 +9,15 @@
 # installer (which generates a .env with random secrets on first run).
 #
 # Usage:
-#   curl -fsSL https://raw.githubusercontent.com/chrisadm-code/nodedr-restaurant-pos-grc-compatible/master/scripts/quickstart.sh | bash
+#   curl -fsSL https://raw.githubusercontent.com/chrisadm-code/estiasipos/master/scripts/quickstart.sh | bash
 #
 # Safe to re-run: every step only acts if the previous one didn't already
 # succeed, and an existing ./estiasipos checkout is updated in
 # place rather than clobbered.
 set -euo pipefail
 
-REPO_URL="https://github.com/chrisadm-code/nodedr-restaurant-pos-grc-compatible.git"
-REPO_DIR="nodedr-restaurant-pos-grc-compatible"
+REPO_URL="https://github.com/chrisadm-code/estiasipos.git"
+REPO_DIR="estiasipos"
 SUDO=""
 
 install_docker_linux() {

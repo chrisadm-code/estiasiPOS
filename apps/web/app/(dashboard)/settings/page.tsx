@@ -688,11 +688,11 @@ function GeneralSettingsForm({
         {t("set.licenseNote")}{" "}
         <a
           className="underline"
-          href="https://github.com/YOUR_GH_USER/estiasipos"
+          href="https://github.com/chrisadm-code/estiasipos"
           target="_blank"
           rel="noopener noreferrer"
         >
-          github.com/YOUR_GH_USER/estiasipos
+          github.com/chrisadm-code/estiasipos
         </a>
         .
       </p>

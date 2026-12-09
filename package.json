@@ -7,10 +7,10 @@
   "license": "AGPL-3.0-only",
   "repository": {
     "type": "git",
-    "url": "https://github.com/YOUR_GH_USER/estiasipos.git"
+    "url": "https://github.com/chrisadm-code/estiasipos.git"
   },
   "bugs": {
-    "url": "https://github.com/YOUR_GH_USER/estiasipos/issues"
+    "url": "https://github.com/chrisadm-code/estiasipos/issues"
   },
   "homepage": "https://estiasipos.example/",
   "keywords": [
