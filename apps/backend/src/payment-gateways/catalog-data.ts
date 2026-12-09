@@ -117,7 +117,7 @@ export const BUILTIN_CATALOG: CatalogSeed[] = [
   {
     key: 'stripe',
     name: 'Stripe',
-    countries: ['US', 'GB', 'ES'],
+    countries: ['US', 'GB', 'ES', 'GR'],
     integration: 'Hosted Checkout page',
     docsUrl: 'https://docs.stripe.com/payments/checkout',
     adapter: 'stripe',
@@ -132,7 +132,7 @@ export const BUILTIN_CATALOG: CatalogSeed[] = [
   {
     key: 'stripe-terminal',
     name: 'Stripe Terminal (Kartenterminal)',
-    countries: ['US', 'GB', 'ES'],
+    countries: ['US', 'GB', 'ES', 'GR'],
     integration: 'In-person card-present payment on a Stripe reader',
     docsUrl: 'https://docs.stripe.com/terminal',
     adapter: 'stripe-terminal',
@@ -238,4 +238,5 @@ export const COUNTRY_NAMES: Record<string, string> = {
   US: 'United States',
   GB: 'United Kingdom',
   ES: 'Spain',
+  GR: 'Greece',
 };
