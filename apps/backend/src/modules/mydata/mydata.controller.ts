@@ -2,6 +2,8 @@
  * mydata.controller.ts — REST endpoints for myDATA (AADE) management (Greece)
  *
  * Endpoints:
+ *   GET/PUT /v1/mydata/settings     — Web-UI-Einstellungen (CashBox-ID, Token verschlüsselt, URL)
+ *   POST /v1/mydata/test            — Konnektivitätstest (Echo mit gespeicherten Zugangsdaten)
  *   GET  /v1/mydata/health            — CloudCashbox SaaS Echo-Check (ist die API erreichbar?)
  *   GET  /v1/mydata/stats             — Statistik (submitted/pending/failed/cancelled)
  *   POST /v1/mydata/cancel            — Beleg stornieren (CancelInvoice bei myDATA)
@@ -17,6 +19,7 @@ import {
   Get,
   Param,
   Post,
+  Put,
   Query,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiQuery } from '@nestjs/swagger';
@@ -48,6 +51,15 @@ const cancelSchema = z.object({
 
 const orderIdSchema = orderIdField;
 
+const settingsSchema = z.object({
+  enabled: z.boolean(),
+  cashboxId: z.string().min(1).max(100),
+  accessToken: z.string().min(1).max(500),
+  providerUrl: z.string().max(500).nullable().optional(),
+  queueId: z.string().max(100).nullable().optional(),
+  vatNumber: z.string().max(50).nullable().optional(),
+});
+
 @ApiTags('mydata')
 @Controller('v1/mydata')
 export class MyDataController {
@@ -56,6 +68,59 @@ export class MyDataController {
     private readonly branchAccess: BranchAccessService,
     private readonly prisma: PrismaService,
   ) {}
+
+  @Auth('settings.manage')
+  @Get('settings')
+  @ApiOperation({
+    summary:
+      'myDATA-Einstellungen (CashBox-ID im Klartext, Token nur maskiert)',
+  })
+  async settings(
+    @CurrentUser() user: SessionUser,
+    @Query('branchId') branchId: string,
+  ) {
+    await this.branchAccess.assertAccess(user.restaurantId, branchId);
+    return this.service.getSettings(user.restaurantId, branchId);
+  }
+
+  @Auth('settings.manage')
+  @Put('settings')
+  @ApiOperation({
+    summary:
+      'myDATA-Einstellungen speichern (ein neuer AccessToken ersetzt den gespeicherten)',
+  })
+  async save(
+    @CurrentUser() user: SessionUser,
+    @Query('branchId') branchId: string,
+    @Body() body: unknown,
+  ) {
+    await this.branchAccess.assertAccess(user.restaurantId, branchId);
+    const parsed = settingsSchema.safeParse(body);
+    if (!parsed.success)
+      throw new BadRequestException(
+        'Invalid myDATA settings: { enabled, cashboxId, accessToken, providerUrl?, queueId?, vatNumber? } required',
+      );
+    return this.service.saveSettings(
+      user.restaurantId,
+      user.id,
+      branchId,
+      parsed.data,
+    );
+  }
+
+  @Auth('settings.manage')
+  @Post('test')
+  @ApiOperation({
+    summary:
+      'Konnektivitätstest gegen die fiskaltrust PosSystem API (Echo-Check mit den gespeicherten Zugangsdaten)',
+  })
+  async test(
+    @CurrentUser() user: SessionUser,
+    @Query('branchId') branchId: string,
+  ) {
+    await this.branchAccess.assertAccess(user.restaurantId, branchId);
+    return this.service.testConnection(user.restaurantId, branchId);
+  }
 
   @Auth('settings.manage')
   @Get('health')

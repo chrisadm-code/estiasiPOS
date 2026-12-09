@@ -140,6 +140,7 @@ model Branch {
   documents         Document[]
   verifactuSettings VerifactuSettings?
   verifactuRecords  VerifactuRecord[]
+  myDataSettings    MyDataSettings?
 
   name      String
   address   String?
@@ -2774,6 +2775,37 @@ model VerifactuSettings {
   updatedAt DateTime @default(now()) @updatedAt
 
   @@map("verifactu_settings")
+}
+
+// myDATA (AADE, Greece) — per-branch fiskaltrust CloudCashbox credentials.
+// Parallel to VerifactuSettings (Spain). The access token is stored
+// AES-256-GCM encrypted (same scheme as the Verifactu certificate) and is
+// never returned to the frontend: the UI only sees hasToken plus a short hint.
+model MyDataSettings {
+  id       String @id @default(cuid())
+  branchId String @unique
+  branch   Branch @relation(fields: [branchId], references: [id], onDelete: Cascade)
+
+  enabled Boolean @default(false)
+
+  // fiskaltrust CloudCashbox identity (GUID). Clear text: an ID, not a secret.
+  cashboxId String
+  // CashBox access token — the secret. AES-256-GCM encrypted; plaintext never
+  // leaves the backend.
+  accessTokenEncrypted Bytes?
+  // First/last characters for the masked UI hint ("...e9f2"). Not the secret.
+  accessTokenHint String?
+
+  // CloudCashbox base URL (sandbox/production). Empty = env fallback.
+  providerUrl String?
+  // Optional queue GUID (ftQueueID routing instruction).
+  queueId     String?
+  // VAT number (ELXXXXXXXXX) as used by the legacy env config.
+  vatNumber   String?
+
+  updatedAt DateTime @default(now()) @updatedAt
+
+  @@map("mydata_settings")
 }
 
 // Append-only fiscal log. Database triggers (migration 20261022000000) block

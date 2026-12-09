@@ -37,6 +37,7 @@ const TABS: SettingsTab[] = [
   { labelKey: "set.tab.security", href: "/settings/security" },
   { labelKey: "set.tab.webhooks", href: "/settings/webhooks", permission: "settings.manage" },
   { labelKey: "set.tab.verifactu", href: "/settings/verifactu", permission: "settings.manage", country: "ES" },
+  { labelKey: "set.tab.mydata", href: "/settings/mydata", permission: "settings.manage", country: "GR" },
 ];
 
 export function SettingsTabs() {

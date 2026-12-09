@@ -35,6 +35,8 @@ function config(over: Record<string, string | undefined> = {}) {
     MYDATA_PROVIDER_URL: SANDBOX_URL,
     MYDATA_API_KEY: 'test-api-key',
     MYDATA_VAT_NUMBER: 'EL123456789',
+    // Key material for the settings encryption (same fallback chain as prod).
+    JWT_SECRET: 'test-jwt-secret',
     ...over,
   };
   return {
@@ -49,11 +51,18 @@ function config(over: Record<string, string | undefined> = {}) {
 
 function build(over: Record<string, string | undefined> = {}) {
   const prisma = {
+    // No DB-stored settings: every legacy test exercises the env-fallback path.
+    myDataSettings: {
+      findUnique: jest.fn().mockResolvedValue(null),
+      upsert: jest.fn().mockResolvedValue({}),
+    },
     myDataReceipt: {
       findMany: jest.fn().mockResolvedValue([]),
       findFirst: jest.fn().mockResolvedValue(null),
       update: jest.fn().mockResolvedValue({}),
       count: jest.fn().mockResolvedValue(0),
+      // sendPending groups PENDING rows per branch (branch-scoped credentials).
+      groupBy: jest.fn().mockResolvedValue([{ branchId: 'b1' }]),
     },
     // submitReceipt reads the real tax rates from the order when a queued
     // receipt carries no VATRate (see the VATRate resolution comment there).
@@ -248,7 +257,8 @@ describe('MyDataService.sendPending', () => {
     await svc.sendPending();
     expect(prisma.myDataReceipt.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { status: 'PENDING', sandbox: true },
+        // Branch-scoped: credentials (and their provider URL) are per branch.
+        where: { status: 'PENDING', sandbox: true, branchId: 'b1' },
       }),
     );
   });
@@ -387,20 +397,28 @@ describe('MyDataService.sendPending', () => {
     expect(data.lastError).toContain('no MARK');
   });
 
+  it('skips the batch entirely while disabled', async () => {
+    const { svc, prisma } = build({ MYDATA_ENABLED: 'false' });
+    global.fetch = jest.fn();
+    await svc.sendPending();
+    expect(prisma.myDataReceipt.findMany).not.toHaveBeenCalled();
+    expect(global.fetch).not.toHaveBeenCalled();
+  });
+
   it('does not start a second run while one is in flight', async () => {
     const { svc, prisma } = build();
     let release!: () => void;
-    prisma.myDataReceipt.findMany.mockImplementation(
+    prisma.myDataReceipt.groupBy.mockImplementation(
       () =>
-        new Promise((r) => {
-          release = () => r([]);
+        new Promise((r: (v: unknown) => void) => {
+          release = () => r([{ branchId: 'b1' }]);
         }),
     );
     global.fetch = jest.fn();
 
     const first = svc.sendPending();
     await svc.sendPending(); // second call returns immediately
-    expect(prisma.myDataReceipt.findMany).toHaveBeenCalledTimes(1);
+    expect(prisma.myDataReceipt.groupBy).toHaveBeenCalledTimes(1);
 
     release();
     await first;
@@ -410,8 +428,11 @@ describe('MyDataService.sendPending', () => {
 describe('MyDataService.getReceiptData', () => {
   it('returns null when the integration is disabled', async () => {
     const { svc, prisma } = build({ MYDATA_ENABLED: 'false' });
+    prisma.myDataSettings.findUnique.mockResolvedValue(null);
+    // The gate reads the branch's resolved enablement; the receipt lookup
+    // may run, but no stored fiscal data is served.
     await expect(svc.getReceiptData('o1')).resolves.toBeNull();
-    expect(prisma.myDataReceipt.findFirst).not.toHaveBeenCalled();
+    expect(prisma.myDataReceipt.findFirst).toHaveBeenCalled();
   });
 
   it('returns null when no submitted receipt exists', async () => {
@@ -485,7 +506,7 @@ describe('MyDataService.cancelReceipt', () => {
   it('is a no-op when disabled', async () => {
     const { svc, prisma } = build({ MYDATA_ENABLED: 'false' });
     await expect(svc.cancelReceipt('o1')).resolves.toBeUndefined();
-    expect(prisma.myDataReceipt.findFirst).not.toHaveBeenCalled();
+    expect(prisma.myDataReceipt.update).not.toHaveBeenCalled();
   });
 
   it('sends the original MARK as a string, never as a number', async () => {
@@ -705,6 +726,223 @@ describe('MyDataService — BigInt transport', () => {
     expect(body.cbReceiptMoment).toBe('2026-11-24T10:00:00.000Z');
     expect(body.cbReceiptReference).toBe('ORD-1');
     expect(body.ftCashBoxID).toBe('EL123456789');
+  });
+});
+
+// Web-UI settings (GET/PUT /v1/mydata/settings, POST /v1/mydata/test).
+// The security-relevant pins:
+//   - the access token is stored AES-256-GCM encrypted, never as plaintext,
+//   - GET never returns the token, only hasToken plus a masked hint,
+//   - a new PUT token REPLACES the stored one,
+//   - every save writes an audit log entry (no token material in it),
+//   - with no DB row everything falls back to the env config unchanged.
+describe('MyDataService — settings (GET/PUT, test connection)', () => {
+  const SETTINGS_ROW = {
+    id: 's1',
+    branchId: 'b1',
+    enabled: true,
+    cashboxId: 'cb-1234-5678',
+    accessTokenEncrypted: null as Uint8Array | null,
+    accessTokenHint: null as string | null,
+    providerUrl: PROD_URL,
+    queueId: 'q-1234',
+    vatNumber: 'EL999999999',
+    updatedAt: new Date(),
+  };
+
+  function buildSettings(row: typeof SETTINGS_ROW | null) {
+    const prisma = {
+      branch: {
+        findFirst: jest
+          .fn()
+          .mockResolvedValue({ id: 'b1', restaurantId: 'r1' }),
+      },
+      myDataSettings: {
+        findUnique: jest.fn().mockResolvedValue(row),
+        upsert: jest.fn().mockResolvedValue({ ...row }),
+      },
+    } as any;
+    const audit = { record: jest.fn().mockResolvedValue(undefined) };
+    const svc = new MyDataService(prisma, config() as never, audit as never);
+    return { svc, prisma, audit };
+  }
+
+  it('returns hasToken + masked hint but never the token value', async () => {
+    const { svc, prisma } = buildSettings({
+      ...SETTINGS_ROW,
+    });
+    // Encrypt a real token so GET exercises the read path without storing it.
+    prisma.myDataSettings.findUnique.mockResolvedValue({
+      ...SETTINGS_ROW,
+      accessTokenEncrypted: (
+        svc as never as {
+          sealToken: (t: string) => Uint8Array;
+        }
+      ).sealToken('secret-token-abcd4321'),
+      accessTokenHint: '...4321',
+    });
+
+    const view = await svc.getSettings('r1', 'b1');
+    expect(view.enabled).toBe(true);
+    expect(view.cashboxId).toBe('cb-1234-5678');
+    expect(view.hasToken).toBe(true);
+    expect(view.tokenHint).toBe('...4321');
+    expect(view.providerUrl).toBe(PROD_URL);
+    expect(view.effectiveProviderUrl).toBe(PROD_URL);
+    expect(view.sandbox).toBe(false);
+    // The never-round-trip pin: no token material anywhere in the response.
+    for (const value of Object.values(view)) {
+      expect(String(value)).not.toContain('secret-token');
+    }
+  });
+
+  it('falls back to env values when no DB row exists', async () => {
+    const { svc } = buildSettings(null);
+    const view = await svc.getSettings('r1', 'b1');
+    expect(view.enabled).toBe(false);
+    expect(view.cashboxId).toBeNull();
+    expect(view.hasToken).toBe(false);
+    expect(view.tokenHint).toBeNull();
+    // effective provider URL still resolves from env (sandbox here).
+    expect(view.effectiveProviderUrl).toBe(SANDBOX_URL);
+    expect(view.sandbox).toBe(true);
+  });
+
+  it('stores the token encrypted (never plaintext) and audits the save', async () => {
+    const { svc, prisma, audit } = buildSettings(SETTINGS_ROW);
+    await svc.saveSettings('r1', 'user-1', 'b1', {
+      enabled: true,
+      cashboxId: 'cb-new',
+      accessToken: 'brand-new-secret',
+      providerUrl: PROD_URL,
+      queueId: 'q-new',
+      vatNumber: 'EL999999999',
+    });
+
+    expect(prisma.myDataSettings.upsert).toHaveBeenCalledTimes(1);
+    const args = prisma.myDataSettings.upsert.mock.calls[0][0];
+    expect(args.where).toEqual({ branchId: 'b1' });
+    for (const data of [args.create, args.update]) {
+      expect(data.cashboxId).toBe('cb-new');
+      // Encrypted: the plaintext must not appear anywhere in the stored value.
+      const stored = Buffer.from(data.accessTokenEncrypted).toString('utf8');
+      expect(stored).not.toContain('brand-new-secret');
+      // Same AES-256-GCM shape the Verifactu certificate uses: 12-byte IV +
+      // 16-byte tag + ciphertext.
+      expect(data.accessTokenEncrypted.length).toBeGreaterThan(28);
+      expect(stored.slice(12, 28)).not.toContain('brand-new');
+      expect(data.accessTokenHint).toBe('...cret');
+    }
+
+    expect(audit.record).toHaveBeenCalledWith(
+      expect.objectContaining({
+        userId: 'user-1',
+        action: 'mydata.settings_changed',
+        entity: 'Branch',
+        entityId: 'b1',
+      }),
+    );
+    // No token material in the audit metadata.
+    expect(JSON.stringify(audit.record.mock.calls[0][0])).not.toContain(
+      'brand-new-secret',
+    );
+    // The token also survives a round-trip through the decrypt path.
+    const sealed = prisma.myDataSettings.upsert.mock.calls[0][0].update
+      .accessTokenEncrypted as Uint8Array;
+    const opened = (
+      svc as never as { openToken: (b: Uint8Array) => string }
+    ).openToken(sealed);
+    expect(opened).toBe('brand-new-secret');
+  });
+
+  it('rejects a save without a token or with a non-https provider URL', async () => {
+    const { svc, prisma } = buildSettings(SETTINGS_ROW);
+    await expect(
+      svc.saveSettings('r1', 'u', 'b1', {
+        enabled: true,
+        cashboxId: 'cb',
+        accessToken: '  ',
+      }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    await expect(
+      svc.saveSettings('r1', 'u', 'b1', {
+        enabled: true,
+        cashboxId: 'cb',
+        accessToken: 'tok',
+        providerUrl: 'http://insecure.example',
+      }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    expect(prisma.myDataSettings.upsert).not.toHaveBeenCalled();
+  });
+
+  it('testConnection uses the DB config and reports reachability', async () => {
+    const { svc } = buildSettings({ ...SETTINGS_ROW });
+    const originalFetch = global.fetch;
+    const fetchMock = jest.fn().mockResolvedValue({ status: 200 });
+    global.fetch = fetchMock;
+    try {
+      const result = await svc.testConnection('r1', 'b1');
+      expect(result).toMatchObject({
+        reachable: true,
+        sandbox: false,
+        usingDbSettings: true,
+      });
+      // Echo probe: POST /v2/echo on the DB-configured provider URL with the
+      // cashbox id in the header. No receipt payload travels.
+      expect(fetchMock.mock.calls[0][0]).toBe(`${PROD_URL}/v2/echo`);
+      expect(fetchMock.mock.calls[0][1].method).toBe('POST');
+      expect(fetchMock.mock.calls[0][1].headers['x-cashbox-id']).toBe(
+        'cb-1234-5678',
+      );
+      expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({});
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+
+  it('testConnection keeps working when DB decryption fails (env fallback)', async () => {
+    const { svc } = buildSettings({
+      ...SETTINGS_ROW,
+      accessTokenEncrypted: new Uint8Array([1, 2, 3]),
+    });
+    const result = await svc.testConnection('r1', 'b1');
+    expect(result.reachable).toBe(false);
+    expect(result.usingDbSettings).toBe(true);
+  });
+
+  it('resolveConfig prefers DB values and falls back to env per field', async () => {
+    const { svc } = buildSettings(SETTINGS_ROW);
+    const resolve = (
+      svc as never as {
+        resolveConfig: (b?: string) => Promise<unknown>;
+      }
+    ).resolveConfig.bind(svc) as (b?: string) => Promise<{
+      providerUrl: string;
+      cashboxId: string;
+      accessToken?: string;
+      queueId?: string;
+      vatNumber: string;
+      s: unknown;
+    }>;
+
+    const withRow = await resolve('b1');
+    expect(withRow.providerUrl).toBe(PROD_URL); // DB wins over env sandbox
+    expect(withRow.cashboxId).toBe('cb-1234-5678');
+    expect(withRow.queueId).toBe('q-1234');
+    expect(withRow.vatNumber).toBe('EL999999999');
+    // Env token fallback still fills in when the row carries no token.
+    expect(withRow.accessToken).toBe('test-api-key');
+
+    const withoutRow = await resolve(undefined);
+    expect(withoutRow.providerUrl).toBe(SANDBOX_URL);
+    expect(withoutRow.cashboxId).toBe('EL123456789'); // legacy VAT fallback
+    expect(withoutRow.accessToken).toBe('test-api-key');
+  });
+
+  it('tokenHint masks short and long tokens without revealing them', () => {
+    expect(MyDataService.tokenHint('abcd4321')).toBe('...4321');
+    expect(MyDataService.tokenHint('short')).toBe('...rt');
+    expect(MyDataService.tokenHint('x')).not.toBe('x');
   });
 });
 

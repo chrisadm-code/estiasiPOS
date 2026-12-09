@@ -50,7 +50,13 @@
  */
 
 import { BadRequestException, Injectable, Logger } from '@nestjs/common';
-import { randomUUID } from 'node:crypto';
+import {
+  createCipheriv,
+  createDecipheriv,
+  createHash,
+  randomBytes,
+  randomUUID,
+} from 'node:crypto';
 import { ConfigService } from '@nestjs/config';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { Prisma } from '@prisma/client';
@@ -343,6 +349,43 @@ const BATCH = 100;
 const API_TIMEOUT = 15_000; // CloudCashbox may take time for myDATA round-trip
 const MAX_RETRIES = 10; // before a PENDING receipt moves to FAILED
 
+// Shapes of the Web-UI settings payload (GET/PUT /v1/mydata/settings).
+// The access token never round-trips to the frontend: GET returns only the
+// hasToken flag plus a masked hint, and a PUT token REPLACES the stored one.
+export interface MyDataSettingsView {
+  enabled: boolean;
+  cashboxId: string | null;
+  hasToken: boolean;
+  tokenHint: string | null; // e.g. "...e9f2" — first/last chars, never the secret
+  providerUrl: string | null; // null = env fallback in effect
+  effectiveProviderUrl: string;
+  queueId: string | null;
+  vatNumber: string | null;
+  sandbox: boolean;
+}
+
+export interface MyDataSettingsUpdate {
+  enabled: boolean;
+  cashboxId: string;
+  accessToken: string;
+  providerUrl?: string | null;
+  queueId?: string | null;
+  vatNumber?: string | null;
+}
+
+/** Runtime credential set resolved for one branch (DB row first, env fallback). */
+interface ResolvedMyDataConfig {
+  s: {
+    enabled: boolean;
+    accessTokenEncrypted: Uint8Array<ArrayBuffer> | null;
+  } | null;
+  providerUrl: string;
+  cashboxId: string;
+  accessToken?: string;
+  queueId?: string;
+  vatNumber: string;
+}
+
 // ─── Signature matching helpers ──────────────────────────────────────────────
 
 /**
@@ -385,74 +428,362 @@ export class MyDataService {
     private readonly audit: AuditService,
   ) {}
 
-  // ─── Config ────────────────────────────────────────────────────────────────
+  // ─── Credential encryption (AES-256-GCM, same scheme as the Verifactu ──────
+  // certificate: VERIFACTU_KEY/…-derived key, key derived per purpose) ─────────
 
-  private get providerUrl(): string {
-    const url =
-      this.config.get<string>('MYDATA_PROVIDER_URL') ??
-      'https://pos-api-sandbox.fiskaltrust.cloud';
+  private get cryptoKey(): Buffer {
+    const material =
+      this.config.get<string>('MYDATA_KEY') ??
+      this.config.getOrThrow<string>('JWT_SECRET');
+    return createHash('sha256').update(`mydata:${material}`).digest();
+  }
+
+  private sealToken(plain: string): Uint8Array<ArrayBuffer> {
+    const iv = randomBytes(12);
+    const c = createCipheriv('aes-256-gcm', this.cryptoKey, iv);
+    c.setAAD(Buffer.from('MyDataSettings:accessToken'));
+    const out = Buffer.concat([
+      iv,
+      c.update(Buffer.from(plain, 'utf8')),
+      c.final(),
+      // The auth tag is only available after final() — calling it earlier
+      // throws "Invalid state for operation getAuthTag".
+      c.getAuthTag(),
+    ]);
+    // Prisma Bytes is a plain Uint8Array<ArrayBuffer>: copy so the type matches.
+    return new Uint8Array(out);
+  }
+
+  private openToken(blob: Uint8Array | Buffer): string {
+    const buf = Buffer.from(blob);
+    const d = createDecipheriv(
+      'aes-256-gcm',
+      this.cryptoKey,
+      buf.subarray(0, 12),
+    );
+    d.setAAD(Buffer.from('MyDataSettings:accessToken'));
+    // Layout from sealToken: iv(12) | ciphertext | tag(16, last).
+    const tag = buf.subarray(buf.length - 16);
+    const body = buf.subarray(12, buf.length - 16);
+    d.setAuthTag(tag);
+    return Buffer.concat([d.update(body), d.final()]).toString('utf8');
+  }
+
+  /** Masked hint for the UI: last 4 characters (short tokens: last 2), never the secret. */
+  static tokenHint(token: string): string {
+    const t = token.trim();
+    if (t.length < 7) return `...${t.slice(-2)}`;
+    return `...${t.slice(-4)}`;
+  }
+
+  /**
+   * The per-branch MyDataSettings row, or null when the branch has none (then
+   * everything falls back to the env config, exactly as before).
+   */
+  private async settingsRow(branchId?: string) {
+    if (!branchId) return null;
+    return this.prisma.myDataSettings.findUnique({ where: { branchId } });
+  }
+
+  /**
+   * Branch-scoped async config resolution. DB values win; env (MYDATA_*) is
+   * the fallback, preserving today's behavior whenever no DB values exist.
+   *
+   * These are async because the DB row is per-branch while the legacy getters
+   * above are env-only. The fiscal record/submission paths call these once per
+   * operation instead of the sync getters.
+   */
+  private async resolveConfig(branchId?: string) {
+    const s = await this.settingsRow(branchId);
+
+    const providerUrl = (() => {
+      if (s?.providerUrl) return this.normalizeProviderUrl(s.providerUrl);
+      const url =
+        this.config.get<string>('MYDATA_PROVIDER_URL') ??
+        'https://pos-api-sandbox.fiskaltrust.cloud';
+      return this.normalizeProviderUrl(url);
+    })();
+
+    const cashboxId = (() => {
+      if (s?.cashboxId?.trim()) return s.cashboxId.trim();
+      const explicit = this.config.get<string>('MYDATA_CASHBOX_ID');
+      if (explicit) return explicit.trim();
+      const envUrl = this.config.get<string>('MYDATA_PROVIDER_URL');
+      const fromUrl = envUrl?.match(/\/v2\/([0-9a-fA-F-]{32,36})\/?$/)?.[1];
+      return fromUrl ?? this.config.get<string>('MYDATA_VAT_NUMBER') ?? '';
+    })();
+
+    let accessToken: string | undefined;
+    if (s?.accessTokenEncrypted) {
+      try {
+        accessToken = this.openToken(s.accessTokenEncrypted);
+      } catch (err) {
+        // A wrong/unavailable key must not crash the receipt path: log loudly,
+        // fall through to env. Without a token the request is rejected anyway.
+        this.logger.error(
+          `myDATA: could not decrypt stored access token${branchId ? ` (branch ${branchId})` : ''}: ${String(err)}`,
+        );
+      }
+    }
+    if (!accessToken) accessToken = this.config.get<string>('MYDATA_API_KEY');
+
+    const queueId = s?.queueId?.trim()
+      ? s.queueId.trim()
+      : this.config.get<string>('MYDATA_QUEUE_ID')?.trim() || undefined;
+
+    const vatNumber = s?.vatNumber?.trim()
+      ? s.vatNumber.trim()
+      : this.config.get<string>('MYDATA_VAT_NUMBER')?.trim() || '';
+
+    return { s, providerUrl, cashboxId, accessToken, queueId, vatNumber };
+  }
+
+  /** Shared URL cleanup (moved from the legacy getter, no behavior change). */
+  private normalizeProviderUrl(url: string): string {
     // PosSystem API v2 is addressed by base host + x-cashbox-id header.
     // Older installer configs embedded the cashbox ID in the path
     // (/v2/<cashboxId>) — strip it so endpoints resolve to /v2/sign etc.
-    return url
-      .replace(/\/(?=\/|$)/, '')
-      .replace(/\/v2\/[0-9a-fA-F-]{32,36}$/, '');
+    // Only a trailing slash is trimmed (the scheme's "https://" must stay
+    // intact; WHATWG tolerates https:/host, but the clean form is expected).
+    return url.replace(/\/+$/, '').replace(/\/v2\/[0-9a-fA-F-]{32,36}$/, '');
   }
 
+  private envProviderUrl(): string {
+    const url =
+      this.config.get<string>('MYDATA_PROVIDER_URL') ??
+      'https://pos-api-sandbox.fiskaltrust.cloud';
+    return this.normalizeProviderUrl(url);
+  }
+
+  // ─── Legacy env config (no branch context) ─────────────────────────────────
+
   /**
-   * CashBox identifier for the x-cashbox-id header. Preferred source: explicit
-   * MYDATA_CASHBOX_ID; fallback: the GUID embedded in MYDATA_PROVIDER_URL;
-   * last resort: the configured VAT number (legacy installer behavior).
+   * Env-only resolved config, preserving the exact pre-DB behavior:
+   *   providerUrl: MYDATA_PROVIDER_URL (or sandbox default), cashboxId:
+   *   MYDATA_CASHBOX_ID → GUID embedded in the provider URL → VAT number,
+   *   apiKey: MYDATA_API_KEY (getOrThrow semantics for the sync callers).
    */
-  private get cashboxId(): string {
+  /** Env-only gate: MYDATA_ENABLED flag (the legacy sync behavior). */
+  private envDisabled(): boolean {
+    return this.config.get<string>('MYDATA_ENABLED') !== 'true';
+  }
+
+  private envConfig(): ResolvedMyDataConfig {
+    const providerUrl = this.envProviderUrl();
     const explicit = this.config.get<string>('MYDATA_CASHBOX_ID');
-    if (explicit) return explicit.trim();
     const fromUrl = this.config
       .get<string>('MYDATA_PROVIDER_URL')
       ?.match(/\/v2\/([0-9a-fA-F-]{32,36})\/?$/)?.[1];
-    return fromUrl ?? this.vatNumber;
-  }
-
-  private get apiKey(): string {
-    return this.config.getOrThrow<string>('MYDATA_API_KEY');
-  }
-
-  /**
-   * Queue identifier for ftQueueID. ftQueueID is a routing instruction, not the
-   * cash box identity: sending the cashbox GUID makes the field semantically
-   * wrong and hides the real queue. Prefer an explicit MYDATA_QUEUE_ID; the
-   * field stays optional in v2, so an unset value is omitted rather than faked.
-   */
-  private get queueId(): string | undefined {
-    const explicit = this.config.get<string>('MYDATA_QUEUE_ID');
-    return explicit ? explicit.trim() : undefined;
-  }
-
-  private get vatNumber(): string {
-    return this.config.getOrThrow<string>('MYDATA_VAT_NUMBER');
+    return {
+      s: null,
+      providerUrl,
+      cashboxId:
+        explicit?.trim() ||
+        fromUrl ||
+        '' ||
+        this.config.getOrThrow<string>('MYDATA_VAT_NUMBER'),
+      accessToken: this.config.getOrThrow<string>('MYDATA_API_KEY'),
+      queueId: this.config.get<string>('MYDATA_QUEUE_ID')?.trim() || undefined,
+      vatNumber: this.config.get<string>('MYDATA_VAT_NUMBER') ?? '',
+    };
   }
 
   get isSandbox(): boolean {
-    return this.providerUrl.includes('sandbox');
+    // Env-only view (GET /v1/mydata/health). Fiscal paths use the per-branch
+    // resolved config (resolveConfig) instead, so a DB-stored provider URL wins.
+    return this.envProviderUrl().includes('sandbox');
   }
 
   get isEnabled(): boolean {
+    // Env-only view (GET /v1/mydata/health). Fiscal paths use the per-branch
+    // resolved config instead, so DB-stored credentials win whenever present.
     return (
       this.config.get<string>('MYDATA_ENABLED') === 'true' &&
       !!this.config.get<string>('MYDATA_API_KEY')
     );
   }
 
+  /**
+   * Per-branch enablement from the resolved config: a DB row wins (enabled
+   * flag + a decryptable stored token); without a row the env logic applies
+   * (MYDATA_ENABLED=true plus MYDATA_API_KEY).
+   */
+  private isEnabledFor(cfg: {
+    s: { enabled: boolean; accessTokenEncrypted: Uint8Array | null } | null;
+    accessToken?: string;
+  }): boolean {
+    if (cfg.s) {
+      return cfg.s.enabled && !!cfg.accessToken;
+    }
+    return (
+      this.config.get<string>('MYDATA_ENABLED') === 'true' &&
+      !!this.config.get<string>('MYDATA_API_KEY')
+    );
+  }
+
+  private isSandboxFor(cfg: { providerUrl: string }): boolean {
+    return cfg.providerUrl.includes('sandbox');
+  }
+
+  // ─── Web-UI settings (GET/PUT /v1/mydata/settings, POST /v1/mydata/test) ──
+
+  async getSettings(restaurantId: string, branchId: string) {
+    const branch = await this.prisma.branch.findFirst({
+      where: { id: branchId, restaurantId },
+      select: { id: true },
+    });
+    if (!branch) throw new BadRequestException('Branch not found');
+    const s = await this.settingsRow(branchId);
+    const cfg = await this.resolveConfig(branchId);
+    return {
+      enabled: s?.enabled ?? false,
+      cashboxId: s?.cashboxId ?? null,
+      hasToken: !!s?.accessTokenEncrypted,
+      tokenHint: s?.accessTokenHint ?? null,
+      providerUrl: s?.providerUrl ?? null,
+      effectiveProviderUrl: cfg.providerUrl,
+      queueId: s?.queueId ?? null,
+      vatNumber: s?.vatNumber ?? null,
+      sandbox: this.isSandboxFor(cfg),
+    } satisfies MyDataSettingsView;
+  }
+
+  async saveSettings(
+    restaurantId: string,
+    userId: string,
+    branchId: string,
+    dto: MyDataSettingsUpdate,
+  ) {
+    const branch = await this.prisma.branch.findFirst({
+      where: { id: branchId, restaurantId },
+      select: { id: true },
+    });
+    if (!branch) throw new BadRequestException('Branch not found');
+
+    const cashboxId = dto.cashboxId.trim();
+    if (!cashboxId || cashboxId.length > 100) {
+      throw new BadRequestException(
+        'Enter the fiskaltrust CashBox ID (the queue/cashbox GUID from the fiskaltrust portal).',
+      );
+    }
+    const token = dto.accessToken.trim();
+    if (!token) {
+      throw new BadRequestException('Enter the CashBox access token.');
+    }
+    const providerUrl = dto.providerUrl?.trim() || null;
+    if (providerUrl && !/^https:\/\//.test(providerUrl)) {
+      throw new BadRequestException(
+        'The provider URL must be an https:// URL (e.g. https://pos-api.fiskaltrust.cloud).',
+      );
+    }
+    const vatNumber = dto.vatNumber?.trim() || null;
+    const queueId = dto.queueId?.trim() || null;
+
+    const row = await this.prisma.myDataSettings.upsert({
+      where: { branchId },
+      create: {
+        branchId,
+        enabled: dto.enabled,
+        cashboxId,
+        accessTokenEncrypted: this.sealToken(token),
+        accessTokenHint: MyDataService.tokenHint(token),
+        providerUrl,
+        queueId,
+        vatNumber,
+      },
+      update: {
+        enabled: dto.enabled,
+        cashboxId,
+        // A new token replaces the stored one; the plaintext never round-trips.
+        accessTokenEncrypted: this.sealToken(token),
+        accessTokenHint: MyDataService.tokenHint(token),
+        providerUrl,
+        queueId,
+        vatNumber,
+      },
+    });
+
+    await this.audit.record({
+      userId,
+      action: 'mydata.settings_changed',
+      entity: 'Branch',
+      entityId: branchId,
+      metadata: {
+        enabled: row.enabled,
+        cashboxId: row.cashboxId,
+        tokenReplaced: true,
+        providerUrl: row.providerUrl,
+        queueId: row.queueId,
+        vatNumber: row.vatNumber,
+      },
+    });
+    return this.getSettings(restaurantId, branchId);
+  }
+
+  /**
+   * Connectivity test behind the Web-UI "Test connection" button: the same
+   * echo/health probe the module has always used, run with exactly the
+   * credentials the branch would submit receipts with (DB row first, env
+   * fallback). Sends NO receipt — an echo carries no fiscal payload.
+   */
+  async testConnection(
+    restaurantId: string,
+    branchId: string,
+  ): Promise<{
+    reachable: boolean;
+    sandbox: boolean;
+    usingDbSettings: boolean;
+    error?: string;
+  }> {
+    const branch = await this.prisma.branch.findFirst({
+      where: { id: branchId, restaurantId },
+      select: { id: true },
+    });
+    if (!branch) throw new BadRequestException('Branch not found');
+    const cfg = await this.resolveConfig(branchId);
+    try {
+      const res = await fetch(`${cfg.providerUrl}/v2/echo`, {
+        method: 'POST',
+        headers: this.authHeadersFor(cfg, randomUUID()),
+        body: '{}',
+        signal: AbortSignal.timeout(5_000),
+      });
+      // Same contract as health(): any non-5xx response proves the endpoint is
+      // live; 401/404 means credentials are wrong but the host is reachable.
+      return {
+        reachable: res.status !== 0 && res.status < 500,
+        sandbox: this.isSandboxFor(cfg),
+        usingDbSettings: !!cfg.s,
+        error:
+          res.status !== 0 && res.status < 500
+            ? undefined
+            : `HTTP ${res.status}`,
+      };
+    } catch (err) {
+      return {
+        reachable: false,
+        sandbox: this.isSandboxFor(cfg),
+        usingDbSettings: !!cfg.s,
+        error: String(err),
+      };
+    }
+  }
+
   // ─── Health Check ──────────────────────────────────────────────────────────
 
   /**
-   * Prüft, ob die CloudCashbox SaaS erreichbar ist.
+   * Prüft, ob die CloudCashbox SaaS erreichbar ist (env config, no branch).
    */
   async health(): Promise<boolean> {
+    return this.echoProbe(this.envConfig());
+  }
+
+  /** Echo probe with an arbitrary resolved config (shared by health/test). */
+  private async echoProbe(cfg: ResolvedMyDataConfig): Promise<boolean> {
     try {
-      const res = await fetch(`${this.providerUrl}/v2/echo`, {
+      const res = await fetch(`${cfg.providerUrl}/v2/echo`, {
         method: 'POST',
-        headers: this.authHeaders(randomUUID()),
+        headers: this.authHeadersFor(cfg, randomUUID()),
         body: '{}',
         signal: AbortSignal.timeout(5_000),
       });
@@ -462,7 +793,7 @@ export class MyDataService {
     } catch {
       // Fallback: GET auf die Basis-URL
       try {
-        await fetch(`${this.providerUrl}`, {
+        await fetch(`${cfg.providerUrl}`, {
           method: 'GET',
           headers: { 'Content-Type': 'application/json' },
           signal: AbortSignal.timeout(5_000),
@@ -484,13 +815,16 @@ export class MyDataService {
     return JSON.stringify(await res.json());
   }
 
-  private authHeaders(operationId: string): Record<string, string> {
+  private authHeadersFor(
+    cfg: ResolvedMyDataConfig,
+    operationId: string,
+  ): Record<string, string> {
     // PosSystem API v2 authentication (docs.fiskaltrust.cloud → POS System API
     // → Authentication): every request carries cashbox id + access token plus
     // a per-operation idempotency key. No Bearer Authorization header.
     return {
-      'x-cashbox-id': this.cashboxId,
-      'x-cashbox-accesstoken': this.apiKey,
+      'x-cashbox-id': cfg.cashboxId,
+      'x-cashbox-accesstoken': cfg.accessToken || '',
       'x-operation-id': operationId,
       'Content-Type': 'application/json',
     };
@@ -505,7 +839,16 @@ export class MyDataService {
    * Atomic guarantee: eine bezahlte Bestellung ohne fiskalen Record darf es nicht geben.
    */
   async recordPaidOrder(tx: Tx, orderId: string): Promise<void> {
-    if (!this.isEnabled) return;
+    const order = await tx.order.findUniqueOrThrow({
+      where: { id: orderId },
+      include: {
+        items: { include: { menuItem: true } },
+        payments: true,
+        table: true,
+      },
+    });
+    const cfg = await this.resolveConfig(order.branchId);
+    if (!this.isEnabledFor(cfg)) return;
 
     // Idempotent: the same order must not get a second fiscal record. A retried
     // checkout or a replayed request can reach here again; a cancel is the only
@@ -516,15 +859,6 @@ export class MyDataService {
       select: { id: true },
     });
     if (existing) return;
-
-    const order = await tx.order.findUniqueOrThrow({
-      where: { id: orderId },
-      include: {
-        items: { include: { menuItem: true } },
-        payments: true,
-        table: true,
-      },
-    });
 
     // Charge Items aus Bestellpositionen — each item carries its own
     // taxRateSnapshot (Decimal), so VAT is derived per-line, not per-order.
@@ -694,7 +1028,7 @@ export class MyDataService {
         totalAmount: Number(order.totalAmount),
         cbReceiptMoment: order.updatedAt ?? new Date(),
         status: 'PENDING',
-        sandbox: this.isSandbox,
+        sandbox: this.isSandboxFor(cfg),
         documentType: 'SALE',
       },
     });
@@ -725,8 +1059,6 @@ export class MyDataService {
     method: string,
     returnedItems?: { orderItemId: string; quantity: number }[],
   ): Promise<void> {
-    if (!this.isEnabled) return;
-
     const r2 = (v: number) => Math.round((v + Number.EPSILON) * 100) / 100;
 
     // Idempotent: refundId is unique on the receipt, so a replayed refund can
@@ -759,6 +1091,8 @@ export class MyDataService {
       where: { id: orderId },
       include: { items: true },
     });
+    const cfg = await this.resolveConfig(order.branchId);
+    if (!this.isEnabledFor(cfg)) return;
 
     const saleTotal = Number(order.totalAmount);
     const isFullRefund = refundAmount >= saleTotal - 0.005;
@@ -987,7 +1321,7 @@ export class MyDataService {
         totalAmount: chargeSum,
         cbReceiptMoment: new Date(),
         status: 'PENDING',
-        sandbox: this.isSandbox,
+        sandbox: this.isSandboxFor(cfg),
         documentType: 'REFUND',
         refundId,
         originalReceiptId: sale.id,
@@ -1023,7 +1357,8 @@ export class MyDataService {
     reason: string,
     occurredOn: Date,
   ): Promise<void> {
-    if (!this.isEnabled) return;
+    const cfg = await this.resolveConfig(branchId);
+    if (!this.isEnabledFor(cfg)) return;
 
     const r2 = (v: number) => Math.round((v + Number.EPSILON) * 100) / 100;
 
@@ -1081,7 +1416,7 @@ export class MyDataService {
         totalAmount: signed,
         cbReceiptMoment: occurredOn,
         status: 'PENDING',
-        sandbox: this.isSandbox,
+        sandbox: this.isSandboxFor(cfg),
         documentType: 'CASH_MOVEMENT',
         cashMovementId: movementId,
       },
@@ -1105,7 +1440,8 @@ export class MyDataService {
     cashClosingId: string,
     businessDate: string,
   ): Promise<void> {
-    if (!this.isEnabled) return;
+    const cfg = await this.resolveConfig(branchId);
+    if (!this.isEnabledFor(cfg)) return;
 
     const existing = await tx.myDataReceipt.findFirst({
       where: { cashClosingId },
@@ -1135,7 +1471,7 @@ export class MyDataService {
         // happened to press the button.
         cbReceiptMoment: new Date(`${businessDate}T23:59:59.000Z`),
         status: 'PENDING',
-        sandbox: this.isSandbox,
+        sandbox: this.isSandboxFor(cfg),
         documentType: 'CLOSING',
         cashClosingId,
         closingDate: new Date(`${businessDate}T00:00:00.000Z`),
@@ -1152,7 +1488,10 @@ export class MyDataService {
    */
   @Cron('*/15 * * * *')
   async sendDueDailyClosings(): Promise<void> {
-    if (!this.isEnabled || this.closing) return;
+    if (this.closing) return;
+    // The auto-closing backstop stays an env feature (server operator):
+    // per-branch DB enablement gates the fiscal paths, not this cron.
+    if (this.config.get<string>('MYDATA_ENABLED') !== 'true') return;
     if (this.config.get<string>('MYDATA_AUTO_DAILY_CLOSING') !== 'true') return;
     this.closing = true;
     try {
@@ -1211,7 +1550,7 @@ export class MyDataService {
             totalAmount: 0,
             cbReceiptMoment: new Date(`${day}T23:59:59.000Z`),
             status: 'PENDING',
-            sandbox: this.isSandbox,
+            sandbox: this.envConfig().providerUrl.includes('sandbox'),
             documentType: 'CLOSING',
             closingDate: dayStart,
           },
@@ -1242,7 +1581,8 @@ export class MyDataService {
     branchId: string,
     month: string,
   ): Promise<void> {
-    if (!this.isEnabled) return;
+    const cfg = await this.resolveConfig(branchId);
+    if (!this.isEnabledFor(cfg)) return;
 
     // Day 1 stays the closing date; the document type now discriminates
     // against the day-1 DAILY closing that shares it under the composite key.
@@ -1275,7 +1615,7 @@ export class MyDataService {
         totalAmount: 0,
         cbReceiptMoment: monthEnd,
         status: 'PENDING',
-        sandbox: this.isSandbox,
+        sandbox: this.isSandboxFor(cfg),
         documentType: 'MONTHLY_CLOSING',
         closingDate: monthStart,
       },
@@ -1300,7 +1640,8 @@ export class MyDataService {
     year: string,
     fromDate: string,
   ): Promise<void> {
-    if (!this.isEnabled) return;
+    const cfg = await this.resolveConfig(branchId);
+    if (!this.isEnabledFor(cfg)) return;
 
     // Day 1 of the window stays the closing date; the document type now
     // discriminates against the DAILY/MONTHLY closing rows sharing it.
@@ -1329,7 +1670,7 @@ export class MyDataService {
         totalAmount: 0,
         cbReceiptMoment: yearStart,
         status: 'PENDING',
-        sandbox: this.isSandbox,
+        sandbox: this.isSandboxFor(cfg),
         documentType: 'YEARLY_CLOSING',
         closingDate: yearStart,
       },
@@ -1342,79 +1683,111 @@ export class MyDataService {
    */
   @Cron(CronExpression.EVERY_5_MINUTES)
   async sendPending(): Promise<void> {
-    if (!this.isEnabled || this.sending) return;
+    if (this.sending) return;
     this.sending = true;
     try {
-      const pending = await this.prisma.myDataReceipt.findMany({
+      // Submission runs per branch because credentials are branch-scoped:
+      // the sandbox flag and the cashbox/token can differ between branches
+      // (DB-stored provider URL), so one global sandbox filter is wrong.
+      const branchIds = (
+        await this.prisma.myDataReceipt.groupBy({
+          by: ['branchId'],
+          where: { status: 'PENDING' },
+        })
+      ).map((g) => g.branchId);
+
+      for (const branchId of branchIds) {
+        const cfg = await this.resolveConfig(branchId);
+        if (!this.isEnabledFor(cfg)) continue;
         // CRITICAL: filter by sandbox flag. If the provider URL is switched
         // from sandbox to production, old sandbox PENDING receipts must NOT
         // be submitted to the live myDATA system (real AADE, irrevocable).
-        where: { status: 'PENDING', sandbox: this.isSandbox },
-        take: BATCH,
-        orderBy: { createdAt: 'asc' },
-      });
-
-      if (pending.length === 0) return;
-      this.logger.log(
-        `Sending ${pending.length} pending receipts to CloudCashbox/myDATA...`,
-      );
-
-      for (const receipt of pending) {
-        try {
-          const result = await this.submitReceipt(receipt);
-          await this.prisma.myDataReceipt.update({
-            where: { id: receipt.id },
-            data: {
-              status: 'SUBMITTED',
-              mark: result.mark,
-              uid: result.uid,
-              authenticationCode: result.authenticationCode,
-              uniqueDocumentIdentifier: result.uniqueDocumentIdentifier,
-              qrCodeUrl: result.qrCodeUrl,
-              ftReceiptNumber: result.receiptNumber,
-              ftTimestamp: new Date(result.timestamp),
-              ftHash: result.hash,
-              transmissionFailure: result.transmissionFailure,
-              providerFooter: result.providerFooter,
-              submittedAt: new Date(),
-              lastError: null,
-            },
-          });
-          this.logger.debug(
-            `Receipt ${receipt.orderNumber} submitted: MARK=${result.mark}`,
-          );
-        } catch (err) {
-          const errMsg = err instanceof Error ? err.message : String(err);
-          const newRetryCount = (receipt.retryCount ?? 0) + 1;
-
-          if (newRetryCount >= MAX_RETRIES) {
-            await this.prisma.myDataReceipt.update({
-              where: { id: receipt.id },
-              data: {
-                status: 'FAILED',
-                retryCount: newRetryCount,
-                lastError: errMsg.slice(0, 1000),
-              },
-            });
-            this.logger.error(
-              `Receipt ${receipt.orderNumber} permanently FAILED after ${newRetryCount} retries: ${errMsg}`,
-            );
-          } else {
-            await this.prisma.myDataReceipt.update({
-              where: { id: receipt.id },
-              data: {
-                retryCount: newRetryCount,
-                lastError: errMsg.slice(0, 1000),
-              },
-            });
-            this.logger.warn(
-              `Failed to submit receipt ${receipt.orderNumber} (retry ${newRetryCount}/${MAX_RETRIES}): ${errMsg}`,
-            );
+        const pending = await this.prisma.myDataReceipt.findMany({
+          where: {
+            status: 'PENDING',
+            sandbox: this.isSandboxFor(cfg),
+            branchId,
+          },
+          take: BATCH,
+          orderBy: { createdAt: 'asc' },
+        });
+        for (const receipt of pending) {
+          try {
+            await this.submitOne(receipt, cfg);
+          } catch (err) {
+            await this.recordSubmissionFailure(receipt, err);
           }
         }
       }
     } finally {
       this.sending = false;
+    }
+  }
+
+  /** Submits one receipt and stores the successful result. */
+  private async submitOne(
+    receipt: Parameters<MyDataService['submitReceipt']>[0],
+    cfg: ResolvedMyDataConfig,
+  ): Promise<void> {
+    try {
+      const result = await this.submitReceipt(receipt, cfg);
+      await this.prisma.myDataReceipt.update({
+        where: { id: receipt.id },
+        data: {
+          status: 'SUBMITTED',
+          mark: result.mark,
+          uid: result.uid,
+          authenticationCode: result.authenticationCode,
+          uniqueDocumentIdentifier: result.uniqueDocumentIdentifier,
+          qrCodeUrl: result.qrCodeUrl,
+          ftReceiptNumber: result.receiptNumber,
+          ftTimestamp: new Date(result.timestamp),
+          ftHash: result.hash,
+          transmissionFailure: result.transmissionFailure,
+          providerFooter: result.providerFooter,
+          submittedAt: new Date(),
+          lastError: null,
+        },
+      });
+      this.logger.debug(
+        `Receipt ${receipt.orderNumber} submitted: MARK=${result.mark}`,
+      );
+    } catch (err) {
+      await this.recordSubmissionFailure(receipt, err);
+    }
+  }
+
+  /** One failure = retry++ below MAX_RETRIES, otherwise FAILED. */
+  private async recordSubmissionFailure(
+    receipt: { id: string; orderNumber: string; retryCount?: number | null },
+    err: unknown,
+  ): Promise<void> {
+    const errMsg = err instanceof Error ? err.message : String(err);
+    const newRetryCount = (receipt.retryCount ?? 0) + 1;
+
+    if (newRetryCount >= MAX_RETRIES) {
+      await this.prisma.myDataReceipt.update({
+        where: { id: receipt.id },
+        data: {
+          status: 'FAILED',
+          retryCount: newRetryCount,
+          lastError: errMsg.slice(0, 1000),
+        },
+      });
+      this.logger.error(
+        `Receipt ${receipt.orderNumber} permanently FAILED after ${newRetryCount} retries: ${errMsg}`,
+      );
+    } else {
+      await this.prisma.myDataReceipt.update({
+        where: { id: receipt.id },
+        data: {
+          retryCount: newRetryCount,
+          lastError: errMsg.slice(0, 1000),
+        },
+      });
+      this.logger.warn(
+        `Failed to submit receipt ${receipt.orderNumber} (retry ${newRetryCount}/${MAX_RETRIES}): ${errMsg}`,
+      );
     }
   }
 
@@ -1433,21 +1806,27 @@ export class MyDataService {
    * the body is deterministic (cbReceiptMoment pinned), so a retry after a
    * lost response returns the stored result instead of a second document.
    */
-  private async submitReceipt(receipt: {
-    id: string;
-    orderId: string;
-    orderNumber: string;
-    receiptCase: bigint;
-    amounts: string;
-    chargeItems: string;
-    payItems: string;
-    tableArea: string | null;
-    totalAmount: Prisma.Decimal;
-    cbReceiptMoment: Date;
-    documentType?: string;
-    originalReceiptId?: string | null;
-    closingDate?: Date | null;
-  }): Promise<ReceiptMyData> {
+  private async submitReceipt(
+    receipt: {
+      id: string;
+      orderId: string;
+      orderNumber: string;
+      receiptCase: bigint;
+      amounts: string;
+      chargeItems: string;
+      payItems: string;
+      tableArea: string | null;
+      totalAmount: Prisma.Decimal;
+      cbReceiptMoment: Date;
+      documentType?: string;
+      originalReceiptId?: string | null;
+      closingDate?: Date | null;
+    },
+    cfg?: ResolvedMyDataConfig,
+  ): Promise<ReceiptMyData> {
+    // Callers pass the branch-resolved config; without one (legacy callers)
+    // the env-only config applies, preserving the pre-DB behavior.
+    const resolved = cfg ?? this.envConfig();
     // Stored line items may be in either shape: rows written before the v2
     // field fix carry ftChargeLine/ftChargeText/ftChargeAmount, newer rows
     // carry Quantity/Amount/VATRate. Normalize to the v2 model here so
@@ -1532,8 +1911,8 @@ export class MyDataService {
     const body: FtPosRequest = {
       // PosSystem API v2 validates ftCashBoxID/ftQueueID as GUIDs — header
       // auth already scopes the request, body must carry the cashbox GUID.
-      ftCashBoxID: this.cashboxId,
-      ftQueueID: this.queueId,
+      ftCashBoxID: resolved.cashboxId,
+      ftQueueID: resolved.queueId,
       // Stable software identity for the Portal's basic receipt validation
       // ("receipts should include the PosSystemId"). Overridable via env.
       ftPosSystemId:
@@ -1586,14 +1965,14 @@ export class MyDataService {
       typeof v === 'bigint' ? `@n:${v.toString()}` : v,
     ).replace(/"@n:(\d+)"/g, '$1');
 
-    const res = await fetch(`${this.providerUrl}/v2/sign`, {
+    const res = await fetch(`${resolved.providerUrl}/v2/sign`, {
       method: 'POST',
       // Stable per receipt: x-operation-id is the provider idempotency key.
       // A fresh UUID per attempt re-executed a request the middleware had
       // already processed whenever the response was lost — a duplicated
       // fiscal document. The same id makes the provider return the stored
       // result instead of signing again.
-      headers: this.authHeaders(`ft-${receipt.id}`),
+      headers: this.authHeadersFor(resolved, `ft-${receipt.id}`),
       body: jsonBody,
       signal: AbortSignal.timeout(API_TIMEOUT),
     });
@@ -1665,7 +2044,7 @@ export class MyDataService {
         hash: data.ftReceiptJournal?.ftReceiptHash ?? '',
         transmissionFailure: !!failureSig,
         providerFooter: providerSig?.ftSignatureCaption ?? null,
-        sandbox: this.isSandbox,
+        sandbox: resolved.providerUrl.includes('sandbox'),
       };
     }
 
@@ -1707,7 +2086,7 @@ export class MyDataService {
       hash: data.ftReceiptJournal?.ftReceiptHash ?? '',
       transmissionFailure: !!failureSig,
       providerFooter: providerSig?.ftSignatureCaption ?? null,
-      sandbox: this.isSandbox,
+      sandbox: resolved.providerUrl.includes('sandbox'),
     };
   }
 
@@ -1718,8 +2097,6 @@ export class MyDataService {
    * für den Bon zu holen.
    */
   async getReceiptData(orderId: string): Promise<ReceiptMyData | null> {
-    if (!this.isEnabled) return null;
-
     // documentType: SALE — a refund is a SUBMITTED receipt of its own on the
     // same order, and it is the newest row. Without this filter a reprinted
     // bill would show the refund document (negative totals, REFUND- number)
@@ -1730,6 +2107,10 @@ export class MyDataService {
     });
 
     if (!receipt) return null;
+    // Gate on the branch's resolved enablement (DB row first, env fallback):
+    // a disabled branch must not keep serving stored fiscal data to printers.
+    const cfg = await this.resolveConfig(receipt.branchId);
+    if (!this.isEnabledFor(cfg)) return null;
 
     return {
       qrCodeUrl: receipt.qrCodeUrl ?? '',
@@ -1754,8 +2135,6 @@ export class MyDataService {
    * Beleg mit Void-Receipt-Case via POST /v2/sign.
    */
   async cancelReceipt(orderId: string, reason?: string): Promise<void> {
-    if (!this.isEnabled) return;
-
     // Void applies to the sale document. With a refund on the same order this
     // row would otherwise be the refund, and "cancelling" it would void the
     // correction instead of the sale.
@@ -1763,8 +2142,18 @@ export class MyDataService {
       where: { orderId, status: 'SUBMITTED', documentType: 'SALE' },
       orderBy: { createdAt: 'desc' },
     });
+    if (!original) {
+      // Legacy behavior: with the integration disabled a cancel is a no-op;
+      // enabled but without a submitted receipt it is an error.
+      if (this.envDisabled()) return;
+      throw new BadRequestException(
+        `No submitted receipt found for order ${orderId} to cancel`,
+      );
+    }
+    const cfg = await this.resolveConfig(original.branchId);
+    if (!this.isEnabledFor(cfg)) return;
 
-    if (!original || !original.mark) {
+    if (!original.mark) {
       throw new BadRequestException(
         `No submitted receipt found for order ${orderId} to cancel`,
       );
@@ -1775,8 +2164,8 @@ export class MyDataService {
     );
 
     const cancelBody = {
-      ftCashBoxID: this.cashboxId,
-      ...(this.queueId ? { ftQueueID: this.queueId } : {}),
+      ftCashBoxID: cfg.cashboxId,
+      ...(cfg.queueId ? { ftQueueID: cfg.queueId } : {}),
       cbReceiptReference: `CANCEL-${original.orderNumber}`,
       cbReceiptMoment: new Date().toISOString(),
       // v2 field name, and Int64 must travel unquoted (see submitReceipt).
@@ -1793,9 +2182,9 @@ export class MyDataService {
       cbNote: reason ?? 'Storno',
     };
 
-    const cancelRes = await fetch(`${this.providerUrl}/v2/sign`, {
+    const cancelRes = await fetch(`${cfg.providerUrl}/v2/sign`, {
       method: 'POST',
-      headers: this.authHeaders(randomUUID()),
+      headers: this.authHeadersFor(cfg, randomUUID()),
       // Same Int64 unquoting as submitReceipt: ftReceiptCase must arrive as a
       // raw JSON number, so the @n: placeholder is stripped of its quotes.
       body: JSON.stringify(cancelBody).replace(/"@n:(\d+)"/g, '$1'),
