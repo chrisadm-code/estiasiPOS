@@ -25,6 +25,8 @@ import {
 } from "@/hooks/use-payment-gateways";
 import { ApiError } from "@/lib/api";
 import { countryOptions } from "@/lib/countries";
+import { useBranch } from "@/hooks/use-branch";
+import { useDisplaySettings } from "@/hooks/use-settings";
 import { formatCurrency } from "@/lib/format";
 import { useI18n } from "@/lib/i18n/context";
 import { fromMinorUnits } from "@/lib/money-units";
@@ -464,9 +466,19 @@ function RecentPayments() {
 export default function PaymentGatewaysPage() {
   const { t } = useI18n();
   const conns = useGatewayConnections();
+  const { branchId } = useBranch();
+  // "Where is your business based?" is the BRANCH's country, not one provider's.
+  // Reading it from the first gateway connection meant the answer flipped to
+  // whatever row the API happened to return first: with Stripe saved as ES and
+  // Stripe Terminal as GR, every refresh showed Spain again. The branch carries
+  // the real answer, so it wins; a connection country is only a fallback for
+  // when the branch row has not loaded yet.
+  const branchCountry = useDisplaySettings(branchId).data?.branch.country ?? "";
   const saved = conns.data?.[0]?.country ?? "";
   const [picked, setPicked] = useState<string | null>(null);
-  const country = picked ?? saved;
+  // `||`, not `??`: an unloaded branch yields "", and an empty string must fall
+  // through to the connection country rather than pin the select to nothing.
+  const country = picked || branchCountry || saved;
   const catalog = useGatewayCatalog(country);
   const options = useMemo(() => countryOptions(), []);
   const [customOpen, setCustomOpen] = useState(false);
