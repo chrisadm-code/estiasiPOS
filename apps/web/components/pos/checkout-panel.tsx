@@ -769,7 +769,7 @@ export function CheckoutPanel({
           <Button
             type="button"
             variant="outline"
-            className="h-11"
+            className="h-auto min-h-11 whitespace-normal py-1.5 text-center leading-tight"
             disabled={!bill}
             onClick={printBill}
             title={t("pos.checkout.printBillTitle")}
@@ -780,7 +780,7 @@ export function CheckoutPanel({
           <Button
             type="button"
             variant="outline"
-            className="h-11"
+            className="h-auto min-h-11 whitespace-normal py-1.5 text-center leading-tight"
             disabled={!bill || printUsb.isPending}
             onClick={printBillThermal}
             title={t("pos.checkout.printBillThermalTitle")}
