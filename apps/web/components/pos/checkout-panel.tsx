@@ -733,8 +733,15 @@ export function CheckoutPanel({
             </div>
           )}
 
-          {remainingDue > 0 && <OnlinePayment orderId={order.id} branchId={branchId} />}
-          {remainingDue > 0 && branchId && (
+          {/* Both gateway flows settle a card payment. Showing them while CASH
+              (or any non-card) is selected invites the cashier to start a card
+              payment for a bill meant to be paid in cash — the money would be
+              taken twice. Gate them on the selected method, not just on a
+              remaining balance. */}
+          {method === "CARD" && remainingDue > 0 && (
+            <OnlinePayment orderId={order.id} branchId={branchId} />
+          )}
+          {method === "CARD" && remainingDue > 0 && branchId && (
             <TerminalPayment orderId={order.id} branchId={branchId} />
           )}
 
