@@ -49,6 +49,10 @@ overrides:
   # via unbounded automatic pong. Reached through socket.io / engine.io on
   # the same dependency path. 8.23.0 is patch-level within the 8.x major.
   ws: ^8.23.0
+  # GHSA-2756-j7rr-9464 (high, <=0.12.3): Zip Slip arbitrary file write
+  # via sibling-prefix path validation bypass. Reached through exceljs
+  # (backend prod deps, XLSX export). 0.12.x is the same major.
+  unzipper: ^0.12.4
 allowBuilds:
   '@prisma/client': true
   '@prisma/engines': true
