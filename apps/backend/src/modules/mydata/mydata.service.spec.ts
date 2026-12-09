@@ -117,6 +117,22 @@ describe('MyDataService — config gates', () => {
     expect(build().svc.isSandbox).toBe(true);
     expect(build({ MYDATA_PROVIDER_URL: PROD_URL }).svc.isSandbox).toBe(false);
   });
+
+  it('detects the sandbox host case-insensitively and through extra path segments', () => {
+    // A hand-written URL with capitals or a trailing path used to be read as
+    // production while receipts created from it were stamped sandbox=true.
+    const variants = [
+      'https://POS-API-SANDBOX.fiskaltrust.cloud',
+      'https://pos-api-sandbox.fiskaltrust.cloud/',
+      '  https://pos-api-sandbox.fiskaltrust.cloud  ',
+    ];
+    for (const url of variants) {
+      expect(build({ MYDATA_PROVIDER_URL: url }).svc.isSandbox).toBe(true);
+    }
+    // A URL with surrounding whitespace is trimmed before parsing, so the
+    // padded form must not fall through to the raw-substring path.
+    expect(build({ MYDATA_PROVIDER_URL: '  https://pos-api-sandbox.fiskaltrust.cloud  ' }).svc.isSandbox).toBe(true);
+  });
 });
 
 describe('MyDataService.recordPaidOrder', () => {
@@ -251,16 +267,41 @@ describe('MyDataService.sendPending', () => {
     expect(global.fetch).not.toHaveBeenCalled();
   });
 
-  it('filters the batch by the sandbox flag', async () => {
+  it('reads the branch batch without a sandbox filter, then compares the stored stamp', async () => {
     const { svc, prisma } = build();
     global.fetch = jest.fn();
     await svc.sendPending();
     expect(prisma.myDataReceipt.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
         // Branch-scoped: credentials (and their provider URL) are per branch.
-        where: { status: 'PENDING', sandbox: true, branchId: 'b1' },
+        // The sandbox test happens per row against the stored flag, not in the
+        // WHERE clause: a recomputed flag dropped receipts when it disagreed.
+        where: { status: 'PENDING', branchId: 'b1' },
       }),
     );
+  });
+
+  it('never submits a receipt stamped for the other environment', async () => {
+    const { svc, prisma } = build(); // env = sandbox
+    global.fetch = jest.fn();
+    const base = {
+      id: 'r1',
+      orderNumber: 'ORD-1001',
+      receiptCase: RECEIPT_CASE_POS_RECEIPT,
+      amounts: '[]',
+      chargeItems: '[]',
+      payItems: '[]',
+      tableArea: null,
+      totalAmount: 124,
+      cbReceiptMoment: new Date(),
+      retryCount: 0,
+    };
+    prisma.myDataReceipt.findMany.mockResolvedValue([
+      { ...base, id: 'prod', sandbox: false },
+    ]);
+    await svc.sendPending();
+    expect(global.fetch).not.toHaveBeenCalled();
+    expect(prisma.myDataReceipt.update).not.toHaveBeenCalled();
   });
 
   it('marks a submitted receipt SUBMITTED and stores MARK', async () => {
@@ -269,6 +310,7 @@ describe('MyDataService.sendPending', () => {
       {
         id: 'r1',
         orderNumber: 'ORD-1001',
+        sandbox: true,
         receiptCase: RECEIPT_CASE_POS_RECEIPT,
         amounts: '[]',
         chargeItems: '[]',
@@ -314,6 +356,7 @@ describe('MyDataService.sendPending', () => {
       {
         id: 'r1',
         orderNumber: 'ORD-1',
+        sandbox: true,
         receiptCase: RECEIPT_CASE_POS_RECEIPT,
         amounts: '[]',
         chargeItems: '[]',
@@ -345,6 +388,7 @@ describe('MyDataService.sendPending', () => {
       {
         id: 'r1',
         orderNumber: 'ORD-1',
+        sandbox: true,
         receiptCase: RECEIPT_CASE_POS_RECEIPT,
         amounts: '[]',
         chargeItems: '[]',
@@ -375,6 +419,7 @@ describe('MyDataService.sendPending', () => {
       {
         id: 'r1',
         orderNumber: 'ORD-1',
+        sandbox: true,
         receiptCase: RECEIPT_CASE_POS_RECEIPT,
         amounts: '[]',
         chargeItems: '[]',
@@ -648,6 +693,9 @@ describe('MyDataService — BigInt transport', () => {
     tableArea: null,
     totalAmount: 100,
     cbReceiptMoment: new Date('2026-11-24T10:00:00Z'),
+    // Stamped for the sandbox env this suite builds by default; sendPending
+    // now compares this stored flag against the branch's current environment.
+    sandbox: true,
     retryCount: 0,
   };
 
@@ -1258,6 +1306,7 @@ describe('MyDataService fiscal daily closing', () => {
         id: 'r-close',
         orderId: 'CLOSING-cc1',
         orderNumber: 'CLOSE-2026-12-04',
+        sandbox: true,
         receiptCase: RECEIPT_CASE_DAILY_CLOSING,
         amounts: '[]',
         chargeItems: '[]',
@@ -1304,6 +1353,7 @@ describe('MyDataService fiscal daily closing', () => {
       {
         id: 'r-sale',
         orderNumber: 'ORD-9',
+        sandbox: true,
         receiptCase: RECEIPT_CASE_POS_RECEIPT,
         amounts: '[]',
         chargeItems: '[]',

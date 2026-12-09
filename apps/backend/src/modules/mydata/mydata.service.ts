@@ -591,7 +591,8 @@ export class MyDataService {
   get isSandbox(): boolean {
     // Env-only view (GET /v1/mydata/health). Fiscal paths use the per-branch
     // resolved config (resolveConfig) instead, so a DB-stored provider URL wins.
-    return this.envProviderUrl().includes('sandbox');
+    // Same normalisation as the fiscal paths: 'sandbox' in the host, any case.
+    return MyDataService.isSandboxUrl(this.envProviderUrl());
   }
 
   get isEnabled(): boolean {
@@ -622,7 +623,34 @@ export class MyDataService {
   }
 
   private isSandboxFor(cfg: { providerUrl: string }): boolean {
-    return cfg.providerUrl.includes('sandbox');
+    return MyDataService.isSandboxUrl(cfg.providerUrl);
+  }
+
+  /**
+   * One definition for "this URL is the sandbox", used both when a receipt is
+   * stamped and when the submission run picks its batch. Comparing the raw
+   * string with `includes('sandbox')` breaks as soon as the URL is written
+   * differently (case, trailing path, host alias), and then a stamped flag and
+   * the filter disagree — the receipt stays PENDING forever because the batch
+   * it matches is never selected. Normalising host and scheme keeps the two
+   * sides in step.
+   */
+  private static isSandboxUrl(providerUrl: string): boolean {
+    try {
+      const u = new URL(providerUrl.trim());
+      return u.hostname.toLowerCase().includes('sandbox');
+    } catch {
+      return providerUrl.toLowerCase().includes('sandbox');
+    }
+  }
+
+  /**
+   * The sandbox flag a stored receipt was written with: the receipt's own
+   * column, never a fresh look at today's provider URL. A receipt is submitted
+   * to the environment it was created for, so the flag belongs to the row.
+   */
+  private sandboxOf(receipt: { sandbox: boolean }): boolean {
+    return receipt.sandbox;
   }
 
   // ─── Web-UI settings (GET/PUT /v1/mydata/settings, POST /v1/mydata/test) ──
@@ -1699,19 +1727,36 @@ export class MyDataService {
       for (const branchId of branchIds) {
         const cfg = await this.resolveConfig(branchId);
         if (!this.isEnabledFor(cfg)) continue;
-        // CRITICAL: filter by sandbox flag. If the provider URL is switched
-        // from sandbox to production, old sandbox PENDING receipts must NOT
-        // be submitted to the live myDATA system (real AADE, irrevocable).
+        // CRITICAL: only receipts stamped for THIS branch's current environment
+        // may be submitted. If the provider URL was switched from sandbox to
+        // production, old sandbox PENDING receipts must NOT reach the live myDATA
+        // system (real AADE, irrevocable).
+        //
+        // The test is against the receipt's stored flag, compared with the
+        // environment the branch resolves to now. Recomputing the flag from the
+        // URL and using it as a filter dropped receipts whenever the two
+        // disagreed (see isSandboxUrl); selecting by both keeps the run honest
+        // and lets a mismatching receipt be found rather than silently skipped.
+        const sandboxNow = this.isSandboxFor(cfg);
         const pending = await this.prisma.myDataReceipt.findMany({
-          where: {
-            status: 'PENDING',
-            sandbox: this.isSandboxFor(cfg),
-            branchId,
-          },
+          where: { status: 'PENDING', branchId },
           take: BATCH,
           orderBy: { createdAt: 'asc' },
         });
         for (const receipt of pending) {
+          if (this.sandboxOf(receipt) !== sandboxNow) {
+            // Left PENDING on purpose: the operator switches the branch back to
+            // this mode and the receipt is picked up again. Flagged so it never
+            // looks like a live failure.
+            this.logger.warn(
+              `Receipt ${receipt.orderNumber} is stamped sandbox=${String(
+                this.sandboxOf(receipt),
+              )} but branch ${branchId} now points at the ${
+                sandboxNow ? 'sandbox' : 'production'
+              } environment; not submitting it.`,
+            );
+            continue;
+          }
           try {
             await this.submitOne(receipt, cfg);
           } catch (err) {
