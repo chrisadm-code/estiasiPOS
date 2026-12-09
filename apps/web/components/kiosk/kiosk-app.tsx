@@ -96,7 +96,9 @@ export function KioskApp({ token }: { token: string }) {
     dispatch({ type: "RESET" });
     setIdleWarn(null);
     setConfirmCancel(false);
-    setLocale("es");
+    // Back to the kiosk's starting language, so the next guest is not left with
+    // the previous customer's pick.
+    setLocale("en");
     void menuQuery.refetch();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [setLocale]);

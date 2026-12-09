@@ -5,9 +5,12 @@ import type { Locale } from "@/lib/i18n/locales";
 import { cn } from "@/lib/utils";
 import { TOUCH } from "./kiosk-ui";
 
-// Spanish-first; English is the optional second language. (French and other
-// dashboard languages exist but have no kiosk copy, so they are not offered.)
-export const LOCALES_SHOWN: Locale[] = ["es", "en"];
+// English-first, with Greek as the second language. The kiosk runs in Greece on
+// a shared public screen, so the two languages a guest there is likely to read
+// are the ones offered. Spanish is deliberately left out: es.json does carry the
+// kiosk keys, but the venue is not Spanish-speaking. French has no kiosk copy at
+// all, and a half-translated language must never be offered in a switcher.
+export const LOCALES_SHOWN: Locale[] = ["en", "el"];
 
 export function KioskHeader({
   name,
