@@ -131,7 +131,11 @@ describe('MyDataService — config gates', () => {
     }
     // A URL with surrounding whitespace is trimmed before parsing, so the
     // padded form must not fall through to the raw-substring path.
-    expect(build({ MYDATA_PROVIDER_URL: '  https://pos-api-sandbox.fiskaltrust.cloud  ' }).svc.isSandbox).toBe(true);
+    expect(
+      build({
+        MYDATA_PROVIDER_URL: '  https://pos-api-sandbox.fiskaltrust.cloud  ',
+      }).svc.isSandbox,
+    ).toBe(true);
   });
 });
 
