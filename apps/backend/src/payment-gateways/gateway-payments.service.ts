@@ -500,7 +500,9 @@ export class GatewayPaymentsService {
         data: {
           status: 'NEEDS_REVIEW',
           providerPaymentId: remote.providerPaymentId ?? p.providerPaymentId,
-          note: 'The provider reports an amount, currency or reference different from what was requested. Check it in the provider dashboard.',
+          note:
+            'The provider reports an amount, currency or reference different from what was requested. Check it in the provider dashboard. ' +
+            `(asked ${p.amountMinor} ${p.currency} ref=${p.id}; got ${remote.paidMinor} ${remote.currency} ref=${remote.reference ?? 'none'})`,
         },
       });
       return this.present(p);
