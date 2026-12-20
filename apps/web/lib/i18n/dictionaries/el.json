@@ -4513,5 +4513,6 @@
   "csv.importing": "Εισαγωγή…",
   "csv.importN": "Εισαγωγή {n} {noun}",
   "csv.import": "Εισαγωγή",
-  "csv.error": "Κάτι πήγε στραβά"
+  "csv.error": "Κάτι πήγε στραβά",
+  "pos.viva.scanWithPhone": "Στο κινητό; Σαρώστε τον κωδικό QR — η εφαρμογή Viva Terminal ανοίγει με το ποσό έτοιμο."
 }

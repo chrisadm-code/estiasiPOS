@@ -45,15 +45,19 @@ export async function gatewayFetch<T>(
 }
 
 interface ProviderErrorShape {
-  error?: { description?: unknown; message?: unknown };
+  error?: { description?: unknown; message?: unknown } | string;
+  error_description?: unknown;
   message?: unknown;
 }
 
 function providerMessage(json: unknown): string | null {
   const j = (json ?? {}) as ProviderErrorShape;
+  const err = typeof j.error === 'string' ? { message: j.error } : j.error;
   const m =
-    j.error?.message ?? // Stripe
-    j.message; // Cashfree
+    err?.message ?? // Stripe
+    j.message ?? // Cashfree
+    j.error_description ?? // OAuth2 shape (Viva token endpoint)
+    err?.description; // Viva API error body
   return typeof m === 'string' ? m.slice(0, 200) : null;
 }
 

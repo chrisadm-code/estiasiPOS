@@ -87,5 +87,6 @@
   "pos.viva.checking": "Vérification…",
   "pos.viva.autoRefresh": "Vérification auprès de Viva toutes les quelques secondes.",
   "pos.viva.paid": "Paiement confirmé par Viva.",
-  "pos.viva.failed": "Le terminal n'a signalé aucun paiement terminé."
+  "pos.viva.failed": "Le terminal n'a signalé aucun paiement terminé.",
+  "pos.viva.scanWithPhone": "Sur le téléphone ? Scannez le QR code — l'application Viva Terminal s'ouvre avec le montant prêt."
 }

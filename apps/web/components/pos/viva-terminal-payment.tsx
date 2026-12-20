@@ -1,6 +1,7 @@
 "use client";
 
 import { CheckCircle2, FlaskConical, RefreshCw, Smartphone, XCircle } from "lucide-react";
+import { QRCodeSVG } from "qrcode.react";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -162,6 +163,15 @@ export function VivaTerminalPayment({
 
       {waiting && deepLink && (
         <div className="flex flex-col gap-2">
+          {/* Desktop POS: a custom-scheme deep link cannot leave the browser,
+              so the phone pays instead — scan the QR, the Viva Terminal app
+              opens with the amount prefilled. */}
+          <div className="flex flex-col items-center gap-1 rounded-lg border border-border bg-background p-3">
+            <QRCodeSVG value={deepLink} size={180} />
+            <p className="text-xs text-muted-foreground">
+              {t("pos.viva.scanWithPhone")}
+            </p>
+          </div>
           <Button type="button" onClick={() => { window.location.href = deepLink; }}>
             {t("pos.viva.openTerminalApp")}
           </Button>
