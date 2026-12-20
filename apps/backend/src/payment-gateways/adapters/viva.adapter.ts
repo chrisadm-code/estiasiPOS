@@ -290,18 +290,32 @@ export const vivaAdapter: PaymentGatewayAdapter = {
       );
     }
     const token = await vivaToken(ctx);
-    const trx = await gatewayFetch<{
-      transactionId?: string;
-      statusId?: string;
-      amount?: number;
-      currencyCode?: number | string;
-      orderCode?: number | string;
-    }>(
-      `${apiBase(ctx)}/checkout/v2/transactions/${encodeURIComponent(providerRef)}`,
-      {
-        headers: { Authorization: `Bearer ${token}` },
-      },
-    );
+    const readTrx = (url: string) =>
+      gatewayFetch<{
+        transactionId?: string;
+        statusId?: string;
+        amount?: number;
+        currencyCode?: number | string;
+        orderCode?: number | string;
+      }>(url, { headers: { Authorization: `Bearer ${token}` } });
+    let trx: Awaited<ReturnType<typeof readTrx>>;
+    try {
+      trx = await readTrx(
+        `${apiBase(ctx)}/checkout/v2/transactions/${encodeURIComponent(providerRef)}`,
+      );
+    } catch (e) {
+      // The deep link starts the sale with ISV_merchantId (merchant switch),
+      // so the transaction belongs to the sub-merchant and Viva denies the
+      // plain merchant read with 403. Retry through the ISV endpoint.
+      const merchantId = ctx.credentials.merchantId;
+      if (merchantId && (e as GatewayError).status === 403) {
+        trx = await readTrx(
+          `${apiBase(ctx)}/checkout/v2/isv/transactions/${encodeURIComponent(providerRef)}?merchantId=${encodeURIComponent(merchantId)}`,
+        );
+      } else {
+        throw e;
+      }
+    }
     const paid = trx?.statusId === 'F';
     // ISO 4217 numeric (978 = EUR), as documented for transaction payloads.
     const currency = iso4217NumericToAlpha(String(trx?.currencyCode ?? ''));
