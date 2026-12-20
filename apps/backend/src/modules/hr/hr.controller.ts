@@ -2,6 +2,7 @@ import {
   Body,
   Controller,
   Delete,
+  ForbiddenException,
   Get,
   Header,
   Param,
@@ -283,6 +284,12 @@ export class HrController {
     @Param('userId') userId: string,
   ) {
     await this.access(u, branchId);
+    // A staff member may only fetch their OWN slip; anything else needs a
+    // dedicated payroll-management view, not an iteration over userId
+    // (BSI-BUGHUNT 2026-12-20 V6).
+    if (userId !== u.id) {
+      throw new ForbiddenException('You can only view your own payslip');
+    }
     return this.hr.slip(branchId, id, userId);
   }
 

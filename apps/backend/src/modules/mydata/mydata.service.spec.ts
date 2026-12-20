@@ -79,6 +79,10 @@ function build(over: Record<string, string | undefined> = {}) {
     // stats() resolves the restaurant's branches as its tenant boundary.
     branch: {
       findMany: jest.fn().mockResolvedValue([{ id: 'b1' }]),
+      // Greece gate (BSI-BUGHUNT 2026-12-20 V1): the fiscal writers resolve
+      // the branch country before recording. Default GR keeps the legacy
+      // env-fallback tests on the recording path.
+      findUnique: jest.fn().mockResolvedValue({ country: 'GR' }),
     },
   };
   const audit = { record: jest.fn().mockResolvedValue(undefined) };
@@ -1106,7 +1110,7 @@ describe('MyDataService — settings (GET/PUT, test connection)', () => {
       branch: {
         findFirst: jest
           .fn()
-          .mockResolvedValue({ id: 'b1', restaurantId: 'r1' }),
+          .mockResolvedValue({ id: 'b1', restaurantId: 'r1', country: 'GR' }),
       },
       myDataSettings: {
         findUnique: jest.fn().mockResolvedValue(row),
@@ -1304,7 +1308,7 @@ describe('MyDataService — settings (GET/PUT, test connection)', () => {
       branch: {
         findFirst: jest
           .fn()
-          .mockResolvedValue({ id: 'b1', restaurantId: 'r1' }),
+          .mockResolvedValue({ id: 'b1', restaurantId: 'r1', country: 'GR' }),
       },
       myDataSettings: {
         findUnique: jest.fn().mockResolvedValue(null),

@@ -239,56 +239,60 @@ export class WasteEntriesService {
         'You cannot approve your own waste entry — ask another manager',
       );
     }
-    const r = await this.prisma.wasteEntry.updateMany({
-      where: { id, branchId, status: 'PENDING_APPROVAL' },
-      data: {
-        status: 'POSTED',
-        approvedById: userId,
-        approvedAt: new Date(),
-        decisionNote: note,
-      },
-    });
-    if (r.count === 0)
-      throw new BadRequestException(
-        'Only an entry waiting for approval can be approved',
-      );
-
-    // The entry was created PENDING without consuming stock (see
-    // createInTx): the approval is the moment the food leaves the books.
-    // Same transaction, so a failed consume rolls the approval back.
-    const pending = await this.prisma.wasteEntry.findUniqueOrThrow({
-      where: { id },
-      select: {
-        ingredientId: true,
-        quantity: true,
-        reason: true,
-        note: true,
-        deviceId: true,
-        idempotencyKey: true,
-      },
-    });
-    // A journal-created waste carries `sj:<lineId>`; the stock movement refs
-    // need the same link the create path wrote.
-    const journalEntryId = pending.idempotencyKey?.startsWith(
-      JOURNAL_KEY_PREFIX,
-    )
-      ? pending.idempotencyKey.slice(JOURNAL_KEY_PREFIX.length)
-      : undefined;
+    // The claim (PENDING -> POSTED) and the stock consume must be ONE
+    // transaction: if the consume fails (insufficient stock, deadlock) the
+    // approval rolls back too, so a POSTED entry always has its stock
+    // movement and WasteLog. The updateMany is a conditional claim, so a
+    // concurrent approve/reject still loses cleanly with count === 0
+    // (BSI-BUGHUNT 2026-12-20 V2).
     await this.prisma.$transaction(async (tx) => {
-      await tx.$queryRaw`SELECT id FROM ingredients WHERE id = ${pending.ingredientId} FOR UPDATE`;
+      const claimed = await tx.wasteEntry.updateMany({
+        where: { id, branchId, status: 'PENDING_APPROVAL' },
+        data: {
+          status: 'POSTED',
+          approvedById: userId,
+          approvedAt: new Date(),
+          decisionNote: note,
+        },
+      });
+      if (claimed.count === 0)
+        throw new BadRequestException(
+          'Only an entry waiting for approval can be approved',
+        );
+
+      const entry = await tx.wasteEntry.findUniqueOrThrow({
+        where: { id },
+        select: {
+          status: true,
+          ingredientId: true,
+          quantity: true,
+          reason: true,
+          note: true,
+          deviceId: true,
+          idempotencyKey: true,
+        },
+      });
+      // A journal-created waste carries `sj:<lineId>`; the stock movement refs
+      // need the same link the create path wrote.
+      const journalEntryId = entry.idempotencyKey?.startsWith(
+        JOURNAL_KEY_PREFIX,
+      )
+        ? entry.idempotencyKey.slice(JOURNAL_KEY_PREFIX.length)
+        : undefined;
+      await tx.$queryRaw`SELECT id FROM ingredients WHERE id = ${entry.ingredientId} FOR UPDATE`;
       const portions = await this.stock.consumeStock(
         tx,
         branchId,
-        pending.ingredientId,
-        Dec(pending.quantity),
+        entry.ingredientId,
+        Dec(entry.quantity),
         {
           type: 'WASTE',
-          note: pending.note ?? pending.reason,
+          note: entry.note ?? entry.reason,
           userId,
           allowNegative: false,
           refs: {
             wasteEntryId: id,
-            deviceId: pending.deviceId ?? undefined,
+            deviceId: entry.deviceId ?? undefined,
             journalEntryId,
           },
         },
@@ -297,17 +301,18 @@ export class WasteEntriesService {
         await tx.wasteLog.create({
           data: {
             branchId,
-            ingredientId: pending.ingredientId,
+            ingredientId: entry.ingredientId,
             batchId: p.batchId,
             quantity: p.quantity,
-            reason: pending.reason,
+            reason: entry.reason,
             unitCostAtWaste: p.unitCost,
-            notes: pending.note,
+            notes: entry.note,
             createdById: userId,
             entryId: id,
           },
         });
       }
+      return entry;
     });
 
     await this.audit.record({

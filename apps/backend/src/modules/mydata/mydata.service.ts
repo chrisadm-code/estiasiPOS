@@ -840,6 +840,21 @@ export class MyDataService {
   }
 
   /**
+   * Greece only — the mirror of verifactu's ES gate: a branch outside GR
+   * never records, even if the switch was left on or a shared cashbox was
+   * configured by hand. Without this a non-GR branch would sign GR receipt
+   * cases and submit real turnovers to the AADE queue of the wrong country
+   * (BSI-BUGHUNT 2026-12-20 V1).
+   */
+  private async branchIsGreece(branchId: string): Promise<boolean> {
+    const branch = await this.prisma.branch.findUnique({
+      where: { id: branchId },
+      select: { country: true },
+    });
+    return branch?.country === 'GR';
+  }
+
+  /**
    * One definition for "this URL is the sandbox", used both when a receipt is
    * stamped and when the submission run picks its batch. Comparing the raw
    * string with `includes('sandbox')` breaks as soon as the URL is written
@@ -897,9 +912,18 @@ export class MyDataService {
   ) {
     const branch = await this.prisma.branch.findFirst({
       where: { id: branchId, restaurantId },
-      select: { id: true },
+      select: { id: true, country: true },
     });
     if (!branch) throw new BadRequestException('Branch not found');
+    // Greece only (BSI-BUGHUNT 2026-12-20 V1): enabling myDATA for a branch
+    // outside Greece would sign GR receipt cases and submit turnovers to the
+    // wrong country's authority. Refuse at the settings door, not just at the
+    // fiscal writers.
+    if (branch.country !== 'GR') {
+      throw new BadRequestException(
+        'myDATA is Greece-only — set the branch country to Greece (GR) first.',
+      );
+    }
 
     const cashboxId = dto.cashboxId.trim();
     if (!cashboxId || cashboxId.length > 100) {
@@ -1087,6 +1111,8 @@ export class MyDataService {
     });
     const cfg = await this.resolveConfig(order.branchId);
     if (!this.isEnabledFor(cfg)) return;
+    // Greece only (BSI-BUGHUNT 2026-12-20 V1): a non-GR branch never records.
+    if (!(await this.branchIsGreece(order.branchId))) return;
 
     // Idempotent: the same order must not get a second fiscal record. A retried
     // checkout or a replayed request can reach here again; a cancel is the only
@@ -1345,6 +1371,9 @@ export class MyDataService {
       });
       const cfgNoSale = await this.resolveConfig(stub.branchId);
       if (!this.isEnabledFor(cfgNoSale)) return;
+      // Greece only (V1): without a sale receipt there is nothing to correct,
+      // and a non-GR branch must not even write the FAILED stub.
+      if (!(await this.branchIsGreece(stub.branchId))) return;
       await tx.myDataReceipt.create({
         data: {
           orderId,
@@ -1373,6 +1402,8 @@ export class MyDataService {
     });
     const cfg = await this.resolveConfig(order.branchId);
     if (!this.isEnabledFor(cfg)) return;
+    // Greece only (V1).
+    if (!(await this.branchIsGreece(order.branchId))) return;
 
     const saleTotal = Number(order.totalAmount);
     const isFullRefund = refundAmount >= saleTotal - 0.005;
@@ -1710,6 +1741,8 @@ export class MyDataService {
   ): Promise<void> {
     const cfg = await this.resolveConfig(branchId);
     if (!this.isEnabledFor(cfg)) return;
+    // Greece only (BSI-BUGHUNT 2026-12-20 V1): a non-GR branch never records.
+    if (!(await this.branchIsGreece(branchId))) return;
 
     const r2 = (v: number) => Math.round((v + Number.EPSILON) * 100) / 100;
 
@@ -1793,6 +1826,8 @@ export class MyDataService {
   ): Promise<void> {
     const cfg = await this.resolveConfig(branchId);
     if (!this.isEnabledFor(cfg)) return;
+    // Greece only (BSI-BUGHUNT 2026-12-20 V1): a non-GR branch never records.
+    if (!(await this.branchIsGreece(branchId))) return;
 
     const existing = await tx.myDataReceipt.findFirst({
       where: { cashClosingId },
@@ -1847,7 +1882,7 @@ export class MyDataService {
     this.closing = true;
     try {
       const branches = await this.prisma.branch.findMany({
-        where: { isActive: true },
+        where: { isActive: true, country: 'GR' },
         select: {
           id: true,
           restaurant: { select: { timezone: true } },
@@ -1940,6 +1975,8 @@ export class MyDataService {
   ): Promise<void> {
     const cfg = await this.resolveConfig(branchId);
     if (!this.isEnabledFor(cfg)) return;
+    // Greece only (BSI-BUGHUNT 2026-12-20 V1): a non-GR branch never records.
+    if (!(await this.branchIsGreece(branchId))) return;
 
     // Day 1 stays the closing date; the document type now discriminates
     // against the day-1 DAILY closing that shares it under the composite key.
@@ -1999,6 +2036,8 @@ export class MyDataService {
   ): Promise<void> {
     const cfg = await this.resolveConfig(branchId);
     if (!this.isEnabledFor(cfg)) return;
+    // Greece only (BSI-BUGHUNT 2026-12-20 V1): a non-GR branch never records.
+    if (!(await this.branchIsGreece(branchId))) return;
 
     // Day 1 of the window stays the closing date; the document type now
     // discriminates against the DAILY/MONTHLY closing rows sharing it.
@@ -2558,6 +2597,8 @@ export class MyDataService {
     }
     const cfg = await this.resolveConfig(original.branchId);
     if (!this.isEnabledFor(cfg)) return;
+    // Greece only (V1): never void a receipt for a branch outside GR.
+    if (!(await this.branchIsGreece(original.branchId))) return;
 
     if (!original.mark) {
       throw new BadRequestException(

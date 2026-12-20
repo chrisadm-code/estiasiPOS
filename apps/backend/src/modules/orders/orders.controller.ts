@@ -948,6 +948,6 @@ export class OrdersController {
   ) {
     await this.branchAccess.assertAccess(user.restaurantId, branchId);
     const { sourceOrderId } = body as { sourceOrderId: string };
-    return this.ordersService.mergeOrders(branchId, id, sourceOrderId);
+    return this.ordersService.mergeOrders(branchId, id, sourceOrderId, user.id);
   }
 }

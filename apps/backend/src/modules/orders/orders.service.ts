@@ -3227,6 +3227,7 @@ export class OrdersService {
     branchId: string,
     targetOrderId: string,
     sourceOrderId: string,
+    userId: string,
   ) {
     if (targetOrderId === sourceOrderId) {
       throw new BadRequestException('Cannot merge an order into itself');
@@ -3242,6 +3243,16 @@ export class OrdersService {
       }),
     ]);
     if (!target || !source) throw new NotFoundException('Order not found');
+    // Online orders wait for acceptance before their food joins a bill
+    // (BSI-BUGHUNT 2026-12-20 V5): merging an un-accepted online order would
+    // silently move un-confirmed items onto the floor, bypassing the
+    // acceptance gate. Acceptance is on the target path too — a merged bill
+    // must not inherit an unaccepted online source.
+    if (source.channel === 'ONLINE' && source.acceptance !== 'ACCEPTED') {
+      throw new BadRequestException(
+        'This online order has not been accepted yet — accept it before merging',
+      );
+    }
     if (target.status !== 'OPEN' || source.status !== 'OPEN') {
       throw new BadRequestException('Both orders must be open to merge');
     }
@@ -3316,6 +3327,16 @@ export class OrdersService {
     });
     this.realtime.emitToBranch(branchId, 'order.updated', {
       id: sourceOrderId,
+    });
+    // Every sibling mutation writes an audit row; the merge moved items and
+    // cancelled the source, so it must be attributable too
+    // (BSI-BUGHUNT 2026-12-20 V5).
+    await this.audit.record({
+      userId,
+      action: 'order.merged',
+      entity: 'Order',
+      entityId: targetOrderId,
+      metadata: { sourceOrderId, sourceOrderNumber: source.orderNumber },
     });
     return this.getOrder(branchId, updated.id);
   }
