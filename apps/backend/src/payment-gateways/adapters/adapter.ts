@@ -33,6 +33,9 @@ export interface CreatePaymentInput {
   returnUrl: string;
   /** Server-to-server notification URL, for providers that take one per request. */
   notifyUrl: string;
+  /** App-to-app providers: public https URL the terminal app opens with the
+   * sale result after the customer pays (replaces a dead custom scheme). */
+  callbackUrl?: string;
   customer?: { name?: string; phone?: string; email?: string };
 }
 

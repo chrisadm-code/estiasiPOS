@@ -116,6 +116,8 @@ export function buildSaleDeepLink(input: {
   clientTitle: string;
   customerTrns?: string;
   clientTrxRef: string;
+  /** https URL the terminal app opens with the sale result after payment. */
+  callbackUrl: string;
 }): string {
   const qs = new URLSearchParams({
     appId: input.appId,
@@ -123,10 +125,11 @@ export function buildSaleDeepLink(input: {
     amount: String(input.amountMinor),
     clientTransactionId: input.clientTrxRef,
     clientTitle: input.clientTitle,
-    // The terminal app returns the sale result to this URI; the POS web
-    // panel parses verbatim whatever arrives (parseSaleResult) and the
-    // server never trusts it before it verifies against the transaction API.
-    callback: 'estiasipos://viva-result',
+    // The terminal app returns the sale result to this https URL (opened in
+    // the phone browser — a custom scheme has no handler on a POS web panel).
+    // The server parses it verbatim (reportTerminalResult → parseSaleResult)
+    // and never trusts it before it verifies against the transaction API.
+    callback: input.callbackUrl,
     ISV_merchantId: input.merchantId,
   });
   if (input.customerTrns) {
@@ -269,6 +272,7 @@ export const vivaAdapter: PaymentGatewayAdapter = {
         clientTitle: input.description.slice(0, 50),
         customerTrns: input.description.slice(0, 200),
         clientTrxRef: input.reference,
+        callbackUrl: input.callbackUrl ?? '',
       }),
     });
   },

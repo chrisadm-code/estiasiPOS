@@ -279,6 +279,9 @@ export class GatewayPaymentsService {
         description: `${restaurant.name} - order ${order.orderNumber}`,
         returnUrl: `${base}/pay/return?gp=${row.id}`,
         notifyUrl: `${base}/api/v1/payment-gateways/webhook/${restaurantId}/${connection.provider}/${mode}`,
+        // Viva app-to-app: the terminal app opens this with the sale result;
+        // it must be https so any phone browser can follow it.
+        callbackUrl: `${base}/api/v1/payment-gateways/viva-callback/${row.id}`,
         customer: { name: input.customerName, phone: input.customerPhone },
       });
       const saved = await this.prisma.gatewayPayment.update({
@@ -321,7 +324,13 @@ export class GatewayPaymentsService {
     callbackUrl: string,
   ) {
     const p = await this.prisma.gatewayPayment.findFirst({
-      where: { id: paymentId, restaurantId, branchId },
+      where: {
+        id: paymentId,
+        restaurantId,
+        // The public Viva result callback has no session, so it passes no
+        // branch: an empty branchId must not filter the row away.
+        ...(branchId ? { branchId } : {}),
+      },
     });
     if (!p) throw new NotFoundException('Payment not found');
     if (p.status === 'SUCCEEDED' || p.status === 'FAILED') {
@@ -354,6 +363,36 @@ export class GatewayPaymentsService {
     }
     // Server decides: resolve the reference against Viva's API now.
     return this.refresh(paymentId, { restaurantId, branchId });
+  }
+
+  /**
+   * Records what the terminal app reported on the https result callback
+   * (GET viva-callback/:id) and returns the URL the phone browser should
+   * bounce to. Same rules as reportTerminalResult: store verbatim for audit,
+   * swap in the provider transaction id, then let the server-side refresh
+   * verify against Viva before anything books.
+   */
+  async recordVivaCallback(
+    id: string,
+    query: Record<string, string>,
+  ): Promise<string> {
+    const exists = await this.prisma.gatewayPayment.findFirst({
+      where: { id },
+      select: { id: true, restaurantId: true },
+    });
+    const base = this.baseUrl();
+    if (!exists) return `${base}/pay/return?gp=${id}`;
+    // Rebuild a callback URL string so parseSaleResult can read the fields.
+    const qs = new URLSearchParams(query).toString();
+    await this.reportTerminalResult(
+      exists.restaurantId,
+      // branchId is part of the row already; reportTerminalResult re-resolves
+      // by id+restaurantId, the callback URL carries no session.
+      '',
+      id,
+      `https://viva-callback.local/result?${qs}`,
+    ).catch(() => undefined);
+    return `${base}/pay/return?gp=${id}`;
   }
 
   // ----- confirm ---------------------------------------------------------------

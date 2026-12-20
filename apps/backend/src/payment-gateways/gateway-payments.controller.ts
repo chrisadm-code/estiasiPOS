@@ -9,13 +9,14 @@ import {
   Post,
   Query,
   Req,
+  Res,
   UnauthorizedException,
   UsePipes,
 } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import type { SessionUser } from '@estiasipos-restaurant/types';
-import type { Request } from 'express';
+import type { Request, Response } from 'express';
 import { z } from 'zod';
 import { AuditAction } from '../audit/audit-action';
 import { Auth } from '../common/decorators/auth.decorator';
@@ -216,6 +217,24 @@ export class GatewayPaymentsPublicController {
   @Get('return-status/:id')
   status(@Param('id') id: string) {
     return this.svc.publicStatus(id);
+  }
+
+  /**
+   * Viva app-to-app result callback. The terminal app opens this https URL in
+   * the phone browser with the sale result as query parameters (callback=
+   * parameter of the deep link). Unauthenticated on purpose: it only records
+   * what the app reported and lets the server-side refresh decide the
+   * outcome, then bounces the waiter back to the POS panel.
+   */
+  @Throttle({ default: { limit: 60, ttl: 60_000 } })
+  @Get('viva-callback/:id')
+  async vivaCallback(
+    @Param('id') id: string,
+    @Query() query: Record<string, string>,
+    @Res() res: Response,
+  ) {
+    const target = await this.svc.recordVivaCallback(id, query);
+    return res.redirect(target);
   }
 
   /**
