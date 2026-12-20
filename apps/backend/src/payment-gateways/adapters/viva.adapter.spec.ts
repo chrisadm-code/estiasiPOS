@@ -15,6 +15,7 @@ describe('viva adapter skeleton', () => {
         clientTitle: 'EstiasiPOS',
         customerTrns: 'Tisch 4',
         clientTrxRef: 'order-42',
+        callbackUrl: 'https://x/api/v1/payment-gateways/viva-callback/gp42',
       });
       expect(link.startsWith('vivapayclient://pay/v1?')).toBe(true);
       const qs = new URLSearchParams(
@@ -29,7 +30,9 @@ describe('viva adapter skeleton', () => {
       expect(qs.get('clientTitle')).toBe('EstiasiPOS');
       expect(qs.get('customerTrns')).toBe('Tisch 4');
       expect(qs.get('clientTransactionId')).toBe('order-42');
-      expect(qs.get('callback')).toBe('estiasipos://viva-result');
+      expect(qs.get('callback')).toBe(
+        'https://x/api/v1/payment-gateways/viva-callback/gp42',
+      );
     });
 
     it('omits customerTrns when not given', () => {
@@ -39,6 +42,7 @@ describe('viva adapter skeleton', () => {
         amountMinor: 100,
         clientTitle: 'POS',
         clientTrxRef: 'r1',
+        callbackUrl: 'https://x/cb',
       });
       expect(link.includes('customerTrns=')).toBe(false);
     });
@@ -89,6 +93,7 @@ describe('viva adapter skeleton', () => {
           description: 'Taverna - order 42',
           returnUrl: 'https://x/y',
           notifyUrl: 'https://x/n',
+          callbackUrl: 'https://x/api/v1/payment-gateways/viva-callback/gp_1',
         },
       );
       expect(r.checkoutUrl).toBeNull();
@@ -98,6 +103,7 @@ describe('viva adapter skeleton', () => {
       expect(r.deepLink).toContain('ISV_merchantId=1234567890');
       expect(r.deepLink).toContain('amount=1250');
       expect(r.deepLink).toContain('clientTransactionId=gp_1');
+      expect(r.deepLink).toContain('callback=');
     });
 
     it('rejects createPayment without a merchantId', async () => {
