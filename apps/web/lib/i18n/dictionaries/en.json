@@ -4513,5 +4513,6 @@
   "csv.importing": "Importing…",
   "csv.importN": "Import {n} {noun}",
   "csv.import": "Import",
-  "csv.error": "Something went wrong"
+  "csv.error": "Something went wrong",
+  "pos.viva.scanWithPhone": "On the phone? Scan the QR code — the Viva Terminal app opens with the amount ready."
 }
