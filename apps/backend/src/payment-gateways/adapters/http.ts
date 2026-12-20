@@ -36,8 +36,13 @@ export async function gatewayFetch<T>(
     json = null;
   }
   if (!res.ok) {
+    const msg = providerMessage(json);
     throw new GatewayError(
-      providerMessage(json) ?? `The provider answered HTTP ${res.status}`,
+      msg ??
+        // Unknown body shape: surface a short slice (provider-generated, no
+        // request secrets) so a permission/demo-environment denial says WHY.
+        `The provider answered HTTP ${res.status}` +
+          (text ? `: ${text.slice(0, 160)}` : ''),
       res.status,
     );
   }
