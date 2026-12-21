@@ -28,6 +28,7 @@ import {
   type SessionUser,
   type ShiftDto,
   type StaffPayDto,
+  permissionSatisfied,
 } from '@estiasipos-restaurant/types';
 import { Auth } from '../../common/decorators/auth.decorator';
 import { AuditAction } from '../../audit/audit-action';
@@ -284,10 +285,14 @@ export class HrController {
     @Param('userId') userId: string,
   ) {
     await this.access(u, branchId);
-    // A staff member may only fetch their OWN slip; anything else needs a
-    // dedicated payroll-management view, not an iteration over userId
-    // (BSI-BUGHUNT 2026-12-20 V6).
-    if (userId !== u.id) {
+    // A staff member may only fetch their OWN slip (BSI-BUGHUNT 2026-12-20 V6).
+    // Payroll managers — anyone holding the permission that implies
+    // staff.payroll.view, i.e. staff.manage — may review every slip in their
+    // branch; that is the dedicated management view, not an IDOR.
+    if (
+      userId !== u.id &&
+      !permissionSatisfied(u.permissions, 'staff.manage')
+    ) {
       throw new ForbiddenException('You can only view your own payslip');
     }
     return this.hr.slip(branchId, id, userId);

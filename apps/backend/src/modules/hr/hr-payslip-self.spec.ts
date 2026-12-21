@@ -37,4 +37,22 @@ describe('payslip self-check (BSI-BUGHUNT 2026-12-20 V6)', () => {
     ).rejects.toBeInstanceOf(ForbiddenException);
     expect(hr.slip).not.toHaveBeenCalled();
   });
+
+  it('lets a payroll manager read any colleague’s slip in the branch', async () => {
+    const { controller, hr } = build();
+    const manager = {
+      id: 'user-9',
+      restaurantId: 'r1',
+      name: 'Boss',
+      roleId: 'role-9',
+      roleName: 'OWNER',
+      permissions: ['staff.manage', 'staff.payroll.view'],
+    } as never;
+    await expect(
+      controller.slip(manager, 'br1', 'run1', 'user-2'),
+    ).resolves.toEqual({
+      employee: 'me',
+    });
+    expect(hr.slip).toHaveBeenCalledWith('br1', 'run1', 'user-2');
+  });
 });
