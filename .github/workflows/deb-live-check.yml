@@ -1,8 +1,17 @@
 name: Live install check
 
-# Runs the exact command shown on the website, on a clean native runner of each architecture: downloads the
-# latest release, verifies its checksum, installs it, waits for the app to answer, then removes and purges it.
-# Run it by hand after publishing a release or changing the website's installer.
+# Runs the exact one-command install, on a clean native runner of each architecture: downloads the
+# latest release, verifies its checksum, installs it, waits for the app to answer, then removes and
+# purges it. Run it by hand after publishing a release or changing the installer.
+#
+# The installer is fetched from the raw GitHub URL of packaging/deb/install-linux.sh, so this check
+# exercises exactly the bytes in this repository — no website, CDN or deployment in between. Override
+# it with the repository variable INSTALL_URL if the script is ever also served from a website.
+#
+# Precondition: a published release. The installer resolves github.com/<repo>/releases/latest and
+# downloads <pkg>_<version>_<arch>.deb from it; with no release there is nothing to install. In that
+# case the check reports a warning and skips instead of failing, so the weekly run does not become
+# permanent background noise. Publish a release with deb.yml (version input) to enable it.
 
 on:
   workflow_dispatch:
@@ -11,6 +20,10 @@ on:
 
 permissions:
   contents: read
+
+env:
+  REPO: chrisadm-code/estiasipos
+  INSTALL_URL: ${{ vars.INSTALL_URL || 'https://raw.githubusercontent.com/chrisadm-code/estiasiPOS/master/packaging/deb/install-linux.sh' }}
 
 jobs:
   live:
@@ -23,9 +36,41 @@ jobs:
           - { arch: arm64, runner: ubuntu-24.04-arm }
     runs-on: ${{ matrix.runner }}
     steps:
-      - name: Install from the website, as a visitor would
-        run: curl -fsSL https://estiasipos.example/install-linux.sh | sudo bash
+      - name: Is there a release to install?
+        id: release
+        run: |
+          version="$(curl -fsSLI -o /dev/null -w '%{url_effective}' "https://github.com/${REPO}/releases/latest" 2>/dev/null \
+            | sed -n 's|.*/releases/tag/v\{0,1\}||p' || true)"
+          if [ -z "$version" ]; then
+            echo "::warning::No release published for ${REPO} — nothing to install, live install check skipped. Publish one with deb.yml (version input) to enable it."
+            {
+              echo "### Live install check skipped"
+              echo ""
+              echo "No release exists for \`${REPO}\`, so \`install-linux.sh\` has no \`.deb\` to download."
+              echo "Publish a release (deb.yml with a \`version\`) and re-run this workflow."
+            } >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "latest=${version}" >> "$GITHUB_OUTPUT"
+            echo "Latest release: v${version}"
+          fi
+
+      - name: Fetch the installer
+        if: steps.release.outputs.latest != ''
+        run: |
+          set -euo pipefail
+          curl -fsSL "$INSTALL_URL" -o /tmp/install-linux.sh
+          # The URL must serve the installer itself, not an error page: a 404 HTML body piped into
+          # bash would "succeed" and only surface ten minutes later in the wait step.
+          head -n 1 /tmp/install-linux.sh | grep -qx '#!/usr/bin/env bash' \
+            || { echo "::error::${INSTALL_URL} did not serve the installer script"; head -n 5 /tmp/install-linux.sh; exit 1; }
+          echo "Serving $(wc -c < /tmp/install-linux.sh) bytes from ${INSTALL_URL}"
+
+      - name: Install from the installer, as a visitor would
+        if: steps.release.outputs.latest != ''
+        run: sudo ESTIASIPOS_VERSION="${{ steps.release.outputs.latest }}" bash /tmp/install-linux.sh
+
       - name: Wait for the app to answer
+        if: steps.release.outputs.latest != ''
         run: |
           for _ in $(seq 1 120); do
             code=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:1995/ || true)
@@ -33,12 +78,16 @@ jobs:
           done
           systemctl status estiasipos --no-pager || true; docker ps -a || true
           echo "no answer (last code $code)" >&2; exit 1
+
       - name: Installed version is the latest release
+        if: steps.release.outputs.latest != ''
         run: |
-          latest=$(curl -fsSLI -o /dev/null -w '%{url_effective}' https://github.com/chrisadm-code/estiasipos/releases/latest | sed -n 's|.*/releases/tag/v\{0,1\}||p')
           have=$(dpkg-query -W -f='${Version}' estiasipos)
-          echo "latest=$latest installed=$have"; [ "$latest" = "$have" ]
+          echo "latest=${{ steps.release.outputs.latest }} installed=$have"
+          [ "${{ steps.release.outputs.latest }}" = "$have" ]
+
       - name: Remove and purge
+        if: steps.release.outputs.latest != ''
         run: |
           sudo apt-get remove -y estiasipos
           ! systemctl is-active --quiet estiasipos.service
