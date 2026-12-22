@@ -259,16 +259,19 @@ describe('instrument (rail) match between provider and intent', () => {
   it.each([
     ['CARD', 'IRIS'],
     ['IRIS', 'CARD'],
-  ])('flags a %s payment claimed as %s and books nothing', async (settled, claim) => {
-    const { svc, orders, pay } = setup({ rail: claim, currency: 'EUR' });
-    fake.fetchStatus.mockResolvedValue(
-      paid({ currency: 'EUR', paymentMethod: settled as 'CARD' | 'IRIS' }),
-    );
-    await svc.refresh('gp1');
-    expect(orders.checkout).not.toHaveBeenCalled();
-    expect(pay.status).toBe('NEEDS_REVIEW');
-    expect(pay.note).toMatch(new RegExp(`settled this as ${settled}`));
-  });
+  ])(
+    'flags a %s payment claimed as %s and books nothing',
+    async (settled, claim) => {
+      const { svc, orders, pay } = setup({ rail: claim, currency: 'EUR' });
+      fake.fetchStatus.mockResolvedValue(
+        paid({ currency: 'EUR', paymentMethod: settled as 'CARD' | 'IRIS' }),
+      );
+      await svc.refresh('gp1');
+      expect(orders.checkout).not.toHaveBeenCalled();
+      expect(pay.status).toBe('NEEDS_REVIEW');
+      expect(pay.note).toMatch(new RegExp(`settled this as ${settled}`));
+    },
+  );
 
   it('settles normally when the instrument matches the rail', async () => {
     const { svc, orders, pay } = setup({ rail: 'IRIS', currency: 'EUR' });

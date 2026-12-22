@@ -346,13 +346,12 @@ export const vivaAdapter: PaymentGatewayAdapter = {
     // bankId=NET_IRIS with cardType null; card sales name a card type. The
     // service compares this against the intent's rail — myDATA types 7/8
     // must never depend on what the client claimed at intend time.
-    const paymentMethod: RemoteStatus['paymentMethod'] | undefined = String(
-      trx?.bankId ?? '',
-    ).toUpperCase() === 'NET_IRIS'
-      ? 'IRIS'
-      : trx?.cardType
-        ? 'CARD'
-        : undefined;
+    const paymentMethod: RemoteStatus['paymentMethod'] | undefined =
+      String(trx?.bankId ?? '').toUpperCase() === 'NET_IRIS'
+        ? 'IRIS'
+        : trx?.cardType
+          ? 'CARD'
+          : undefined;
     return {
       state: 'PAID',
       paidMinor: Number(trx?.amount ?? 0),
