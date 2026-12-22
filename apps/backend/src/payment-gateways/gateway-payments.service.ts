@@ -509,6 +509,23 @@ export class GatewayPaymentsService {
       });
       return this.present(p);
     }
+    // Instrument check (where the provider exposes it, e.g. Viva's
+    // bankId=NET_IRIS): the settled method decides myDATA payment type 7 vs
+    // 8, so the provider's actual instrument must match the intent's rail.
+    // Nothing is booked on a mismatch — the bill does not move until a person
+    // has resolved it in the provider dashboard and refunded if needed.
+    const railClaim: 'CARD' | 'IRIS' = p.rail === 'IRIS' ? 'IRIS' : 'CARD';
+    if (remote.paymentMethod && remote.paymentMethod !== railClaim) {
+      p = await this.prisma.gatewayPayment.update({
+        where: { id: p.id },
+        data: {
+          status: 'NEEDS_REVIEW',
+          providerPaymentId: remote.providerPaymentId ?? p.providerPaymentId,
+          note: `Provider settled this as ${remote.paymentMethod} but the intent claimed ${railClaim}. Nothing booked: confirm on the provider dashboard and refund there if the method is wrong.`,
+        },
+      });
+      return this.present(p);
+    }
     return this.present(await this.apply(p, remote.providerPaymentId ?? null));
   }
 

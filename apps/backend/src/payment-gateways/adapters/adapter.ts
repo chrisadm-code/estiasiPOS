@@ -70,6 +70,14 @@ export interface CreatePaymentResult {
 
 export interface RemoteStatus {
   state: 'PAID' | 'PENDING' | 'FAILED' | 'EXPIRED';
+  /**
+   * Instrument the provider actually charged, when it exposes it: 'CARD'
+   * (card present/MOTO/…) or 'IRIS' (Greek DIAS instant A2A, e.g. Viva's
+   * bankId=NET_IRIS). Absent = unknown. The service compares it against the
+   * intent's rail so a card payment can never be booked as myDATA type 8
+   * (IRIS) or the other way round; unset keeps previous behaviour.
+   */
+  paymentMethod?: 'CARD' | 'IRIS';
   /** What the provider says was actually paid (minor units). */
   paidMinor: number;
   /** What the provider says was requested (minor units). */

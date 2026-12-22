@@ -251,14 +251,18 @@ describe('viva adapter skeleton', () => {
   // stored but never trusted — /refresh resolves the reference server-side
   // against Viva's transaction API, so only a confirmed statusId F books a bill.
   describe('fetchStatus (server-side verification)', () => {
-    const ctx = {
+    // Unique clientId per test: the module's token cache is keyed by
+    // mode+clientId+secret length and survives between tests, so a shared
+    // credential would skip the mocked token call and misalign every mock.
+    let ctxSeq = 0;
+    const ctx = () => ({
       mode: 'TEST' as const,
       credentials: {
-        clientId: 'id2',
+        clientId: `id2-${++ctxSeq}`,
         clientSecret: 'secret2',
         merchantId: '1234567890',
       },
-    };
+    });
     let fetchSpy: jest.SpyInstance<
       Promise<Response>,
       [RequestInfo | URL, RequestInit?]
@@ -290,7 +294,7 @@ describe('viva adapter skeleton', () => {
             currencyCode: 978,
           }),
         );
-      const out = await vivaAdapter.fetchStatus(ctx, 'TRX-9');
+      const out = await vivaAdapter.fetchStatus(ctx(), 'TRX-9');
       expect(out.state).toBe('PAID');
       expect(out.paidMinor).toBe(1250);
       expect(out.currency).toBe('EUR');
@@ -304,6 +308,55 @@ describe('viva adapter skeleton', () => {
       );
     });
 
+    it('maps bankId=NET_IRIS to the IRIS instrument', async () => {
+      fetchSpy
+        .mockReturnValueOnce(reply({ access_token: 'tok' }))
+        .mockReturnValueOnce(
+          reply({
+            transactionId: 'TRX-IRIS',
+            statusId: 'F',
+            amount: 734,
+            currencyCode: 978,
+            bankId: 'NET_IRIS',
+            cardType: null,
+          }),
+        );
+      const out = await vivaAdapter.fetchStatus(ctx(), 'TRX-IRIS');
+      expect(out.state).toBe('PAID');
+      expect(out.paymentMethod).toBe('IRIS');
+    });
+
+    it('maps a card type to the CARD instrument', async () => {
+      fetchSpy
+        .mockReturnValueOnce(reply({ access_token: 'tok' }))
+        .mockReturnValueOnce(
+          reply({
+            transactionId: 'TRX-CARD',
+            statusId: 'F',
+            amount: 1250,
+            currencyCode: 978,
+            cardType: 'VISA',
+          }),
+        );
+      const out = await vivaAdapter.fetchStatus(ctx(), 'TRX-CARD');
+      expect(out.paymentMethod).toBe('CARD');
+    });
+
+    it('leaves the instrument unset when the response exposes neither bankId nor cardType', async () => {
+      fetchSpy
+        .mockReturnValueOnce(reply({ access_token: 'tok' }))
+        .mockReturnValueOnce(
+          reply({
+            transactionId: 'TRX-BARE',
+            statusId: 'F',
+            amount: 100,
+            currencyCode: 978,
+          }),
+        );
+      const out = await vivaAdapter.fetchStatus(ctx(), 'TRX-BARE');
+      expect(out.paymentMethod).toBeUndefined();
+    });
+
     it('rejects an unfinished transaction instead of reporting PAID', async () => {
       fetchSpy
         .mockReturnValueOnce(reply({ access_token: 'tok' }))
@@ -315,7 +368,7 @@ describe('viva adapter skeleton', () => {
             currencyCode: 978,
           }),
         );
-      await expect(vivaAdapter.fetchStatus(ctx, 'TRX-8')).rejects.toThrow(
+      await expect(vivaAdapter.fetchStatus(ctx(), 'TRX-8')).rejects.toThrow(
         /nicht abgeschlossen/,
       );
     });

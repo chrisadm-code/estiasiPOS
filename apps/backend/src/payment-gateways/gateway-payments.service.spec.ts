@@ -255,6 +255,41 @@ describe('confirming a payment', () => {
   });
 });
 
+describe('instrument (rail) match between provider and intent', () => {
+  it.each([
+    ['CARD', 'IRIS'],
+    ['IRIS', 'CARD'],
+  ])('flags a %s payment claimed as %s and books nothing', async (settled, claim) => {
+    const { svc, orders, pay } = setup({ rail: claim, currency: 'EUR' });
+    fake.fetchStatus.mockResolvedValue(
+      paid({ currency: 'EUR', paymentMethod: settled as 'CARD' | 'IRIS' }),
+    );
+    await svc.refresh('gp1');
+    expect(orders.checkout).not.toHaveBeenCalled();
+    expect(pay.status).toBe('NEEDS_REVIEW');
+    expect(pay.note).toMatch(new RegExp(`settled this as ${settled}`));
+  });
+
+  it('settles normally when the instrument matches the rail', async () => {
+    const { svc, orders, pay } = setup({ rail: 'IRIS', currency: 'EUR' });
+    fake.fetchStatus.mockResolvedValue(
+      paid({ currency: 'EUR', paymentMethod: 'IRIS' }),
+    );
+    await svc.refresh('gp1');
+    expect(orders.checkout).toHaveBeenCalledTimes(1);
+    expect(orders.checkout.mock.calls[0][3].payments[0].method).toBe('IRIS');
+    expect(pay.status).toBe('SUCCEEDED');
+  });
+
+  it('keeps previous behaviour when the provider exposes no instrument', async () => {
+    const { svc, orders, pay } = setup({ rail: 'IRIS', currency: 'EUR' });
+    fake.fetchStatus.mockResolvedValue(paid({ currency: 'EUR' }));
+    await svc.refresh('gp1');
+    expect(orders.checkout).toHaveBeenCalledTimes(1);
+    expect(pay.status).toBe('SUCCEEDED');
+  });
+});
+
 describe('split bill payments', () => {
   it('creates the intent for the GROUP balance, not the whole bill', async () => {
     // The bug this guards: one guest paying their share was charged the full

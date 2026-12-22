@@ -311,6 +311,9 @@ export const vivaAdapter: PaymentGatewayAdapter = {
         amount?: number;
         currencyCode?: number | string;
         orderCode?: number | string;
+        /** IRIS transactions carry bankId=NET_IRIS; cardType is null then. */
+        bankId?: string;
+        cardType?: string | null;
       }>(url, { headers: { Authorization: `Bearer ${token}` } });
     let trx: Awaited<ReturnType<typeof readTrx>>;
     try {
@@ -339,6 +342,17 @@ export const vivaAdapter: PaymentGatewayAdapter = {
         `Viva-Transaktion ${providerRef} ist nicht abgeschlossen (statusId=${trx?.statusId ?? 'unbekannt'}).`,
       );
     }
+    // Instrument check (Viva IRIS-for-POS): a completed IRIS sale exposes
+    // bankId=NET_IRIS with cardType null; card sales name a card type. The
+    // service compares this against the intent's rail — myDATA types 7/8
+    // must never depend on what the client claimed at intend time.
+    const paymentMethod: RemoteStatus['paymentMethod'] | undefined = String(
+      trx?.bankId ?? '',
+    ).toUpperCase() === 'NET_IRIS'
+      ? 'IRIS'
+      : trx?.cardType
+        ? 'CARD'
+        : undefined;
     return {
       state: 'PAID',
       paidMinor: Number(trx?.amount ?? 0),
@@ -346,6 +360,7 @@ export const vivaAdapter: PaymentGatewayAdapter = {
       currency,
       reference: null,
       providerPaymentId: trx?.transactionId ?? providerRef,
+      paymentMethod,
     };
   },
 
