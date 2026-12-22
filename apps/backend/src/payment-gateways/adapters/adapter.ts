@@ -37,6 +37,12 @@ export interface CreatePaymentInput {
    * sale result after the customer pays (replaces a dead custom scheme). */
   callbackUrl?: string;
   customer?: { name?: string; phone?: string; email?: string };
+  /**
+   * Intend-time rail: CARD (default) or IRIS (Greek DIAS instant A2A,
+   * myDATA payment type 8). Adapters that support a preselected payment
+   * method (Viva App-to-App `paymentMethod`) map it; others ignore it.
+   */
+  paymentMethod?: 'CARD' | 'IRIS';
 }
 
 /** Client secret for a payment that already exists at the provider (card-present). */

@@ -118,6 +118,9 @@ export function buildSaleDeepLink(input: {
   clientTrxRef: string;
   /** https URL the terminal app opens with the sale result after payment. */
   callbackUrl: string;
+  /** Preselected method on the terminal: CARD / IRIS (DIAS instant A2A).
+   * Omitted = the customer chooses on the POS (Viva's recommended default). */
+  paymentMethod?: 'CARD' | 'IRIS';
 }): string {
   const qs = new URLSearchParams({
     appId: input.appId,
@@ -134,6 +137,16 @@ export function buildSaleDeepLink(input: {
   });
   if (input.customerTrns) {
     qs.set('customerTrns', input.customerTrns);
+  }
+  // Viva IRIS-for-POS: the sale request accepts an optional `paymentMethod`
+  // (CardPresent / MOTO / QrDefault / AliPay / Paypal / Klarna / IRIS) that
+  // preselects the method on the terminal. IRIS is mandatory to OFFER in
+  // Greece since 1.12.2025 (A.1147/2025); demo simulates it with 7.34 EUR OK
+  // / 7.35 EUR fail. Unset = the customer picks on the terminal.
+  if (input.paymentMethod === 'IRIS') {
+    qs.set('paymentMethod', 'IRIS');
+  } else if (input.paymentMethod === 'CARD') {
+    qs.set('paymentMethod', 'CardPresent');
   }
   return `vivapayclient://pay/v1?${qs.toString()}`;
 }
@@ -273,6 +286,7 @@ export const vivaAdapter: PaymentGatewayAdapter = {
         customerTrns: input.description.slice(0, 200),
         clientTrxRef: input.reference,
         callbackUrl: input.callbackUrl ?? '',
+        paymentMethod: input.paymentMethod,
       }),
     });
   },

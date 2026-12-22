@@ -283,6 +283,10 @@ export class GatewayPaymentsService {
         // it must be https so any phone browser can follow it.
         callbackUrl: `${base}/api/v1/payment-gateways/viva-callback/${row.id}`,
         customer: { name: input.customerName, phone: input.customerPhone },
+        // Viva app-to-app only: preselects the terminal method. An IRIS
+        // intent opens the terminal on IRIS (myDATA payment type 8 rail),
+        // not on the card flow — the provider still confirms server-side.
+        paymentMethod: input.rail === 'IRIS' ? 'IRIS' : 'CARD',
       });
       const saved = await this.prisma.gatewayPayment.update({
         where: { id: row.id },

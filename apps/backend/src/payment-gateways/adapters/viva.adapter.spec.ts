@@ -35,6 +35,49 @@ describe('viva adapter skeleton', () => {
       );
     });
 
+    it('preselects IRIS on the terminal for IRIS intents', () => {
+      const link = buildSaleDeepLink({
+        merchantId: 'm-1',
+        appId: 'app-1',
+        amountMinor: 734, // demo IRIS success amount (7.34 EUR)
+        clientTitle: 'POS',
+        clientTrxRef: 'r-iris',
+        callbackUrl: 'https://x/cb',
+        paymentMethod: 'IRIS',
+      });
+      const qs = new URLSearchParams(
+        link.slice('vivapayclient://pay/v1?'.length),
+      );
+      expect(qs.get('paymentMethod')).toBe('IRIS');
+    });
+
+    it('preselects CardPresent for CARD intents and omits it when unset', () => {
+      const card = buildSaleDeepLink({
+        merchantId: 'm-1',
+        appId: 'app-1',
+        amountMinor: 735,
+        clientTitle: 'POS',
+        clientTrxRef: 'r-card',
+        callbackUrl: 'https://x/cb',
+        paymentMethod: 'CARD',
+      });
+      expect(
+        new URLSearchParams(card.slice('vivapayclient://pay/v1?'.length)).get(
+          'paymentMethod',
+        ),
+      ).toBe('CardPresent');
+
+      const untouched = buildSaleDeepLink({
+        merchantId: 'm-1',
+        appId: 'app-1',
+        amountMinor: 100,
+        clientTitle: 'POS',
+        clientTrxRef: 'r-none',
+        callbackUrl: 'https://x/cb',
+      });
+      expect(untouched.includes('paymentMethod=')).toBe(false);
+    });
+
     it('omits customerTrns when not given', () => {
       const link = buildSaleDeepLink({
         merchantId: 'm-1',
