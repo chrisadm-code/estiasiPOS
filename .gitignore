@@ -25,3 +25,9 @@ apps/backend/uploads/
 # own ./out directory; these are only produced by a local `dotnet build`.
 windows/msix/Launcher/bin/
 windows/msix/Launcher/obj/
+
+# ISO 9001 internal audit working set (ODT audit programme, checklist, risk
+# register, CAPA plan). These are local audit records, not product files, and
+# docctl.mjs already skips the directory. Kept on disk; untracked from
+# 2026-12-22. The governance trail lives in docs/register/ instead.
+audit9001/
