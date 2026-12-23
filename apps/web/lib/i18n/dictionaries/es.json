@@ -159,6 +159,7 @@
   "pos.viva.autoRefresh": "Consultando a Viva cada pocos segundos.",
   "pos.viva.paid": "Pago confirmado por Viva.",
   "pos.viva.failed": "El terminal no informó de un pago completado.",
+  "pos.viva.irisNotStarted": "No se creó ninguna transacción, así que probablemente IRIS no se inició en el terminal. Compruebe que IRIS esté activado para este comercio y disponible en la aplicación Viva Terminal.",
   "pos.viva.scanWithPhone": "¿En el teléfono? Escanea el código QR: la app Viva Terminal se abre con el importe listado.",
   "misc.bill.payBank": "Paga {amount} al instante con tu app bancaria",
   "misc.bill.payBankHint": "Escanea con cualquier app bancaria griega (QR IRIS / scan-to-pay) · beneficiario {payee}",

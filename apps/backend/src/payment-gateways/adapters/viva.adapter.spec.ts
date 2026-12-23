@@ -16,6 +16,7 @@ describe('viva adapter skeleton', () => {
         customerTrns: 'Tisch 4',
         clientTrxRef: 'order-42',
         callbackUrl: 'https://x/api/v1/payment-gateways/viva-callback/gp42',
+        currencyNumeric: '978',
       });
       expect(link.startsWith('vivapayclient://pay/v1?')).toBe(true);
       const qs = new URLSearchParams(
@@ -26,6 +27,9 @@ describe('viva adapter skeleton', () => {
       expect(qs.get('appId')).toBe('app-1');
       expect(qs.get('action')).toBe('sale');
       expect(qs.get('ISV_merchantId')).toBe('m-1');
+      // Required for ISV integration — a sale that switches merchant via
+      // ISV_merchantId must also carry the numeric currency.
+      expect(qs.get('ISV_currencyCode')).toBe('978');
       expect(qs.get('amount')).toBe('1250'); // minor units, e.g. 12.50 EUR
       expect(qs.get('clientTitle')).toBe('EstiasiPOS');
       expect(qs.get('customerTrns')).toBe('Tisch 4');
@@ -44,6 +48,7 @@ describe('viva adapter skeleton', () => {
         clientTrxRef: 'r-iris',
         callbackUrl: 'https://x/cb',
         paymentMethod: 'IRIS',
+        currencyNumeric: '978',
       });
       const qs = new URLSearchParams(
         link.slice('vivapayclient://pay/v1?'.length),
@@ -60,6 +65,7 @@ describe('viva adapter skeleton', () => {
         clientTrxRef: 'r-card',
         callbackUrl: 'https://x/cb',
         paymentMethod: 'CARD',
+        currencyNumeric: '978',
       });
       expect(
         new URLSearchParams(card.slice('vivapayclient://pay/v1?'.length)).get(
@@ -74,6 +80,7 @@ describe('viva adapter skeleton', () => {
         clientTitle: 'POS',
         clientTrxRef: 'r-none',
         callbackUrl: 'https://x/cb',
+        currencyNumeric: '978',
       });
       expect(untouched.includes('paymentMethod=')).toBe(false);
     });
@@ -86,6 +93,7 @@ describe('viva adapter skeleton', () => {
         clientTitle: 'POS',
         clientTrxRef: 'r1',
         callbackUrl: 'https://x/cb',
+        currencyNumeric: '978',
       });
       expect(link.includes('customerTrns=')).toBe(false);
     });

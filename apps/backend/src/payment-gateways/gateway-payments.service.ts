@@ -499,12 +499,30 @@ export class GatewayPaymentsService {
       remote.paidMinor !== p.amountMinor ||
       (remote.reference != null && remote.reference !== p.id);
     if (mismatch) {
+      // Name what actually differs. A generic "something did not match" note
+      // forced a manual provider-dashboard dig for every case — and a currency
+      // mismatch (provider answering in a currency we cannot map) looked
+      // identical to a wrong amount.
+      const differences: string[] = [];
+      if (remote.currency !== p.currency) {
+        differences.push(
+          `currency: provider ${remote.currency} vs ${p.currency}`,
+        );
+      }
+      if (remote.paidMinor !== p.amountMinor) {
+        differences.push(
+          `amount: provider ${remote.paidMinor} vs ${p.amountMinor} (minor units)`,
+        );
+      }
+      if (remote.reference != null && remote.reference !== p.id) {
+        differences.push(`reference: provider ${remote.reference} vs ${p.id}`);
+      }
       p = await this.prisma.gatewayPayment.update({
         where: { id: p.id },
         data: {
           status: 'NEEDS_REVIEW',
           providerPaymentId: remote.providerPaymentId ?? p.providerPaymentId,
-          note: 'The provider reports an amount, currency or reference different from what was requested. Check it in the provider dashboard.',
+          note: `Provider result differs from the request — ${differences.join('; ')}. Nothing booked; check the provider dashboard.`,
         },
       });
       return this.present(p);

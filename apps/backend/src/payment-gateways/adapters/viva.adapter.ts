@@ -80,6 +80,19 @@ async function vivaToken(ctx: GatewayContext): Promise<string> {
   return t.access_token;
 }
 
+/** ISO 4217 alpha → numeric. ISV_currencyCode expects the numeric form. */
+function iso4217AlphaToNumeric(alpha: string): string | null {
+  const table: Record<string, string> = {
+    EUR: '978',
+    GBP: '826',
+    USD: '840',
+    CHF: '756',
+    PLN: '985',
+    TRY: '949',
+  };
+  return table[alpha.toUpperCase()] ?? null;
+}
+
 /** ISO 4217 numeric → alpha. Viva transaction payloads use numeric codes. */
 function iso4217NumericToAlpha(numeric: string): string {
   const table: Record<string, string> = {
@@ -121,6 +134,12 @@ export function buildSaleDeepLink(input: {
   /** Preselected method on the terminal: CARD / IRIS (DIAS instant A2A).
    * Omitted = the customer chooses on the POS (Viva's recommended default). */
   paymentMethod?: 'CARD' | 'IRIS';
+  /**
+   * ISO 4217 numeric currency (978 = EUR). Viva documents it as REQUIRED for
+   * ISV integration, and this link always switches merchant via
+   * ISV_merchantId — so omitting it is an incomplete request.
+   */
+  currencyNumeric: string;
 }): string {
   const qs = new URLSearchParams({
     appId: input.appId,
@@ -134,6 +153,10 @@ export function buildSaleDeepLink(input: {
     // and never trusts it before it verifies against the transaction API.
     callback: input.callbackUrl,
     ISV_merchantId: input.merchantId,
+    // Required for ISV integration (we always send ISV_merchantId, so this
+    // must be present too). A missing currency on an ISV sale is a request
+    // the terminal may reject before it ever creates a transaction.
+    ISV_currencyCode: input.currencyNumeric,
   });
   if (input.customerTrns) {
     qs.set('customerTrns', input.customerTrns);
@@ -275,6 +298,12 @@ export const vivaAdapter: PaymentGatewayAdapter = {
         'Viva: Betrag muss ein positiver Integer in Minor Units sein.',
       );
     }
+    const currencyNumeric = iso4217AlphaToNumeric(input.currency);
+    if (!currencyNumeric) {
+      throw new GatewayError(
+        `Viva: Währung ${input.currency} ist für ISV_currencyCode nicht hinterlegt.`,
+      );
+    }
     return Promise.resolve({
       providerRef: input.reference,
       checkoutUrl: null,
@@ -287,6 +316,7 @@ export const vivaAdapter: PaymentGatewayAdapter = {
         clientTrxRef: input.reference,
         callbackUrl: input.callbackUrl ?? '',
         paymentMethod: input.paymentMethod,
+        currencyNumeric,
       }),
     });
   },

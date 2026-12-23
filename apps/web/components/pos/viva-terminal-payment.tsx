@@ -201,9 +201,20 @@ export function VivaTerminalPayment({
         </div>
       )}
       {(pay?.status === "FAILED" || pay?.status === "EXPIRED") && (
-        <div className="flex items-center justify-center gap-2 text-sm text-destructive">
-          <XCircle className="h-4 w-4" aria-hidden /> {t("pos.viva.failed")}
-        </div>
+        <>
+          <div className="flex items-center justify-center gap-2 text-sm text-destructive">
+            <XCircle className="h-4 w-4" aria-hidden /> {t("pos.viva.failed")}
+          </div>
+          {/* A preselivered IRIS sale that produced no transaction at all is a
+              different failure from a declined payment: the terminal never
+              started one. Usual causes are IRIS not activated on the merchant
+              or a terminal app without IRIS — both are outside this app. */}
+          {rail === "IRIS" && pay?.status === "FAILED" && (
+            <p className="text-center text-xs text-muted-foreground">
+              {t("pos.viva.irisNotStarted")}
+            </p>
+          )}
+        </>
       )}
     </section>
   );

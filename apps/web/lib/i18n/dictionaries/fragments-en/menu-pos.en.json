@@ -360,6 +360,7 @@
   "pos.viva.autoRefresh": "Checking with Viva every few seconds.",
   "pos.viva.paid": "Payment confirmed by Viva.",
   "pos.viva.failed": "The terminal reported no completed payment.",
+  "pos.viva.irisNotStarted": "No transaction was created, so IRIS was probably not started on the terminal. Check that IRIS is activated for this merchant and offered in the Viva Terminal app.",
   "pos.openBillView": "Open bill #{number} — view",
   "pos.openBillsCount": "{count} open bills here — add to:",
   "pos.openBillsGroup": "Open bills on this table",
