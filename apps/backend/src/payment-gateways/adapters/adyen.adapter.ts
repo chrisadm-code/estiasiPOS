@@ -199,8 +199,13 @@ export const adyenAdapter: PaymentGatewayAdapter = {
 
     // Adyen's official verifier signs ONLY these 8 fields, colon-joined and
     // escaped — not the raw body. Missing originals join as empty strings.
-    const esc = (v: unknown) =>
-      String(v ?? '').replace(/\\/g, '\\\\').replace(/:/g, '\\:');
+    // Values are scalars by contract (ids, amount parts, flags). Narrowing the
+    // parameter keeps the stringification explicit instead of relying on
+    // String() of an unknown object.
+    const esc = (v: string | number | undefined) =>
+      String(v ?? '')
+        .replace(/\\/g, '\\\\')
+        .replace(/:/g, '\\:');
     const dataToSign = [
       esc(item.pspReference),
       esc(item.originalReference),
