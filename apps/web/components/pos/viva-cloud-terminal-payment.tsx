@@ -69,6 +69,18 @@ export function CloudTerminalPayment({
         setPay(r);
         if (r.status !== "CREATED") stopPolling();
       },
+      // A failed refresh (provider unreachable, auth expired, 5xx) used to
+      // keep the spinner running forever — the cashier saw "waiting" while
+      // the server was erroring. Show it and stop the loop; the cashier can
+      // retry or re-create the intent.
+      onError: (e) => {
+        stopPolling();
+        setError(
+          e instanceof ApiError
+            ? e.message
+            : t("pos.online.createError"),
+        );
+      },
     });
   };
 
@@ -102,7 +114,8 @@ export function CloudTerminalPayment({
     ? formatCurrency(fromMinorUnits(pay.amountMinor, pay.currency), pay.currency)
     : "";
   const waiting = pay?.status === "CREATED";
-  const failed = pay?.status === "FAILED" || pay?.status === "EXPIRED";
+  const failed =
+    pay?.status === "FAILED" || pay?.status === "EXPIRED" || error !== null;
 
   return (
     <section
@@ -120,7 +133,7 @@ export function CloudTerminalPayment({
         )}
       </div>
 
-      {!pay || failed ? (
+      {!pay || (failed && pay?.status !== "CREATED") ? (
         <>
           <p className="text-xs text-muted-foreground">
             {rail === "IRIS"

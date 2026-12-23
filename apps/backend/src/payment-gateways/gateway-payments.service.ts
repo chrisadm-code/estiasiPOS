@@ -518,6 +518,29 @@ export class GatewayPaymentsService {
       });
       return this.present(p);
     }
+    // The provider answered with a definite failure (decline, bad parameters,
+    // unknown event code like 1073). Recording it here — with the raw event
+    // code and the provider's own wording — is what turns a cashier-side
+    // endless spinner into a visible, explainable outcome. Provider wording
+    // is audit evidence only; nothing is booked either way.
+    if (remote.state === 'FAILED') {
+      const details: string[] = [];
+      if (remote.providerEventCode)
+        details.push(`eventId=${remote.providerEventCode}`);
+      if (remote.providerMessage)
+        details.push(`provider: ${remote.providerMessage}`);
+      p = await this.prisma.gatewayPayment.update({
+        where: { id: p.id },
+        data: {
+          status: 'FAILED',
+          providerPaymentId: remote.providerPaymentId ?? p.providerPaymentId,
+          note: details.length
+            ? `Terminal abgelehnt (${details.join('; ')}). Nicht gebucht.`
+            : 'Terminal abgelehnt. Nicht gebucht.',
+        },
+      });
+      return this.present(p);
+    }
     if (remote.state !== 'PAID') return this.present(p);
 
     // Paid: it must be exactly what we asked for, in the currency we asked for.

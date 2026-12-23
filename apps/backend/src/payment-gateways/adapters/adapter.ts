@@ -86,6 +86,13 @@ export interface RemoteStatus {
   /** Our reference as the provider stored it, when it echoes one. */
   reference?: string | null;
   providerPaymentId?: string | null;
+  /** Raw provider wording for a non-success outcome (decline reason etc.).
+   * Never trusted for the booking decision: it only ends up on the payment's
+   * note so the cashier sees WHY instead of a bare state. */
+  providerMessage?: string | null;
+  /** Raw provider event/status code for a non-success outcome, verbatim.
+   * Same contract as providerMessage: audit trail, not a booking input. */
+  providerEventCode?: string | null;
 }
 
 export interface VerifiedWebhook {

@@ -364,10 +364,15 @@ export const vivaCloudTerminalAdapter: PaymentGatewayAdapter = {
         requestedMinor: s.amount ?? 0,
         currency,
         reference: s.merchantReference ?? null,
+        providerEventCode: String(s.eventId),
+        providerMessage: s.message ?? null,
       };
     }
     // Declined, insufficient funds, bad parameters, generic error: the sale
-    // did not happen. s.message carries the provider's wording for the note.
+    // did not happen. s.message carries the provider's wording and s.eventId
+    // the raw code (e.g. 1073) — both recorded verbatim on the payment so the
+    // cashier sees WHY instead of a bare FAILED, and so an undocumented code
+    // like 1073 becomes evidence instead of a guess.
     return {
       state: 'FAILED',
       paymentMethod: instrument,
@@ -376,6 +381,8 @@ export const vivaCloudTerminalAdapter: PaymentGatewayAdapter = {
       currency,
       reference: s.merchantReference ?? null,
       providerPaymentId: s.transactionId ?? null,
+      providerEventCode: String(s.eventId),
+      providerMessage: s.message ?? null,
     };
   },
 
