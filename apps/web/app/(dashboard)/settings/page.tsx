@@ -180,6 +180,8 @@ function GeneralSettingsForm({
   );
   const [upiVpa, setUpiVpa] = useState(restaurant.upiVpa ?? "");
   const [upiPayeeName, setUpiPayeeName] = useState(restaurant.upiPayeeName ?? "");
+  const [bankIban, setBankIban] = useState(restaurant.bankIban ?? "");
+  const [bankPayeeName, setBankPayeeName] = useState(restaurant.bankPayeeName ?? "");
   const [loyaltyPointValue, setLoyaltyPointValue] = useState(restaurant.loyaltyPointValue);
   const [loyaltyEarnPerCurrency, setLoyaltyEarnPerCurrency] = useState(
     String(restaurant.loyaltyEarnPerCurrency),
@@ -226,6 +228,8 @@ function GeneralSettingsForm({
         fiscalYearStartMonth: Math.min(Math.max(Number(fiscalYearStart) || 1, 1), 12),
         upiVpa: upiVpa.trim() || null,
         upiPayeeName: upiPayeeName.trim() || null,
+        bankIban: bankIban.trim() || null,
+        bankPayeeName: bankPayeeName.trim() || null,
         loyaltyPointValue: Number(loyaltyPointValue) || 0,
         loyaltyEarnPerCurrency: Number(loyaltyEarnPerCurrency) || 1,
         referralEnabled,
@@ -584,6 +588,30 @@ function GeneralSettingsForm({
                 onChange={(e) => setUpiPayeeName(e.target.value)}
                 placeholder={name}
                 maxLength={60}
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="r-iban">{t("set.bankIban")}</Label>
+              <Input
+                id="r-iban"
+                value={bankIban}
+                onChange={(e) => setBankIban(e.target.value)}
+                placeholder="GR16 0110 1250 0000 0001 2300 695"
+                autoComplete="off"
+              />
+              <p className="text-xs text-muted-foreground">{t("set.bankIbanHelp")}</p>
+            </div>
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="r-iban-name">{t("set.bankPayeeName")}</Label>
+              <Input
+                id="r-iban-name"
+                value={bankPayeeName}
+                onChange={(e) => setBankPayeeName(e.target.value)}
+                placeholder={name}
+                maxLength={70}
               />
             </div>
           </div>

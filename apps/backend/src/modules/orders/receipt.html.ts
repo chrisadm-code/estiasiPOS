@@ -44,6 +44,8 @@ function esc(value: string | number | null | undefined): string {
 interface ReceiptOrder {
   /** "Scan to pay" UPI QR, printed on a bill that is not paid yet. */
   upi?: { uri: string; amountText: string; payee: string | null } | null;
+  /** "Scan to pay by bank app" EPC QR (SEPA), printed on an unpaid bill. */
+  bankQr?: { payload: string; amountText: string; payee: string | null } | null;
   /** Spain VERI*FACTU invoice QR, printed on a paid receipt. */
   verifactu?: ReceiptVerifactu | null;
   /** Greece myDATA (AADE) MARK + QR, printed on a paid receipt. */
@@ -287,6 +289,11 @@ export function buildReceiptHtml({
     ${
       order.upi && order.isProvisional
         ? `<hr class="rule"><div class="vf"><strong>Scan to pay by UPI</strong>${qrSvg(order.upi.uri, '35mm')}<strong>Amount: ${esc(order.upi.amountText)}</strong>${order.upi.payee ? `<div>${esc(order.upi.payee)}</div>` : ''}</div>`
+        : ''
+    }
+    ${
+      order.bankQr && order.isProvisional
+        ? `<hr class="rule"><div class="vf"><strong>Scan to pay by bank app (IBAN)</strong>${qrSvg(order.bankQr.payload, '35mm')}<strong>Amount: ${esc(order.bankQr.amountText)}</strong>${order.bankQr.payee ? `<div>${esc(order.bankQr.payee)}</div>` : ''}</div>`
         : ''
     }
     <hr class="rule">

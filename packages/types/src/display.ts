@@ -12,6 +12,8 @@ export const displayStateSchema = z.discriminatedUnion("kind", [
     subtotal: z.number().min(-1e9).max(1e9),
   }),
   z.object({ kind: z.literal("upi"), total: z.number().min(0).max(1e9), uri: z.string().max(1000), payee: z.string().max(120) }),
+  /** Provider-independent bank QR (EPC payload, not a deep link). */
+  z.object({ kind: z.literal("bank"), total: z.number().min(0).max(1e9), payload: z.string().max(1000), payee: z.string().max(120) }),
   z.object({ kind: z.literal("paid"), total: z.number().min(0).max(1e9), method: z.string().max(40).optional() }),
 ]);
 export type DisplayStateDto = z.infer<typeof displayStateSchema>;
@@ -60,6 +62,7 @@ export function screenFor(state: DisplayStateDto | null | undefined, stateAtMs: 
     case "cart":
       return state.lines.length > 0 && age <= cfg.idleSeconds ? "order" : "ads";
     case "upi":
+    case "bank":
       return age <= Math.max(cfg.idleSeconds, 180) ? "pay" : "ads";
     case "paid":
       return age <= cfg.thankYouSeconds ? "thanks" : "ads";

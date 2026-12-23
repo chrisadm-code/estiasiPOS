@@ -159,5 +159,16 @@
   "pos.viva.autoRefresh": "Consultando a Viva cada pocos segundos.",
   "pos.viva.paid": "Pago confirmado por Viva.",
   "pos.viva.failed": "El terminal no informó de un pago completado.",
-  "pos.viva.scanWithPhone": "¿En el teléfono? Escanea el código QR: la app Viva Terminal se abre con el importe listado."
+  "pos.viva.scanWithPhone": "¿En el teléfono? Escanea el código QR: la app Viva Terminal se abre con el importe listado.",
+  "misc.bill.payBank": "Paga {amount} al instante con tu app bancaria",
+  "misc.bill.payBankHint": "Escanea con cualquier app bancaria griega (QR IRIS / scan-to-pay) · beneficiario {payee}",
+  "set.bankIban": "IBAN bancario (QR scan-to-pay)",
+  "set.bankIbanHelp": "Muestra un QR bancario para cuentas sin pagar; los clientes pagan al instante desde cualquier app bancaria griega.",
+  "set.bankPayeeName": "Titular de la cuenta (QR)",
+  "display.payBank": "Escanea con cualquier app bancaria griega (IRIS / scan-to-pay) · beneficiario {payee}",
+  "display.payBankNoPayee": "Escanea con cualquier app bancaria griega (IRIS / scan-to-pay)",
+  "pos.checkout.scanBank": "Escanea con cualquier app bancaria griega · {amount} rellenado",
+  "pos.checkout.noBankBefore": "IBAN sin configurar para scan-to-pay; no se muestra QR bancario.",
+  "pos.checkout.noBankLink": "Ajustes",
+  "pos.checkout.noBankAfter": ""
 }

@@ -39,6 +39,7 @@ import { cn } from "@/lib/utils";
 import { publishDisplay } from "@/lib/customer-display";
 import { playPaymentReceived } from "@/lib/celebrate";
 import { buildUpiUri } from "@/lib/upi";
+import { buildEpcQrPayload } from "@/lib/eps-qr";
 import { QRCodeSVG } from "qrcode.react";
 import { canPrintOnDevice } from "@/lib/device-print";
 import { openKotPrint, openReceiptPrint } from "@/lib/print";
@@ -48,7 +49,7 @@ import { useI18n } from "@/lib/i18n/context";
 // IRIS is offered next to card because Greek EFTPOS operators must accept an
 // account-to-account rail next to card payment (A.1147/2025). It is reported
 // to myDATA as payment type 8.
-const METHODS: PaymentMethodDto[] = ["CASH", "CARD", "IRIS", "UPI", "OTHER"];
+const METHODS: PaymentMethodDto[] = ["CASH", "CARD", "IRIS", "UPI", "BANK_TRANSFER", "OTHER"];
 
 const KITCHEN_LABEL: Record<string, string> = {
   NEW: "pos.kitchen.new",
@@ -253,14 +254,31 @@ export function CheckoutPanel({
           currency: settings?.restaurant.currency,
         });
 
-  // Mirror the QR to the customer-facing screen while UPI is selected, and
-  // clear it again if the cashier switches method.
+  // Provider-independent bank QR (guest's banking app, IRIS where offered):
+  // shown while the BANK_TRANSFER method is selected. Needs only the
+  // restaurant's IBAN — no gateway connection.
+  const bankIban = settings?.restaurant.bankIban;
+  const bankPayee = settings?.restaurant.bankPayeeName || settings?.restaurant.name;
+  const bankPayload =
+    method !== "BANK_TRANSFER" || !bankIban || !(upiAmount > 0)
+      ? null
+      : buildEpcQrPayload({
+          iban: bankIban,
+          name: bankPayee,
+          amount: upiAmount,
+          reference: order.id,
+        });
+
+  // Mirror the QR to the customer-facing screen while UPI or the bank QR is
+  // selected, and clear it again if the cashier switches method.
   useEffect(() => {
     if (completed) return;
     if (upiUri) {
       publishDisplay({ kind: "upi", total: upiAmount, uri: upiUri, payee: upiName || "" });
+    } else if (bankPayload) {
+      publishDisplay({ kind: "bank", total: upiAmount, payload: bankPayload, payee: bankPayee || "" });
     }
-  }, [upiUri, upiAmount, upiName, completed]);
+  }, [upiUri, upiAmount, upiName, bankPayload, bankPayee, completed]);
 
   // One id per distinct attempt: a retry after a dropped connection (same
   // payload) reuses it, so the server records the payment once.
@@ -759,6 +777,28 @@ export function CheckoutPanel({
               {plan.clamped && (
                 <p className="text-xs text-muted-foreground" role="status">
                   {t("pos.checkout.clamped", { method, balance: formatCurrency(remainingDue) })}
+                </p>
+              )}
+            </div>
+          )}
+
+          {method === "BANK_TRANSFER" && remainingDue > 0 && (
+            <div className="flex flex-col items-center gap-2 rounded-xl border border-border bg-white p-4">
+              {bankPayload ? (
+                <>
+                  <QRCodeSVG value={bankPayload} size={176} level="M" marginSize={1} />
+                  <p className="text-xs font-medium text-[#17251d]">
+                    {t("pos.checkout.scanBank", { amount: formatCurrency(upiAmount) })}
+                  </p>
+                  <p className="text-[11px] text-neutral-500">{t("pos.checkout.alsoOnDisplay")}</p>
+                </>
+              ) : (
+                <p className="text-center text-xs text-neutral-600">
+                  {t("pos.checkout.noBankBefore")}{" "}
+                  <Link href="/settings" className="font-medium underline">
+                    {t("pos.checkout.noBankLink")}
+                  </Link>
+                  {t("pos.checkout.noBankAfter")}
                 </p>
               )}
             </div>

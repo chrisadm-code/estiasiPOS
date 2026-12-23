@@ -79,6 +79,20 @@ function OrderScreen({ state, currency }: { state: DisplayState; currency: strin
       </div>
     );
   }
+  if (state.kind === "bank") {
+    return (
+      <div className="m-auto flex flex-col items-center text-center" data-screen="pay">
+        <p className="text-3xl text-muted-foreground">{t("display.scanToPay")}</p>
+        <p className="mt-2 text-7xl font-semibold tabular-nums tracking-tight">{money(state.total)}</p>
+        <div className="mt-8 rounded-3xl bg-white p-6 shadow-xl">
+          <QRCodeSVG value={state.payload} size={320} level="M" marginSize={1} />
+        </div>
+        <p className="mt-6 text-xl text-muted-foreground">
+          {state.payee ? t("display.payBank", { payee: state.payee }) : t("display.payBankNoPayee")}
+        </p>
+      </div>
+    );
+  }
   if (state.kind === "upi") {
     return (
       <div className="m-auto flex flex-col items-center text-center" data-screen="pay">

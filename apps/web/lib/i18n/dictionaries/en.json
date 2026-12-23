@@ -4514,5 +4514,16 @@
   "csv.importN": "Import {n} {noun}",
   "csv.import": "Import",
   "csv.error": "Something went wrong",
-  "pos.viva.scanWithPhone": "On the phone? Scan the QR code — the Viva Terminal app opens with the amount ready."
+  "pos.viva.scanWithPhone": "On the phone? Scan the QR code — the Viva Terminal app opens with the amount ready.",
+  "misc.bill.payBank": "Pay {amount} instantly by bank app",
+  "misc.bill.payBankHint": "Scan with any Greek banking app (IRIS QR / scan-to-pay) · payee {payee}",
+  "set.bankIban": "Bank IBAN (scan-to-pay QR)",
+  "set.bankIbanHelp": "Shows a bank QR for unpaid bills; guests pay instantly from any Greek banking app.",
+  "set.bankPayeeName": "Account holder (QR payee)",
+  "display.payBank": "Scan with any Greek banking app (IRIS / scan-to-pay) · payee {payee}",
+  "display.payBankNoPayee": "Scan with any Greek banking app (IRIS / scan-to-pay)",
+  "pos.checkout.scanBank": "Scan with any Greek banking app · {amount} filled in",
+  "pos.checkout.noBankBefore": "IBAN not set for scan-to-pay, so no bank QR is shown.",
+  "pos.checkout.noBankLink": "Settings",
+  "pos.checkout.noBankAfter": ""
 }

@@ -59,6 +59,15 @@ model Restaurant {
   upiVpa       String?
   upiPayeeName String?
 
+  // Provider-independent bank QR (scan-to-pay): the restaurant's IBAN is
+  // encoded into an EPC/SEPA "mobile payment code" (RFC 2, European Payments
+  // Council) that every Greek banking app scans — the money moves as the
+  // app's instant transfer (IRIS/DIAS where the payer's bank offers it), so
+  // this needs NO gateway connection. Optional: when unset the method still
+  // works, it just shows no QR (same pattern as upiVpa).
+  bankIban       String?
+  bankPayeeName  String?
+
   // Loyalty program config — previously hardcoded constants in
   // OrdersService, now per-restaurant and settings-editable. Point value
   // is the currency amount 1 redeemed point is worth; earn rate is how

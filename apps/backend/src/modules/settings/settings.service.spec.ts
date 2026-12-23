@@ -46,6 +46,8 @@ const restaurantAllowList = [
   'fiscalYearStartMonth',
   'upiVpa',
   'upiPayeeName',
+  'bankIban',
+  'bankPayeeName',
   'loyaltyPointValue',
   'loyaltyEarnPerCurrency',
   'referralEnabled',

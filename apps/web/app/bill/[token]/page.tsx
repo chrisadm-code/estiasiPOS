@@ -8,6 +8,8 @@ import { Button } from "@/components/ui/button";
 import { api, ApiError } from "@/lib/api";
 import { formatCurrency, getDefaultCurrency } from "@/lib/format";
 import { buildUpiUri } from "@/lib/upi";
+import { buildEpcQrPayload } from "@/lib/eps-qr";
+import { QRCodeSVG } from "qrcode.react";
 import { useI18n } from "@/lib/i18n/context";
 
 interface PublicBillResponse {
@@ -39,6 +41,7 @@ interface PublicBillResponse {
     payments: { method: string; amount: number }[];
   };
   upi: { vpa: string; payeeName: string } | null;
+  bank: { iban: string; payeeName: string } | null;
 }
 
 // Guest-facing page behind the bill QR. No login: the signed token in the URL
@@ -77,6 +80,15 @@ export default function PublicBillPage({ params }: { params: Promise<{ token: st
           amount: order.balanceDue,
           note: `Order ${order.orderNumber}`,
           currency,
+        })
+      : null;
+  const bankPayload =
+    data?.bank && order && order.balanceDue > 0 && order.isProvisional
+      ? buildEpcQrPayload({
+          iban: data.bank.iban,
+          name: data.bank.payeeName,
+          amount: order.balanceDue,
+          reference: order.orderNumber,
         })
       : null;
 
@@ -201,6 +213,20 @@ export default function PublicBillPage({ params }: { params: Promise<{ token: st
                 <Receipt className="h-4 w-4" />
                 {t("misc.bill.payUpi", { amount: formatCurrency(order.balanceDue, currency) })}
               </a>
+            )}
+
+            {bankPayload && (
+              <div className="flex flex-col items-center gap-3 rounded-2xl border border-border p-4 text-center">
+                <p className="text-sm font-medium text-foreground">
+                  {t("misc.bill.payBank", { amount: formatCurrency(order.balanceDue, currency) })}
+                </p>
+                <div className="rounded-xl bg-white p-3">
+                  <QRCodeSVG value={bankPayload} size={180} level="M" marginSize={1} />
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  {t("misc.bill.payBankHint", { payee: data?.bank?.payeeName ?? "" })}
+                </p>
+              </div>
             )}
 
             <Button variant="outline" className="h-11 print:hidden" onClick={() => window.print()}>

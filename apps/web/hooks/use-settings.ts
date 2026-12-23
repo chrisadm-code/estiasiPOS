@@ -19,6 +19,8 @@ export interface RestaurantSettings {
   fiscalYearStartMonth: number;
   upiVpa: string | null;
   upiPayeeName: string | null;
+  bankIban: string | null;
+  bankPayeeName: string | null;
   loyaltyPointValue: string;
   loyaltyEarnPerCurrency: number;
   referralEnabled: boolean;
@@ -73,7 +75,7 @@ export function useSettings(branchId: string | null) {
 export type DisplayRestaurant = Pick<
   RestaurantSettings,
   | "id" | "name" | "legalName" | "logoUrl" | "currency" | "timezone"
-  | "upiVpa" | "upiPayeeName" | "loyaltyPointValue" | "loyaltyEarnPerCurrency" | "referralEnabled" | "referralSharerPoints" | "referralReferredPoints" | "referralMinPurchase" | "onlineMinOrderAmount" | "onlinePriceAdjustKind" | "onlinePriceAdjustValue"
+  | "upiVpa" | "upiPayeeName" | "bankIban" | "bankPayeeName" | "loyaltyPointValue" | "loyaltyEarnPerCurrency" | "referralEnabled" | "referralSharerPoints" | "referralReferredPoints" | "referralMinPurchase" | "onlineMinOrderAmount" | "onlinePriceAdjustKind" | "onlinePriceAdjustValue"
   | "maxManualDiscountPercent" | "requireDiscountReason"
 >;
 export type DisplayBranch = Pick<

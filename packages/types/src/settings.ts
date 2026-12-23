@@ -23,6 +23,17 @@ export const restaurantSettingsSchema = z.object({
     .optional()
     .nullable(),
   upiPayeeName: z.string().trim().max(60).optional().nullable(),
+  // Provider-independent "scan to pay by bank app" QR (EPC/SEPA): the
+  // restaurant's IBAN for the guest's banking-app instant transfer
+  // (DIAS/IRIS where the bank offers it). Normalised uppercase, no spaces.
+  bankIban: z
+    .string()
+    .trim()
+    .transform((v) => v.replace(/\s+/g, "").toUpperCase())
+    .pipe(z.string().regex(/^[A-Z]{2}[0-9]{2}[A-Z0-9]{10,30}$/, "Enter a valid IBAN"))
+    .optional()
+    .nullable(),
+  bankPayeeName: z.string().trim().max(70).optional().nullable(),
   loyaltyPointValue: z.coerce.number().min(0).optional(),
   loyaltyEarnPerCurrency: z.coerce.number().int().positive().optional(),
   referralEnabled: z.boolean().optional(),

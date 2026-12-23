@@ -1255,12 +1255,21 @@ export class MyDataService {
     const payItems: FtPayItem[] = order.payments.map((pay, idx) => {
       const method = String(pay.method);
       const isIris = pay.method === 'IRIS';
+      const isBankTransfer = pay.method === 'BANK_TRANSFER';
       // Terminal data captured at checkout (provider signature + AADE
       // transaction id) rides on exactly the pay item it belongs to, in the
       // generic aadeSignatureData shape the Middleware reads case-insensitively.
       const terminal = parseAadeSignatureData(pay.aadeSignatureData);
       return {
-        Description: isIris ? 'IRIS' : method,
+        // Description selects the PP=0A sub-type: "IRIS" for IRIS instant
+        // payments, "RF code payment (Web banking)" for a plain RF-reference
+        // transfer (the provider-independent bank QR books as BANK_TRANSFER),
+        // else the raw enum name (CARD etc. ride PP=04 anyway).
+        Description: isIris
+          ? 'IRIS'
+          : isBankTransfer
+            ? 'RF code payment (Web banking)'
+            : method,
         Amount: Number(pay.amount),
         Position: idx + 1,
         ftPayItemCase: this.payItemCase(pay.method),

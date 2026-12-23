@@ -4514,5 +4514,16 @@
   "csv.importN": "Εισαγωγή {n} {noun}",
   "csv.import": "Εισαγωγή",
   "csv.error": "Κάτι πήγε στραβά",
-  "pos.viva.scanWithPhone": "Στο κινητό; Σαρώστε τον κωδικό QR — η εφαρμογή Viva Terminal ανοίγει με το ποσό έτοιμο."
+  "pos.viva.scanWithPhone": "Στο κινητό; Σαρώστε τον κωδικό QR — η εφαρμογή Viva Terminal ανοίγει με το ποσό έτοιμο.",
+  "misc.bill.payBank": "Πλήρωσε {amount} άμεσα με την τραπεζική σου εφαρμογή",
+  "misc.bill.payBankHint": "Σκάνάρε με οποιαδήποτε ελληνική τραπεζική εφαρμογή (IRIS QR / scan-to-pay) · δικαιούχος {payee}",
+  "set.bankIban": "Τραπεζικό IBAN (QR scan-to-pay)",
+  "set.bankIbanHelp": "Δείχνει τραπεζικό QR για απλήρωτους λογαριασμούς· οι πελάτες πληρώνουν άμεσα από οποιαδήποτε ελληνική τραπεζική εφαρμογή.",
+  "set.bankPayeeName": "Δικαιούχος λογαριασμού (QR)",
+  "display.payBank": "Σκάνάρε με οποιαδήποτε ελληνική τραπεζική εφαρμογή (IRIS / scan-to-pay) · δικαιούχος {payee}",
+  "display.payBankNoPayee": "Σκάνάρε με οποιαδήποτε ελληνική τραπεζική εφαρμογή (IRIS / scan-to-pay)",
+  "pos.checkout.scanBank": "Σκάνάρε με οποιαδήποτε ελληνική τραπεζική εφαρμογή · {amount} προσυμπληρωμένα",
+  "pos.checkout.noBankBefore": "Δεν έχει οριστεί IBAN για scan-to-pay, οπότε δεν εμφανίζεται τραπεζικό QR.",
+  "pos.checkout.noBankLink": "Ρυθμίσεις",
+  "pos.checkout.noBankAfter": ""
 }

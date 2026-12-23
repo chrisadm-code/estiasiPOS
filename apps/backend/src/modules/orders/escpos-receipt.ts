@@ -60,6 +60,8 @@ export interface ReceiptVerifactu {
 export interface EscposReceiptOrder {
   /** "Scan to pay" UPI QR, printed on a bill that is not paid yet. */
   upi?: { uri: string; amountText: string; payee: string | null } | null;
+  /** "Scan to pay by bank app" EPC QR (SEPA), printed on an unpaid bill. */
+  bankQr?: { payload: string; amountText: string; payee: string | null } | null;
   /** Spain VERI*FACTU invoice QR, printed on a paid receipt. */
   verifactu?: ReceiptVerifactu | null;
   /** Greece myDATA (AADE) MARK + QR, printed on a paid receipt. */

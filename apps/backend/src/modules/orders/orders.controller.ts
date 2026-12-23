@@ -63,6 +63,7 @@ import {
 } from './escpos-usb';
 import { KotPrintService } from './kot-print.service';
 import { upiForBill } from './upi';
+import { bankQrForBill } from './bank-qr';
 import {
   sendToBranchPrinter,
   type BranchPrinterTarget,
@@ -175,6 +176,20 @@ function upiFor(order: ReceiptData, overrides: BillOverrides) {
     balanceDue: overrides.balanceDue,
     isProvisional: overrides.isProvisional,
     currency: r.currency,
+  });
+}
+
+// "Scan to pay by bank app" EPC/SEPA QR for a bill that is not settled yet,
+// when the restaurant has an IBAN (Settings). Null otherwise. Provider
+// independent: the guest's banking app starts its own instant transfer.
+function bankQrFor(order: ReceiptData, overrides: BillOverrides) {
+  const r = order.branch.restaurant;
+  return bankQrForBill({
+    iban: r.bankIban,
+    payeeName: r.bankPayeeName ?? r.name,
+    orderNumber: order.orderNumber,
+    balanceDue: overrides.balanceDue,
+    isProvisional: overrides.isProvisional,
   });
 }
 
@@ -603,6 +618,7 @@ export class OrdersController {
           ? null
           : await this.mydata.getReceiptData(order.id),
         upi: upiFor(order, overrides),
+        bankQr: bankQrFor(order, overrides),
       },
     });
     res.type('html').send(html);
@@ -829,6 +845,7 @@ export class OrdersController {
           ? null
           : await this.mydata.getReceiptData(order.id),
         upi: upiFor(order, overrides),
+        bankQr: bankQrFor(order, overrides),
       },
       profile,
       // A bill handed over before payment never pops the till.

@@ -70,6 +70,16 @@ export class PublicBillService {
               payeeName: restaurant.upiPayeeName || restaurant.name,
             }
           : null,
+      // Provider-independent bank QR: only while something is still owed and
+      // an IBAN is configured. The guest page builds the EPC payload itself
+      // (see apps/web/lib/eps-qr.ts); only the fields travel here.
+      bank:
+        overrides.isProvisional && overrides.balanceDue > 0 && restaurant.bankIban
+          ? {
+              iban: restaurant.bankIban,
+              payeeName: restaurant.bankPayeeName || restaurant.name,
+            }
+          : null,
     };
   }
 }
