@@ -133,7 +133,10 @@ export function VivaTerminalPayment({
       aria-label={t("pos.online.payWithAria", { provider: active.name })}
     >
       <div className="flex items-center gap-2 text-sm font-medium text-foreground">
-        <Smartphone className="h-4 w-4" aria-hidden /> {t("pos.online.payWith", { provider: active.name })}
+        <Smartphone className="h-4 w-4" aria-hidden />{" "}
+        {rail === "IRIS"
+          ? t("pos.viva.titleIris")
+          : t("pos.online.payWith", { provider: active.name })}
         {active.mode === "TEST" && (
           <span className="inline-flex items-center gap-1 rounded bg-warning/10 px-1.5 py-0.5 text-xs text-warning">
             <FlaskConical className="h-3 w-3" aria-hidden /> {t("pos.online.testMode")}
@@ -143,10 +146,26 @@ export function VivaTerminalPayment({
 
       {!pay || pay.status === "EXPIRED" || pay.status === "FAILED" ? (
         <>
-          <p className="text-xs text-muted-foreground">{t("pos.viva.description")}</p>
+          <p className="text-xs text-muted-foreground">
+            {rail === "IRIS"
+              ? t("pos.viva.descriptionIris")
+              : t("pos.viva.description")}
+          </p>
           <Button type="button" variant="outline" disabled={disabled || create.isPending} onClick={start}>
-            {create.isPending ? t("pos.online.creating") : t("pos.viva.start")}
+            {create.isPending
+              ? t("pos.online.creating")
+              : rail === "IRIS"
+                ? t("pos.viva.startIris")
+                : t("pos.viva.start")}
           </Button>
+          {/* App-to-app is an Android/iOS handoff: a plain browser has no app
+              identity and cannot open the custom scheme. Saying so up front
+              beats a silent failure the cashier cannot interpret. */}
+          {rail === "IRIS" && (
+            <p className="text-[11px] text-muted-foreground">
+              {t("pos.viva.needsTerminalApp")}
+            </p>
+          )}
         </>
       ) : null}
 
