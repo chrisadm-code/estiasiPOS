@@ -159,7 +159,11 @@ describe('viva cloud terminal adapter', () => {
         currencyCode: '978',
         merchantReference: 'gp_iris',
         tipAmount: 0,
-        paymentMethod: 'IRIS',
+        // Lowercase: the OpenAPI document's only occurrence is "iris" and
+        // has no enum, so the wrong casing silently reaches the terminal
+        // (observed 2026-12-23: eventId 1073, "Transaction not supported by
+        // user", 0 EUR shown on the device).
+        paymentMethod: 'iris',
       });
     });
 

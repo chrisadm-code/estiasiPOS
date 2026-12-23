@@ -286,7 +286,16 @@ export const vivaCloudTerminalAdapter: PaymentGatewayAdapter = {
         // Preselect IRIS for an IRIS intent. Viva documents this parameter
         // as optional and strongly recommends leaving the customer free to
         // pick — so CARD simply omits it and the guest chooses.
-        ...(input.paymentMethod === 'IRIS' ? { paymentMethod: 'IRIS' } : {}),
+        //
+        // LOWERCASE on purpose. The published OpenAPI document
+        // (api.vivapayments.com/ecr/v1/openapi.json, schema TransactionSaleIn)
+        // has exactly one occurrence of this literal and it is `"iris"`:
+        //   paymentMethod: {description: "We can use it to support IRIS QR
+        //                   code.", examples: ["iris"]}
+        // There is no enum, so a wrong casing is not rejected at dispatch —
+        // it reaches the terminal, which then answers eventId 1073
+        // "Transaction not supported by user" and renders 0 EUR.
+        ...(input.paymentMethod === 'IRIS' ? { paymentMethod: 'iris' } : {}),
       }),
     });
     // HTTP 200 with an EMPTY body is the documented success shape here: it
