@@ -511,6 +511,20 @@ export class GatewayPaymentsService {
       return this.present(p);
     }
 
+    // Still in flight. When the provider attaches a reason ("There is already
+    // a request in progress", "The session is being processed"), store it so
+    // the cashier sees WHY the terminal looks idle. Only write when the text
+    // actually changes: this runs on every poll.
+    if (remote.state === 'PENDING') {
+      if (remote.providerMessage && remote.providerMessage !== p.note) {
+        p = await this.prisma.gatewayPayment.update({
+          where: { id: p.id },
+          data: { note: remote.providerMessage },
+        });
+      }
+      return this.present(p);
+    }
+
     if (remote.state === 'EXPIRED') {
       p = await this.prisma.gatewayPayment.update({
         where: { id: p.id },

@@ -308,9 +308,9 @@ export const vivaCloudTerminalAdapter: PaymentGatewayAdapter = {
         'Viva POS: keine Session-Referenz zum Nachschlagen.',
       );
     }
-    let s: SessionOut | null = null;
+    let body: SessionOut | { detail?: string | null } | null = null;
     try {
-      s = await gatewayFetch<SessionOut>(
+      body = await gatewayFetch<SessionOut | { detail?: string | null }>(
         `${apiBase(ctx)}/ecr/v1/sessions/${encodeURIComponent(providerRef)}`,
         {
           headers: { Authorization: `Bearer ${await posToken(ctx)}` },
@@ -327,9 +327,22 @@ export const vivaCloudTerminalAdapter: PaymentGatewayAdapter = {
       }
       throw e;
     }
-    if (!s) {
-      throw new GatewayError('Viva POS: leere Session-Antwort.');
+    // Viva answers HTTP 202 {"detail":"The session is being processed"} while
+    // the sale is still in flight. 202 is a 2xx, so gatewayFetch does not
+    // throw and the body carries NO eventId. Reading that as a session used to
+    // fall through to the FAILED branch as "eventId=undefined" — a pending
+    // sale booked as a rejection. No numeric eventId means not decided yet.
+    if (!body || typeof (body as SessionOut).eventId !== 'number') {
+      return {
+        state: 'PENDING',
+        paidMinor: 0,
+        requestedMinor: 0,
+        currency: 'EUR',
+        providerMessage:
+          (body as { detail?: string | null } | null)?.detail ?? null,
+      };
     }
+    const s = body as SessionOut;
 
     const currency = iso4217NumericToAlpha(String(s.currencyCode ?? ''));
     const instrument: 'CARD' | 'IRIS' | undefined =
@@ -343,6 +356,12 @@ export const vivaCloudTerminalAdapter: PaymentGatewayAdapter = {
         requestedMinor: s.amount ?? 0,
         currency,
         reference: s.merchantReference ?? null,
+        // eventId 1100 also arrives as "There is already a request in
+        // progress" when ANOTHER session still occupies the terminal. Passing
+        // the provider wording through lets the POS say that instead of
+        // showing a silent spinner.
+        providerMessage: s.message ?? null,
+        providerEventCode: String(s.eventId),
       };
     }
     if (s.eventId === EVENT_SUCCESS && s.success === true) {

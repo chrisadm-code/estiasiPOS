@@ -326,6 +326,59 @@ describe('viva cloud terminal adapter', () => {
       expect(s.state).toBe('PENDING');
     });
 
+    it('treats HTTP 202 "being processed" as PENDING, never as a rejection', async () => {
+      // Real provider response observed 2026-12-23: 202 is a 2xx, so it passes
+      // the fetch guard and the body has NO eventId. Regression: this used to
+      // reach the FAILED branch as "eventId=undefined".
+      fetchSpy
+        .mockReturnValueOnce(reply({ access_token: 'tok' }))
+        .mockReturnValueOnce(
+          reply({ detail: 'The session is being processed' }, 202),
+        );
+      const s = await vivaCloudTerminalAdapter.fetchStatus(freshCtx(), 'gp_1');
+      expect(s.state).toBe('PENDING');
+      expect(s.paidMinor).toBe(0);
+      expect(s.providerMessage).toBe('The session is being processed');
+    });
+
+    it('passes the provider wording through on 1100 "request in progress"', async () => {
+      fetchSpy
+        .mockReturnValueOnce(reply({ access_token: 'tok' }))
+        .mockReturnValueOnce(
+          reply(
+            session({
+              eventId: 1100,
+              success: false,
+              transactionId: null,
+              message: 'There is already a request in progress',
+            }),
+          ),
+        );
+      const s = await vivaCloudTerminalAdapter.fetchStatus(freshCtx(), 'gp_1');
+      expect(s.state).toBe('PENDING');
+      expect(s.providerEventCode).toBe('1100');
+      expect(s.providerMessage).toBe('There is already a request in progress');
+    });
+
+    it('records the raw eventId on a decline so an unknown code is evidence', async () => {
+      fetchSpy
+        .mockReturnValueOnce(reply({ access_token: 'tok' }))
+        .mockReturnValueOnce(
+          reply(
+            session({
+              eventId: 1073,
+              success: false,
+              transactionId: null,
+              message: 'Transaction not supported by user',
+            }),
+          ),
+        );
+      const s = await vivaCloudTerminalAdapter.fetchStatus(freshCtx(), 'gp_1');
+      expect(s.state).toBe('FAILED');
+      expect(s.providerEventCode).toBe('1073');
+      expect(s.providerMessage).toBe('Transaction not supported by user');
+    });
+
     it('treats a 404 as PENDING: the terminal has not picked it up yet', async () => {
       fetchSpy
         .mockReturnValueOnce(reply({ access_token: 'tok' }))

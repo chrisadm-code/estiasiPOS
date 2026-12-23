@@ -178,9 +178,16 @@ export function CloudTerminalPayment({
       )}
 
       {waiting && (
-        <p className="text-[11px] text-muted-foreground">
-          {t("pos.vivacloud.noCollectHint")}
-        </p>
+        <>
+          {pay?.note && (
+            <p className="text-center text-xs text-muted-foreground">
+              {pay.note}
+            </p>
+          )}
+          <p className="text-[11px] text-muted-foreground">
+            {t("pos.vivacloud.noCollectHint")}
+          </p>
+        </>
       )}
 
       {pay?.status === "SUCCEEDED" && (
