@@ -74,7 +74,9 @@ export class PublicBillService {
       // an IBAN is configured. The guest page builds the EPC payload itself
       // (see apps/web/lib/eps-qr.ts); only the fields travel here.
       bank:
-        overrides.isProvisional && overrides.balanceDue > 0 && restaurant.bankIban
+        overrides.isProvisional &&
+        overrides.balanceDue > 0 &&
+        restaurant.bankIban
           ? {
               iban: restaurant.bankIban,
               payeeName: restaurant.bankPayeeName || restaurant.name,

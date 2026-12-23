@@ -9,7 +9,10 @@
 
 /** RFC 4787 (ISO 11649) RF creditor reference: RF + 2 check digits + BBAN. */
 export function rfCreditorReference(ref: string): string {
-  const bban = ref.replace(/[^A-Za-z0-9]/g, '').toUpperCase().slice(0, 21);
+  const bban = ref
+    .replace(/[^A-Za-z0-9]/g, '')
+    .toUpperCase()
+    .slice(0, 21);
   const rearranged = `${bban}RF00`;
   const numeric = rearranged
     .split('')

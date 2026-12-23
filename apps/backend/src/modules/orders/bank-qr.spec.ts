@@ -10,9 +10,7 @@ describe('rfCreditorReference', () => {
     const ref = rfCreditorReference('3961');
     expect(ref).toMatch(/^RF[0-9]{2}3961$/);
     expect(
-      Number(
-        ref.replace(/[A-Z]/g, (c) => String(c.charCodeAt(0) - 55)),
-      ) % 97,
+      Number(ref.replace(/[A-Z]/g, (c) => String(c.charCodeAt(0) - 55))) % 97,
     ).toBe(1);
   });
 
@@ -44,9 +42,7 @@ describe('buildEpcQrPayload', () => {
   });
 
   it('rejects a non-IBAN and a non-positive amount', () => {
-    expect(() =>
-      buildEpcQrPayload({ iban: 'taverna', amount: 5 }),
-    ).toThrow();
+    expect(() => buildEpcQrPayload({ iban: 'taverna', amount: 5 })).toThrow();
     expect(() =>
       buildEpcQrPayload({ iban: 'GR1601101250000000012300695', amount: 0 }),
     ).toThrow();
