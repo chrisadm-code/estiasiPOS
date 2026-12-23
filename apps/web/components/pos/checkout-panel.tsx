@@ -11,6 +11,7 @@ import { Label } from "@/components/ui/label";
 import { QueryError } from "@/components/ui/query-error";
 import { OnlinePayment } from "@/components/pos/online-payment";
 import { TerminalPayment } from "@/components/pos/terminal-payment";
+import { CloudTerminalPayment } from "@/components/pos/viva-cloud-terminal-payment";
 import { VivaTerminalPayment } from "@/components/pos/viva-terminal-payment";
 import { BillShareDialog } from "@/components/pos/bill-share-dialog";
 import { BillSplitEditor } from "@/components/pos/bill-split-editor";
@@ -854,6 +855,15 @@ export function CheckoutPanel({
           )}
           {(method === "CARD" || method === "IRIS") && remainingDue > 0 && branchId && (
             <VivaTerminalPayment
+              orderId={order.id}
+              branchId={branchId}
+              splitGroupId={activeGroup?.id}
+              rail={method === "IRIS" ? "IRIS" : "CARD"}
+              equalShareCount={!activeGroup && bill && split > 1 ? split : undefined}
+            />
+          )}
+          {(method === "CARD" || method === "IRIS") && remainingDue > 0 && branchId && (
+            <CloudTerminalPayment
               orderId={order.id}
               branchId={branchId}
               splitGroupId={activeGroup?.id}

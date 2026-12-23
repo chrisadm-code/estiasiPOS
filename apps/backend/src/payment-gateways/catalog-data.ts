@@ -46,6 +46,10 @@ const S = {
     'https://developer.viva.com/viva-fiscalisation/getting-started/demo-setup/',
   vivaDemoSetup:
     'https://developer.viva.com/getting-started/account-registration-sign-in/',
+  vivaCloudTerminal:
+    'https://developer.viva.com/apis-for-point-of-sale/card-terminals-devices/rest-api/',
+  vivaPosCredentials:
+    'https://developer.viva.com/getting-started/find-your-account-credentials/pos-apis-credentials/',
 };
 
 const NO_ADAPTER = 'No EstiasiPOS integration yet: listed for reference only.';
@@ -149,6 +153,18 @@ export const BUILTIN_CATALOG: CatalogSeed[] = [
     notes:
       'NSP-Anbindung für myDATA Typ 7/8: die Terminal-App liefert aadeProviderSignature + aadeTransactionId. Demo-Umgebung: demo.vivapayments.com (2FA-Code 111111). Fiscal-Flags pro Merchant werden von Viva freigeschaltet (Merchant ID + AFM an support@viva.com). Refunds am Terminal sind in der Demo-Umgebung laut Viva-Doku nicht funktional.',
     sources: [S.vivaAppToApp, S.vivaFiscal, S.vivaDemoSetup],
+  },
+  {
+    key: 'viva-cloud-terminal',
+    name: 'Viva.com Cloud Terminal (Griechenland)',
+    countries: ['GR'],
+    integration:
+      'Viva Cloud Terminal REST (EFT POS) — serverseitiger Sale, Session-Polling',
+    docsUrl: S.vivaCloudTerminal,
+    adapter: 'viva-cloud-terminal',
+    notes:
+      'Serverseitiger Weg ohne Browser-Handoff: der Sale geht per REST an ein registriertes Terminal, das Ergebnis kommt über Session-Polling. Damit auch von einer Desktop-Kasse nutzbar, wo App-to-App nicht funktionieren kann. Braucht die „POS APIs Credentials" (NICHT die Smart Checkout Credentials — die lehnt /ecr/v1/* mit HTTP 401 ab) und ein aktives, in der Viva.com Terminal App angemeldetes Gerät. IRIS wird über paymentMethod=IRIS vorausgewählt; das tatsächliche Instrument bestätigt die Session über bankId=NET_IRIS.',
+    sources: [S.vivaCloudTerminal, S.vivaPosCredentials],
   },
   {
     key: 'paypal-braintree',

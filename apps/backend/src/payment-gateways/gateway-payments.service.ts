@@ -39,6 +39,13 @@ const RECOVERY_ABANDONED_MS = 2 * 60_000;
 // callback swaps in the real transaction id.
 const VIVA_WAIT_MS = 10 * 60_000;
 
+// Cloud Terminal: the sale is dispatched server-side, so unlike the deep link
+// there is no "was the app opened at all" signal. A session the terminal never
+// picks up answers 404, which the adapter reports as PENDING — deliberately,
+// because the guest may still be walking to the device. Without a ceiling that
+// PENDING would never end, so an intent nobody collected expires here.
+const CLOUD_TERMINAL_WAIT_MS = 15 * 60_000;
+
 export class WebhookRejected extends Error {}
 
 @Injectable()
@@ -469,6 +476,26 @@ export class GatewayPaymentsService {
         );
       }
       return this.present(p);
+    }
+
+    // Cloud Terminal: a dispatched sale that no terminal ever collected stays
+    // PENDING forever (the session lookup answers 404). Expire it after the
+    // wait window so the cashier sees a definite outcome instead of a spinner;
+    // a late arrival is still recoverable by re-creating the intent.
+    if (
+      entry?.adapter === 'viva-cloud-terminal' &&
+      p.status === 'CREATED' &&
+      Date.now() - p.createdAt.getTime() > CLOUD_TERMINAL_WAIT_MS
+    ) {
+      return this.present(
+        await this.prisma.gatewayPayment.update({
+          where: { id: p.id },
+          data: {
+            status: 'EXPIRED',
+            note: 'Kein Terminal hat den Sale abgeholt. Entweder ist kein Gerät in der Viva.com Terminal App angemeldet, oder die Terminal ID in der Connection zeigt auf ein falsches Gerät.',
+          },
+        }),
+      );
     }
 
     let remote: RemoteStatus;

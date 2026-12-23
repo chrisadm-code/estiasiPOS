@@ -81,7 +81,7 @@ async function vivaToken(ctx: GatewayContext): Promise<string> {
 }
 
 /** ISO 4217 alpha → numeric. ISV_currencyCode expects the numeric form. */
-function iso4217AlphaToNumeric(alpha: string): string | null {
+export function iso4217AlphaToNumeric(alpha: string): string | null {
   const table: Record<string, string> = {
     EUR: '978',
     GBP: '826',
@@ -94,7 +94,7 @@ function iso4217AlphaToNumeric(alpha: string): string | null {
 }
 
 /** ISO 4217 numeric → alpha. Viva transaction payloads use numeric codes. */
-function iso4217NumericToAlpha(numeric: string): string {
+export function iso4217NumericToAlpha(numeric: string): string {
   const table: Record<string, string> = {
     '978': 'EUR',
     '826': 'GBP',
