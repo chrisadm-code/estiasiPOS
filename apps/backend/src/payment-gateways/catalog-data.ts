@@ -201,14 +201,18 @@ export const BUILTIN_CATALOG: CatalogSeed[] = [
   },
   {
     key: 'adyen',
-    name: 'Adyen',
-    countries: ['US', 'GB', 'ES'],
-    integration: 'Pay by Link / hosted checkout',
-    docsUrl: 'https://docs.adyen.com/',
-    adapter: null,
+    name: 'Adyen (IRIS Payment Link)',
+    countries: ['GR'],
+    integration: 'Adyen Checkout payment link, restricted to IRIS (A2A)',
+    docsUrl: 'https://docs.adyen.com/payment-methods/iris/api-only',
+    adapter: 'adyen',
     notes:
-      NO_ADAPTER + ' Country availability was not re-verified in this pass.',
-    sources: [],
+      'IRIS-only Link: allowedPaymentMethods=["iris"], Ergebnis über Link-Status-Polling + AUTHORISATION-Webhook (8-Feld-HMAC). Go-live erst nach IRIS-Freischaltung beim Customer Area (DIAS-Code + Merchant Account + Stores). Refunds noch ohne API-Weg.',
+    sources: [
+      'https://docs.adyen.com/payment-methods/iris/api-only',
+      'https://docs.adyen.com/api-explorer/Checkout/70/post/paymentLinks',
+      'https://www.adyen.com/the-latest/support-mandatory-instant-paments-in-greece-with-iris',
+    ],
   },
   {
     key: 'worldpay',
