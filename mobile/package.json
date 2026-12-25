@@ -1,6 +1,6 @@
 {
   "name": "estiasipos-mobile",
-  "version": "1.42.0",
+  "version": "2.0.0",
   "private": true,
   "description": "EstiasiPOS staff and rider app for Android and iOS (Capacitor).",
   "scripts": {

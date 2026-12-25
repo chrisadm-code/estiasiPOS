@@ -21,7 +21,7 @@
   <Identity
     Name="NodedrInfotech.OrderRestro"
     Publisher="CN=11C721FC-E399-4888-B532-7BFCD5C491B3"
-    Version="1.0.16.0"
+    Version="2.0.16.0"
     ProcessorArchitecture="x64" />
 
   <Properties>
