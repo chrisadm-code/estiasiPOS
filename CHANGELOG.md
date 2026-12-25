@@ -377,11 +377,10 @@ product contains, this file says which files the fork modified and when.
 
 ## Not yet done
 
-- **Version numbers are not aligned with the code.** The fork has no tags at
-  all (`git tag` is empty) and `package.json` still says `0.1.0`. Images are
-  `:dev` / `:latest` in `docker-compose.yml`; CasaOS pins `:1.42.0`. The
-  fork's feature set is ahead of 1.42.0, so the pinned CasaOS tag lags the
-  code.
+- **`docker-compose.yml` still defaults to a moving tag.** Every version file
+  is at 2.0.0 and the fork is tagged `v2.0.0`, but both services read
+  `ghcr.io/chrisadm-code/estiasipos-{backend,web}:${APP_VERSION:-dev}`, so a
+  deployment that does not set `APP_VERSION` pulls `:dev`. CasaOS pins `2.0.0`.
 - **DSFinV-K export** (no German audit-data export yet) and the German
   `fiskaltrust-de` module are out of scope for this Greek fork — they live in
   the TellerKlar sibling repository.
@@ -389,16 +388,15 @@ product contains, this file says which files the fork modified and when.
   `casaos/docker-compose.yml`, `mobile/store/*.md`, `windows/msix/STORE-LISTING.md`
   and others still use `https://estiasipos.example/` — a documentation
   placeholder, not a live site.
-- **Upstream India-facing copy is still in `README.md`** ("UPI-first checkout
-  (India)", "India-ready — GST, UPI, ₹ formatting") and in the feature table,
-  although `COMPLIANCE-INDIA-RETIRED.md` was removed and `COMPLIANCE-EU.md`
-  replaced it. README still describes the upstream feature set.
 - **Monthly and yearly closing receipts are queued only by the explicit close
   action.** `recordMonthlyClosing`/`recordYearlyClosing` (`...2012`/`...2013`)
   run inside `closeMonth`/`closeYear` in the same transaction as the lock row,
   and the day → month → year order is enforced in code. What is missing is a
-  scheduled backstop: only the daily closing has one.
-- **`docs/PAYMENT-GATEWAYS.md` still lists Razorpay** as an available gateway
-  (the README no longer does), but
-  `apps/backend/src/payment-gateways/adapters/razorpay.adapter.ts` was removed
-  in `af02bd5`.
+  scheduled backstop: only the daily closing has one, and it is off unless
+  `MYDATA_AUTO_DAILY_CLOSING=true` (`mydata.service.ts`).
+- **`stripe.adapter.ts` never sets `hostedCheckout: true`.** `activeSummary`
+  therefore reports `hostedCheckout: false` for Stripe, and `<OnlinePayment>`
+  only renders when that flag is set — so the POS hides Stripe's payment-link
+  panel while Cashfree and Adyen render theirs. A one-line fix; until it lands
+  `docs/PAYMENT-GATEWAYS.md` describes it as a known gap rather than a working
+  till flow.

@@ -1,23 +1,65 @@
 # Online payment gateways
 
-Settings → **Payments** lets a restaurant take card / UPI / wallet payments through a
-payment provider. The customer pays on the **provider's own hosted page**; EstiasiPOS
-never sees or stores card numbers, CVVs or any card data.
+Settings → **Payments** connects a restaurant to a payment provider. Two shapes exist, and
+which one you get depends on the provider: a **hosted payment link** the customer opens
+(Stripe, Cashfree, Adyen), or a **card-present sale on a physical terminal** (Viva.com
+app-to-app, Viva.com Cloud Terminal, Stripe Terminal). In the hosted case the customer pays
+on the provider's own page and EstiasiPOS never sees or stores card numbers, CVVs or any card
+data; in the terminal case the card data stays inside the reader or terminal app.
+
+Cash, a card taken on a terminal you already run, and the gateway-free bank QR (below) need
+no account here. The rest of this page is about the providers the code actually implements.
 
 ## What works today
 
-| Provider | Countries in the catalog | Integration | Status |
-|---|---|---|---|
-| Razorpay | IN | Hosted Payment Link + refunds | Implemented. Signature verification, amount checks and settlement logic unit-tested. **Not yet run against a live Razorpay account** (only auth failure was seen against the real API) |
-| Stripe | US, GB, ES | Hosted Checkout Session + refunds | Same status |
-| Cashfree Payments | IN | Hosted Payment Link | Same status, plus: the webhook body shape is taken from Cashfree's docs (which differ across API versions) and was not exercised live. Confirmation never depends on it: the server always re-reads the link from Cashfree, and the customer return page triggers that re-read too |
-| PayU, CCAvenue, BillDesk, PayPal/Braintree, PayPal, Square, Adyen, Worldpay, Checkout.com, Redsys, PAYCOMET, PhonePe | listed | none | **Listed for reference only. EstiasiPOS cannot take payments through them yet** and refuses to store credentials for them |
+The adapter column is the key in `adapters/registry.ts`; a catalog row can only take payments
+when it names one. Country lists are the catalog's, and only the selected country's rows are
+shown (at most five, integrated ones first).
+
+| Provider | Countries in the catalog | Integration | Adapter | Status |
+|---|---|---|---|---|
+| Stripe | US, GB, ES, GR | Hosted Checkout Session, refunds | `stripe` | Implemented, **not run against a live account**. Signature, amount and settlement logic unit-tested. **The POS does not currently show its payment-link panel** — see *Known gap* below |
+| Cashfree Payments | IN | Hosted Payment Link | `cashfree` | Implemented, not run live. Needs the payer phone for every link. The webhook body shape comes from Cashfree's docs (which differ across API versions) and was not exercised live; confirmation never depends on it, because the server always re-reads the link from Cashfree and the return page triggers that re-read too |
+| Stripe Terminal | US, GB, ES, GR | Card-present sale on a Stripe reader, refunds | `stripe-terminal` | Implemented, not run live. Needs a physical reader connected from the POS browser; reader availability per country must be checked in the Stripe dashboard |
+| Viva.com Terminal | GR | App-to-app: a deep link opens the Viva Terminal app on the same Android device | `viva` | Implemented and exercised against the Viva.com demo environment. No webhook: the result comes back through the POS device callback and is verified server-side |
+| Viva.com Cloud Terminal | GR | Server-side sale to a registered terminal, result by session polling | `viva-cloud-terminal` | Implemented and exercised against the demo environment. No browser handoff, so it also works from a desktop till. Needs the *POS APIs Credentials*, not the *Smart Checkout Credentials* (those are rejected with HTTP 401), and a terminal signed in to the Viva Terminal app |
+| Adyen (IRIS Payment Link) | GR | Checkout payment link restricted to IRIS | `adyen` | Implemented, not run live. IRIS only (`allowedPaymentMethods=["iris"]`); a CARD-rail intent is rejected. Go-live needs IRIS enabled in the Adyen Customer Area (DIAS code + merchant account + stores) |
+| PayU, CCAvenue, BillDesk, PhonePe, PayPal / Braintree, PayPal, Square, Worldpay, Checkout.com, Redsys, PAYCOMET | listed | none | — | **Listed for reference only. EstiasiPOS cannot take payments through them yet** and refuses to store credentials for them. PhonePe ships switched off |
 
 "Implemented" is not "supported": before relying on a gateway in production, run one Test
 payment end to end with your own sandbox account (see *Trying it*).
 
-**Refunds:** Razorpay and Stripe refunds can be sent from EstiasiPOS (below). Cashfree refunds are made in
-Cashfree's dashboard and recorded here as an *Other* refund. Test payments cannot be refunded (no money moved).
+### Known gap: Stripe's payment-link panel
+
+`stripe.adapter.ts` does not set `hostedCheckout: true`. `activeSummary` therefore reports
+`hostedCheckout: false`, and `<OnlinePayment>` — which only renders when that flag is set —
+stays hidden in the POS. The consequence: with Stripe as the active gateway a cashier cannot
+create a Checkout Session from the till, even though the adapter supports it. Cashfree and
+Adyen set the flag and do render. This is a code fix (one line), not a documentation choice;
+until it lands, do not describe Stripe as a working till flow.
+
+**Refunds:** only Stripe and Stripe Terminal can be refunded from EstiasiPOS (see below).
+Cashfree refunds are made in the Cashfree dashboard and recorded here as an *Other* refund;
+Viva refunds are started in the Viva app; an Adyen IRIS payment is refunded in the Adyen
+Customer Area. Test payments cannot be refunded (no money moved).
+
+## The gateway-free bank QR
+
+This is the one payment route that needs no provider, no contract and no credentials: the
+restaurant's IBAN becomes an **EPC069-12** ("QR-Code zur Überweisung") code carrying the exact
+amount due and an RF creditor reference, which every Greek banking app can scan to start an
+instant transfer (DIAS/IRIS where the payer's bank offers it).
+
+* Builder, shared by browser and server: `apps/web/lib/eps-qr.ts` and
+  `apps/backend/src/modules/orders/bank-qr.ts`.
+* Configured with **Bank IBAN** and **Account holder** under Settings → Restaurant.
+* Shown at the till under the **Bank** method, mirrored to the customer display, and printed
+  on an unpaid bill.
+* It books as a plain bank transfer with the RF reference, **not** as IRIS: no provider
+  confirms it, so the cashier's *Complete payment* is what records the money.
+
+Details of the QR payload, including the structured/unstructured remittance lines and the
+optional BIC, are in the header comment of either file.
 
 ## Setup flow
 
@@ -29,8 +71,8 @@ Cashfree's dashboard and recorded here as an *Other* refund. Test payments canno
    of the integrations above for a country not in the catalog).
 3. **Enter credentials** — only the fields that provider needs. *Test* and *Live* credentials
    are stored separately. Secrets are write-only: after saving they show as "Saved" and can only be
-   replaced or deleted. Keys of the wrong mode (a `rzp_live_` key in the Test slot, `sk_live_` for
-   Test…) are rejected.
+   replaced or deleted. Keys of the wrong mode are rejected, e.g. a `sk_live_…` key in the Test
+   slot (Stripe checks the `sk_`/`rk_` prefix and the `_test_`/`_live_` segment).
 4. **Add the webhook** in the provider's dashboard using the URL shown for that mode. Test and
    Live have different URLs.
 5. **Test connection**, then switch **Accept online payments** on. One gateway collects at a time.
@@ -66,9 +108,10 @@ customer's original payment** (switch it off to refund by cash/UPI/store credit 
 
 1. checks the order and the payment can both still take that amount (cap = what the payment has not already
    refunded or reserved; cap = what the order still allows);
-2. **reserves** the amount, then calls the provider **once** (Stripe with an idempotency key; Razorpay has none,
-   so it is never retried automatically);
-3. records the local refund (reports, stock return, VERI*FACTU) **only after the provider accepts it**.
+2. **reserves** the amount, then calls the provider **once**, with an idempotency key derived from
+   the refund reference so a retry returns the same refund instead of a second one;
+3. records the local refund (reports, stock return, and the myDATA or VERI*FACTU entry) **only
+   after the provider accepts it**.
 
 Ambiguous outcomes are never guessed: a timeout, or the provider refunding but the local record failing, is
 shown under **Settings → Payments → Refunds needing review** with what to check. Do not refund again until you
@@ -115,14 +158,31 @@ catalog. No other payment code changes.
 ### Research record (2026-11-05)
 Selection criteria: hosted checkout/payment-link API usable without handling card data; established
 acquirer or aggregator serving merchants in that country per its own docs or regulator; documented
-developer API. The order is not a ranking. Vendor docs were read for Razorpay, Stripe and Cashfree;
-the others were only checked for country availability. Stripe is not listed for India because its
-availability there was limited/invite-only in the sources checked. PhonePe is in the catalog but off
-by default (onboarding requirements not confirmed). Square, Adyen, Worldpay and Checkout.com country
-availability was not re-verified. Sources are stored on each catalog row and shown in the API.
+developer API. The order is not a ranking.
+
+The record is old and only partly describes what the code does today, so read the table above as
+the source of truth. As written, `catalog-data.ts` says vendor docs were read for Stripe and
+Cashfree, and that the adapter-less rows were only checked for country availability. The Viva.com
+and Adyen rows were added later with their own sources (`developer.viva.com`, `docs.adyen.com`),
+and `RESEARCHED_AT` still reads `2026-11-05`, so the date does not cover them. Stripe is not
+listed for India because its availability there was limited/invite-only in the sources checked.
+PhonePe is in the catalog but off by default. Square, Adyen, Worldpay and Checkout.com country
+availability was not re-verified. Razorpay is gone: its row and adapter were removed in
+`af02bd5`. Sources are stored on each catalog row and shown in the API.
 
 ## Trying it
 
-Use each provider's sandbox: Razorpay/Stripe test keys; Cashfree sandbox keys. Create a bill at the
-POS, press *Create payment link* in the checkout panel, pay with the provider's test instrument,
-and watch Settings → Payments → Recent online payments show *Paid* with "Test (no real money)".
+Use each provider's own sandbox:
+
+| Provider | Sandbox / test setup |
+|---|---|
+| Stripe, Stripe Terminal | Stripe test keys; Terminal simulates a reader in Test mode |
+| Cashfree | Cashfree sandbox keys (a payer phone number is required) |
+| Viva.com (both paths) | `demo.vivapayments.com`, POS APIs Credentials, second factor `111111`; IRIS is simulated by a 7.34 EUR sale |
+| Adyen | Adyen test API key and merchant account; IRIS itself still has to be enabled for live |
+
+For the hosted providers, create a bill at the POS, press *Create payment link* in the checkout
+panel, pay with the provider's test instrument, and watch Settings → Payments → Recent online
+payments show *Paid* with "Test (no real money)". For a terminal, start the sale from the same
+panel and complete it on the terminal or the simulated reader. The gateway-free bank QR needs no
+sandbox: set an IBAN and scan the code with a real banking app.

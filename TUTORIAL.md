@@ -1,8 +1,8 @@
 # EstiasiPOS tutorial
 
-Get from zero to your first UPI-paid order in about ten minutes, then set up staff, stock and accounts. Screenshots use fictional demo data.
+Get from zero to your first paid order in about ten minutes, then set up staff, stock and accounts. Screenshots use fictional demo data.
 
-**Contents:** [1. Start](#1-start-the-app) · [2. Sign in & set up](#2-sign-in-and-set-up) · [3. Menu, tables & customers](#3-build-your-menu-tables-and-customers) · [4. Take an order](#4-take-an-order) · [5. Get paid with UPI](#5-get-paid-with-upi) · [6. Kitchen](#6-kitchen-display) · [7. Staff & payroll](#7-staff-attendance-and-payroll) · [8. Inventory](#8-inventory) · [9. Accounting](#9-accounting) · [10. Reports](#10-reports-exports-and-scheduled-emails) · [11. The other screens](#11-the-other-screens) · [12. Connect other systems](#12-connect-other-systems)
+**Contents:** [1. Start](#1-start-the-app) · [2. Sign in & set up](#2-sign-in-and-set-up) · [3. Menu, tables & customers](#3-build-your-menu-tables-and-customers) · [4. Take an order](#4-take-an-order) · [5. Take payment](#5-take-payment) · [6. Kitchen](#6-kitchen-display) · [7. Staff & payroll](#7-staff-attendance-and-payroll) · [8. Inventory](#8-inventory) · [9. Accounting](#9-accounting) · [10. Reports](#10-reports-exports-and-scheduled-emails) · [11. The other screens](#11-the-other-screens) · [12. Connect other systems](#12-connect-other-systems)
 
 ---
 
@@ -50,8 +50,8 @@ You land on the **Dashboard**: today's revenue, orders, occupied tables, kitchen
 
 Then open **Settings** and do these once:
 
-1. **Restaurant**: name, currency (`INR`), timezone, logo, and your **UPI id** (see [section 5](#5-get-paid-with-upi)).
-2. **This branch**: address, phone, GSTIN, **tax regime** (India GST, US Sales Tax, EU VAT or Spain IVA) and whether menu prices include tax.
+1. **Restaurant**: name, currency (`EUR`), timezone, logo, and the banking details for the scan-to-pay QR — **Bank IBAN** and **Account holder** (see [section 5](#5-take-payment)).
+2. **This branch**: address, phone, **tax ID** (the field is labelled per regime — *VAT No.* for EU VAT, *GSTIN* for India GST), **tax regime** (India GST, US Sales Tax, EU VAT or Spain IVA) and whether menu prices include tax.
 3. **Staff** and **Roles**: one account per person, each with only the permissions they need.
 
 ![Settings](docs/screenshots/tutorial/settings.png)
@@ -101,31 +101,53 @@ The till works on a phone too:
 
 ![POS on a phone](docs/screenshots/tutorial/pos-mobile.png)
 
-## 5. Get paid with UPI
+## 5. Take payment
 
-EstiasiPOS builds a standard UPI payment link for the **exact amount due**. There is nothing to type in the customer's app, and no payment-gateway fees.
+At checkout the till offers **Cash**, **Card**, **IRIS**, **Bank**, **UPI** and **Other**. Cash, a card taken on your own terminal, and the bank QR work with no gateway account at all; IRIS, and card or IRIS collected on a provider-connected terminal, need one. Whatever you pick, the fiscal receipt is queued to myDATA the moment the payment is recorded — you do not file it separately.
 
-### Set up
+![Checkout](docs/screenshots/tutorial/pos-checkout.png)
 
-1. Go to **Settings → Restaurant**.
-2. Enter your **UPI id** (for example `yourshop@okbank`) and the **payee name** customers should see.
-3. Save.
+### Cash
 
-### Take a UPI payment
+1. Choose **Cash**, type what the guest handed over. The change due appears as you type.
+2. Press **Complete payment**.
 
-1. At checkout choose **UPI** as the payment method. A QR for the bill amount appears.
-2. The same QR appears full-screen on the **customer display**.
-3. The guest scans it with GPay, PhonePe, Paytm or any UPI app.
-4. Check your UPI app or soundbox for the credit, then press **Complete payment**.
+### Card
 
-<table>
-<tr>
-<td><img src="docs/screenshots/tutorial/pos-checkout-upi.png" alt="UPI QR at checkout"></td>
-<td><img src="docs/screenshots/tutorial/customer-display-upi.png" alt="UPI QR on the customer display"></td>
-</tr>
-</table>
+You can record a card payment taken on any terminal you already have: choose **Card**, press **Complete payment**. The bill closes on the cashier's word, exactly like cash.
 
-When the payment is recorded, the till plays a **payment-received chime** and the customer display shows **Thank you** and plays it too.
+If you want the app to wait for the provider before closing the bill, connect a terminal under **Settings → Payments** (one gateway at a time):
+
+| Route | What the cashier sees |
+| --- | --- |
+| **Viva.com Terminal** (app-to-app) | Sends the amount to the Viva Terminal app on the same Android device; the guest taps or inserts the card there |
+| **Viva.com Cloud Terminal** | Sends the amount from the server to a registered terminal; works from a desktop till too |
+| **Stripe Terminal** | Attaches a physical Stripe reader from the POS browser; the guest pays on the reader |
+
+Setup for all three is in [docs/PAYMENT-GATEWAYS.md](docs/PAYMENT-GATEWAYS.md). In each case the payment is booked only after the provider confirms it server-side; a test payment moves no money and leaves the bill unpaid.
+
+### IRIS
+
+IRIS is the Greek account-to-account instant payment and travels to myDATA as payment type 8. The route to use is a provider:
+
+1. Choose **IRIS**. The same terminal panels appear as for card, preselected on the IRIS rail.
+2. The guest scans the IRIS QR on the terminal and approves it in their banking app.
+3. The bill closes only after the provider confirms the payment server-side, and the AADE transaction id the provider returns rides along onto the fiscal receipt.
+
+Adyen can also send an IRIS payment link instead (see [docs/PAYMENT-GATEWAYS.md](docs/PAYMENT-GATEWAYS.md)).
+
+> Do not use **Complete payment** on IRIS when no terminal is connected and you did not actually receive an IRIS transfer. That button books the entry on the cashier's word alone, so the receipt goes out without the provider signature and AADE transaction id that a card or IRIS receipt on an interconnected terminal is expected to carry.
+
+### Bank QR (no gateway)
+
+This is the cheapest route and needs no contract: the restaurant's IBAN becomes an **EPC069-12 QR** with the exact amount due filled in.
+
+1. Enter your **Bank IBAN** and the **Account holder** customers should see under **Settings → Restaurant** and save.
+2. At checkout choose **Bank**. A QR with the bill amount appears, and the same QR goes full-screen to the customer display.
+3. The guest scans it with any Greek banking app and pays by instant transfer.
+4. Check the credit in your own banking app, then press **Complete payment**.
+
+The QR also prints on an unpaid bill and appears on the guest's bill page. Because the app never reads your bank, the cashier's button is what records the money — that is also why the payment books as a bank transfer with an RF reference, not as IRIS.
 
 <table>
 <tr>
@@ -134,7 +156,18 @@ When the payment is recorded, the till plays a **payment-received chime** and th
 </tr>
 </table>
 
-> The app does not read your bank's confirmation. Pressing **Complete payment** is how a cashier confirms the money arrived, so always check your UPI app or soundbox first. Automatic confirmation needs a payment gateway, which is on the [roadmap](./ROADMAP.md).
+When a payment is recorded the till plays a **payment-received chime** and the customer display shows **Thank you** and plays it too.
+
+### UPI (optional, not maintained)
+
+The UPI method is still in the code: set a **UPI id** and payee under **Settings → Restaurant** and the till shows a `upi://pay` QR for the exact amount, with GPay/PhonePe/Paytm able to scan it. It is kept for an Indian branch; this fork is maintained for Greece and nothing below relies on it.
+
+<table>
+<tr>
+<td><img src="docs/screenshots/tutorial/pos-checkout-upi.png" alt="UPI QR at checkout (optional UPI method)"></td>
+<td><img src="docs/screenshots/tutorial/customer-display-upi.png" alt="UPI QR on the customer display (optional UPI method)"></td>
+</tr>
+</table>
 
 ### The customer display
 
@@ -142,7 +175,7 @@ When the payment is recorded, the till plays a **payment-received chime** and th
 2. **Click or tap once anywhere** on that page. Browsers block sound until the page is touched.
 3. Open it in the **same browser** as the POS, in another window. It follows the till live.
 
-It shows a welcome screen when idle, the running order and total while you ring up, the UPI QR at payment, and a thank-you once paid.
+It shows a welcome screen when idle, the running order and total while you ring up, the scan-to-pay QR (bank or UPI, whichever the cashier picked) and a thank-you once paid.
 
 ![Customer display, idle](docs/screenshots/tutorial/customer-display.png)
 
@@ -197,7 +230,7 @@ Staff **clock in and out** from **Attendance** and can request leave. Managers s
 
 ## 9. Accounting
 
-Open **Accounting**. It has eight tabs.
+Open **Accounting**. It has eleven tabs.
 
 ![Accounting](docs/screenshots/tutorial/accounting.png)
 
@@ -205,11 +238,14 @@ Open **Accounting**. It has eight tabs.
 | --- | --- | --- |
 | **Expenses** | Record spending. Mark "paid from till" to count it in cash close. | ![Expenses](docs/screenshots/tutorial/accounting-expenses.png) |
 | **Cash close** | Count the drawer at night. Shows expected cash and the variance. | ![Cash close](docs/screenshots/tutorial/accounting-cash-close.png) |
+| **Cash movements** | Float top-ups, cash to safe or bank, and owner withdrawals. | — |
+| **Month close** | Locks the month; on a Greek branch with myDATA on, its closing receipt is queued too. | — |
+| **Year close** | Same for the year. Every month in the fiscal window must be closed first. | — |
 | **Profit & loss** | Net sales − expenses − payroll, for any range. | ![Profit and loss](docs/screenshots/tutorial/accounting-profit-loss.png) |
 | **Balance sheet** | A snapshot of cash, inventory, unpaid supplier invoices and gift-card balances. A management view, **not** a statutory filing. | ![Balance sheet](docs/screenshots/tutorial/accounting-balance-sheet.png) |
 | **Budgets** | A monthly budget per expense category, with spending against it. | ![Budgets](docs/screenshots/tutorial/accounting-budgets.png) |
 | **Bank** | Import a bank statement CSV and match it to expenses. | ![Bank](docs/screenshots/tutorial/accounting-bank.png) |
-| **GST** | Tax summary by rate. | ![GST](docs/screenshots/tutorial/accounting-gst.png) |
+| **Tax** | Taxable value and tax per rate for the range. | ![Tax](docs/screenshots/tutorial/accounting-gst.png) |
 | **Branches** | Sales, open orders, low stock and inventory value across locations. | ![Branches](docs/screenshots/tutorial/accounting-branches.png) |
 
 **Bank reconciliation**: download your statement as **CSV** (a date, a description and either one `amount` column, negative for money out, or `debit` and `credit` columns). In **Accounting → Bank**, choose **Import bank statement**. Money-out lines are auto-matched to expenses with the same amount within 5 days. Press **Match** to pick one yourself or **Ignore** for lines you do not track. Importing the same file twice is safe.
@@ -277,7 +313,8 @@ EstiasiPOS has a REST API (`/api/v1`, docs at `/api/docs`), API keys, webhooks a
 | Problem | Fix |
 | --- | --- |
 | Login works, then "Unauthorized" | Using HTTPS? Set `COOKIE_SECURE=true`. Plain HTTP? Keep it `false`. |
-| No UPI QR at checkout | Add a UPI id in **Settings → Restaurant** and save. |
+| No bank QR at checkout | Add your **Bank IBAN** in **Settings → Restaurant** and save. |
+| No UPI QR at checkout | The UPI method is optional; add a **UPI id** in **Settings → Restaurant** if you want it. |
 | Customer display is silent | Tap the display page once so the browser allows sound. |
 | Customer display does not follow the till | Open it in the **same browser profile** as the POS. |
 | "Email is not set up" | Set `SMTP_URL` and `SMTP_FROM`, then restart the backend. |
