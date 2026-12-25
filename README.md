@@ -4,12 +4,14 @@
 
 
 
-**Open-source, self-hosted restaurant POS & management system** — billing
-with **UPI QR payments**, tables, kitchen display (KDS), reservations,
-inventory, **staff attendance & payroll**, accounting, reports, CRM/loyalty
-and multi-branch control. Offline-first, runs on your own server, no
-subscription. Not a retail POS bolted onto a restaurant; purpose-built for
-dine-in, takeaway, delivery and kitchen operations.
+**Open-source, self-hosted restaurant POS & management system for Greece** —
+billing with **AADE myDATA receipts**, **IRIS and SEPA bank QR** and card
+terminals, tables, kitchen display (KDS), reservations, inventory, **staff
+attendance & payroll**, accounting, reports, CRM/loyalty and multi-branch
+control. Offline-first, runs on your own server, no subscription. Not a
+retail POS bolted onto a restaurant; purpose-built for dine-in, takeaway,
+delivery and kitchen operations, with EU VAT/IVA and US sales-tax presets
+for other markets.
 
 [![License: AGPL v3](https://img.shields.io/badge/license-AGPL--3.0-blue.svg)](./LICENSE)
 [![Node](https://img.shields.io/badge/node-%3E%3D22-339933?logo=node.js&logoColor=white)](package.json)
@@ -169,7 +171,7 @@ by phase.
 
 | | Module | Status |
 |---|---|---|
-| 1 | POS & Billing — dine-in/takeaway, bill merge, multi-region tax (India GST, US Sales Tax, EU VAT, Spain IVA), discounts, gift cards, tips, payments, refunds; equal split is display-only and split tender is pending | ✅ core · 🚧 split billing/payment |
+| 1 | POS & Billing — dine-in/takeaway, bill merge, per-branch tax regime (Greek VAT with myDATA-valid rates, EU VAT, Spain IVA, US Sales Tax), discounts, gift cards, tips, cash/card/IRIS/bank-transfer payments, refunds, bill split with per-group payments | ✅ |
 | 2 | Table & Reservation Management — visual floor plan with saved layouts, bulk table tools, booking, waitlist, **QR / NFC table ordering protected by a live table code staff open (a photo of the QR cannot order)**, table transfer, paging buzzers | ✅ |
 | 3 | Kitchen Management (KDS) — display, KOTs, multi-station routing, prep tracking, performance reporting | ✅ |
 | 4 | Menu Management — categories, modifier groups, combos, seasonal menus, availability scheduling | ✅ |
@@ -187,8 +189,8 @@ by phase.
 | 16 | Maintenance — equipment register, service schedules with overdue flags | ✅ |
 | 17 | Documents — SOPs, contracts, recipes, purchase paperwork, with file attachments (PDF, images, Office) | ✅ |
 | 18 | Security — RBAC, audit log, two-factor sign-in with recovery codes, backup/restore, session expiry, PIN login | ✅ |
-| 19 | Integrations — **UPI QR payments with payment-received sound**, customer-facing second screen, direct-USB ESC/POS printing + cash drawer, signed webhooks, SMTP email, REST/Swagger and [API & MCP server](./docs/integrations-api.md) | ✅ · payment-gateway checkout (Razorpay, Stripe, Cashfree — see [docs](./docs/PAYMENT-GATEWAYS.md)) · 🚧 accounting & delivery-platform connectors |
-| 20 | Admin Panel — restaurant/branch settings, per-branch tax regime, UPI payee, roles, permissions | ✅ |
+| 19 | Integrations — **AADE myDATA fiscal receipts via fiskaltrust**, **IRIS payments** (Viva.com app-to-app and cloud terminal, Adyen IRIS link), **provider-independent EPC/SEPA bank QR with payment-received sound**, customer-facing second screen, direct-USB ESC/POS printing + cash drawer, signed webhooks, SMTP email, REST/Swagger and [API & MCP server](./docs/integrations-api.md) | ✅ · Stripe and Stripe Terminal adapters · 🚧 accounting & delivery-platform connectors |
+| 20 | Admin Panel — restaurant/branch settings, per-branch tax regime, myDATA connection (cashbox ID, token, VAT number), IBAN and UPI payee for scan-to-pay, roles, permissions | ✅ |
 
 Already shipped and running against real Docker/Postgres today: auth +
 RBAC, full menu management (incl. combo meals), floor/table view with
@@ -203,12 +205,13 @@ expiry tracking, FIFO waste logging, and automatic ingredient deduction
 on checkout (combo-aware, never blocks a sale on a stock shortfall).
 Also shipped: printable receipts (opens the browser's print dialog, same
 "any printer, or Save as PDF" approach as [`nodedr-pos`](https://github.com/Raktim94/nodedr-pos)),
-a Settings area (restaurant + branch details, per-branch tax regime — India
-GST/US Sales Tax/EU VAT/Spain IVA, tax-inclusive or -exclusive menu
-pricing) and staff account management (create/deactivate staff, assign
-roles) under **Settings** in the sidebar, photo upload on menu items, and
-an English/Spanish/French language switcher on the guest-facing QR
-ordering page and staff sidebar.
+a Settings area (restaurant + branch details, per-branch tax regime —
+Greek VAT with myDATA-valid rates, EU VAT, Spain IVA, US Sales Tax,
+tax-inclusive or -exclusive menu pricing) and staff account management
+(create/deactivate staff, assign roles) under **Settings** in the sidebar,
+photo upload on menu items, and an English/Spanish/French/Greek language
+switcher on the guest-facing QR ordering page and staff sidebar — Greek
+(`el`) is a complete UI language, not a partial translation.
 
 ### What's new (1.31)
 
@@ -218,20 +221,67 @@ ordering page and staff sidebar.
 - **Customer-facing screen with adverts**, **paging buzzers**, a **hardware simulator**, saved **floor layouts**, **stock areas**, **stock take** and **shopping list**, and phones that work **offline** for sales, production, waste, stock receipts and clock in/out.
 - **Collapsible navigation**.
 
+### Fiscalization and Greek-specific modules
+
+This fork exists to make the upstream POS usable in Greece. What is wired in
+and running, module by module:
+
+- **myDATA (AADE) receipts** — `apps/backend/src/modules/mydata/` submits every
+  paid sale through fiskaltrust (CloudCloudbox SaaS, sandbox and production).
+  The fiscal record is written inside the same `Prisma` transaction as
+  `order.update`, so a failed fiscal write rolls the payment back. Submissions
+  are queued as `PENDING` and retried by a five-minute cron; the returned
+  **MARK, UID, QR code and authentication code** print on both receipt paths
+  (ESC/POS and HTML). Refunds are fiscalised as `IsReturn`/`IsRefund`, and a
+  receipt is cancelled with `CancelInvoice`. A branch outside Greece can never
+  create a fiscal record — the country gate refuses to enable myDATA for it.
+  Details: [`apps/backend/src/modules/mydata/README.md`](apps/backend/src/modules/mydata/README.md).
+- **Greek VAT discipline** — only rates myDATA accepts (0/4/6/9/13/17/24) can
+  be fiscalised; the menu, the CSV import and the myDATA charge-item mapping
+  read one shared list (`packages/types/src/tax.ts`), so a rate that would be
+  rejected after a full submit round-trip cannot be stored in the first place.
+- **IRIS / account-to-account payments** — myDATA payment type 8 (`PP=0A` with
+  `Description: "IRIS"`), carried through from the payment intent, the terminal
+  callback and the receipt.
+- **Viva.com terminals** — app-to-app sale on the same Android device, plus the
+  server-side Cloud Terminal REST path that also works from a desktop till.
+  AADE fields returned by the terminal flow into the myDATA chain.
+- **Adyen IRIS payment links** and an **EPC069-12 bank QR** (the restaurant's
+  IBAN encoded so any Greek banking app opens an instant transfer) — the QR
+  path needs no gateway contract at all.
+- **Closing receipts** — daily, monthly and yearly closings (`...2011`/`2012`/`2013`)
+  through fiskaltrust, queued in the same transaction as the lock row, with the
+  day → month → year ordering enforced (a month cannot close before every day
+  of it has, a year not before every month) and the status visible in the
+  cash-closing list.
+- **Cash movements** — float top-ups, cash to safe/bank and owner withdrawals
+  recorded with a signed total and fiscalised in the same transaction.
+
+Country context, GDPR roles and the honest "what is certified vs. not"
+boundary are in [`COMPLIANCE-EU.md`](./COMPLIANCE-EU.md); the Spanish
+VERI*FACTU track is in [`docs/verifactu.md`](./docs/verifactu.md).
+
 ## Why EstiasiPOS
 
-- **UPI-first checkout (India)** — pick UPI and a QR for the exact bill
-  amount appears at the till *and* on the customer-facing screen; a
-  "payment received" chime plays when the sale is closed. No gateway fees,
-  money goes straight to your UPI id. See the [tutorial](./TUTORIAL.md#upi-qr-payments-and-the-customer-display).
+- **Fiscal receipts that hold up in Greece** — every paid sale carries a
+  myDATA MARK, UID, QR code and authentication code on the printed bon, queued
+  in the same transaction as the payment and retried automatically if AADE is
+  unreachable. Cancellations go through `CancelInvoice`.
+- **IRIS and bank-app QR without a gateway contract** — the restaurant's IBAN
+  becomes an EPC/SEPA QR that Greek banking apps scan and pay by DIAS/IRIS
+  instant transfer; the same QR prints on an unpaid bill. Add a Viva.com
+  terminal or an Adyen IRIS link when you want provider-side processing.
 - **Runs without the internet** — one Docker Compose stack on a local
-  server; billing, KDS and printing survive a dead WAN link.
+  server; billing, KDS and printing survive a dead WAN link. Fiscal
+  submissions queue and drain when the link comes back.
 - **Your data, your server** — AGPL-3.0, no per-terminal licence, no
   vendor lock-in. Backup and restore from the app.
 - **Whole-restaurant scope** — POS, kitchen, inventory, payroll, accounting
   and reporting in one app instead of five subscriptions.
-- **India-ready** — GST (inclusive or exclusive), UPI, ₹ formatting, plus
-  US sales tax, EU VAT and Spanish IVA for other markets.
+- **Greek-first, not Greek-only** — the UI ships a complete Greek
+  translation next to English, Spanish and French, EUR formats as
+  `1.234,00 €`, and the tax presets cover EU VAT, Spain IVA and US sales tax
+  for operators outside Greece.
 
 ## How to use EstiasiPOS
 
@@ -240,17 +290,23 @@ first-run walkthrough. It covers sign-up, setup, daily service, and the
 management tools with **56 screenshots of the app**.
 
 1. **Set up your restaurant.** Create the owner account, then enter your
-   restaurant details, branch address, currency, timezone, tax settings, and
-   UPI payee in **Settings**.
+   restaurant details, branch address, currency, timezone and tax settings in
+   **Settings**. Two more things are worth doing before the first service: add
+   the **myDATA connection** (cashbox ID, access token and VAT number from
+   fiskaltrust) under *Settings → myDATA*, and the **IBAN** so bills can show a
+   scan-to-pay QR.
 2. **Add the menu and floor.** Create categories, dishes, options and combos;
    add floors and tables. Add ingredients and recipes if you want stock usage
    and food cost tracked automatically.
 3. **Take an order.** In **Point of Sale**, choose dine-in, takeaway, or
    delivery, add dishes and modifiers, then send the order to the kitchen.
 4. **Prepare and collect payment.** The **Kitchen Display** updates live.
-   At checkout, take cash, card, or UPI; for UPI, the app shows a QR code for
-   the exact amount. Confirm the payment in your UPI app before completing the
-   sale.
+   At checkout, take cash, card, IRIS or a plain bank transfer; for IRIS or
+   bank transfer the app shows a QR for the exact amount at the till *and* on
+   the customer-facing screen. Confirm the money arrived (bank app, terminal,
+   or the provider's status in *Settings → Payments*) before completing the
+   sale — pressing the button is what records the payment. The fiscal receipt
+   is queued to myDATA at that moment.
 5. **Run the shift.** Use **Tables**, **Reservations**, **Customers**,
    **Inventory**, **Team**, and **Reports** to manage the floor, regulars,
    stock, staff, and daily close.
@@ -289,10 +345,26 @@ management tools with **56 screenshots of the app**.
 Yes — EstiasiPOS is AGPL-3.0 and installs with `docker compose up`, or as
 a one-click app on CasaOS / ZimaOS.
 
-**Does it support UPI payments and GST billing?**
-Yes. Add your UPI id under *Settings → Restaurant*; checkout then shows a
-scannable QR for the exact amount. GST is configured per branch, inclusive
-or exclusive.
+**Does it produce legal receipts in Greece?**
+It submits every paid sale to AADE myDATA through fiskaltrust and prints the
+MARK, UID, QR code and authentication code on the bon; refunds and
+cancellations are fiscalised too. It generates receipts in the required shape
+— it does not certify fiscal compliance for your specific registration, so
+the go-live check with your λογιστής stays yours. See
+[`COMPLIANCE-EU.md`](./COMPLIANCE-EU.md).
+
+**Does it support UPI and GST as well?**
+The UPI payment method, the UPI deep-link QR and the India GST tax preset are
+still in the code — an Indian branch can be configured. They are not what
+this fork is maintained for: fiscalization here means myDATA, and the copy,
+docs and screenshots describe the Greek setup.
+
+**Can it take card and IRIS payments without a terminal?**
+Yes. The EPC/SEPA bank QR needs nothing but the restaurant's IBAN — the guest
+scans it with any Greek banking app and pays by instant transfer. For card
+and provider-side IRIS, Viva.com terminals (app-to-app and Cloud Terminal),
+Adyen IRIS payment links and Stripe are wired in; see
+[`docs/PAYMENT-GATEWAYS.md`](./docs/PAYMENT-GATEWAYS.md).
 
 **Does it work offline?**
 Order-taking, billing, the kitchen display and printing run entirely on
@@ -306,11 +378,14 @@ deductions, and a tip pool split by hours worked.
 Yes — every report exports to Excel, PDF or CSV, and can be emailed on a
 daily, weekly or monthly schedule through your own SMTP server.
 
-**What is not built yet?** Gateways beyond Razorpay, Stripe and Cashfree
-(Cashfree refunds are made in the Cashfree dashboard; Razorpay and Stripe
-refunds are sent from EstiasiPOS), direct accounting-software and
-delivery-platform connectors, weighing-scale and label printers, and a SQLite
-edition. Linux (`.deb`), Android and Windows (MSIX) installers exist; see
+**What is not built yet?** Closing receipts are queued by the explicit
+*Close day* / *Close month* / *Close year* actions (only the daily closing has
+an automatic backstop), so the month and year ends stay a deliberate step.
+Direct accounting-software and delivery-platform connectors, weighing-scale
+and label printers, and a SQLite edition are still open. Gateway-side refunds
+are only available where the provider exposes an API (Cashfree refunds are
+made in the Cashfree dashboard; Adyen IRIS links have no refund path yet).
+Linux (`.deb`), Android and Windows (MSIX) installers exist; see
 [Install](#install-estiasipos). The
 [roadmap](./ROADMAP.md) is explicit about what is done and what is not.
 
@@ -499,6 +574,7 @@ docs/           Screenshots and supplementary docs
 | [`windows/msix/README.md`](./windows/msix/README.md) | Windows MSIX desktop client — what it is/isn't, build/validate instructions, capabilities, what's CI-verified vs. not tested on real hardware |
 | [`ACCESSIBILITY.md`](./ACCESSIBILITY.md) | WCAG 2.1 AA target, what's implemented, testing methodology, known gaps |
 | [`COMPLIANCE-EU.md`](./COMPLIANCE-EU.md) | EU-side compliance: GDPR roles and core articles, data-subject rights, DE/GR/ES fiscalization (KassenSichV/TSE, myDATA/AADE, VeriFactu), VAT invoicing |
+| [`apps/backend/src/modules/mydata/README.md`](apps/backend/src/modules/mydata/README.md) | myDATA module: checkout transaction, PENDING queue and retry cron, closing receipts, receipt signature items, REST endpoints, remaining deployment steps |
 | [`docs/verifactu.md`](./docs/verifactu.md) | Spain VERI*FACTU: chained invoice records, QR on the 80 mm receipt and AEAT reporting. Implemented, not certified; what is and is not verified |
 | [`docs/IMPORT.md`](./docs/IMPORT.md) | Bulk-import the menu and ingredients from CSV: columns, matching rules, example files |
 | [`SECURITY-AUDIT-REPORT.md`](./SECURITY-AUDIT-REPORT.md) | Full Critical/High/Medium/Low security audit findings + fixes, and Windows/MSIX Store-readiness status (what's verified vs. not tested) |
@@ -509,13 +585,15 @@ docs/           Screenshots and supplementary docs
 ## Development notes
 
 - **Server-authoritative pricing** — menu prices are tax-inclusive by
-  default (India GST/EU VAT/Spain IVA); GST/VAT is backed out, never added
-  on top. A branch set to `taxMode: EXCLUSIVE` (the US Sales Tax preset)
-  grosses the price up to an inclusive figure at the one conversion point
-  in `toEffectiveInclusiveUnitPrice` — everything downstream (stored line
-  totals, receipts, refunds) still works off an inclusive amount exactly
-  as before. See `apps/backend/src/modules/orders/pricing.ts` and
-  `packages/types/src/tax.ts` for the regime presets.
+  default (Greek/EU VAT, Spain IVA); VAT is backed out of the menu price,
+  never added on top. A branch set to `taxMode: EXCLUSIVE` (the US Sales Tax
+  preset) grosses the price up to an inclusive figure at the one conversion
+  point in `toEffectiveInclusiveUnitPrice` — everything downstream (stored
+  line totals, receipts, refunds) still works off an inclusive amount exactly
+  as before. In Greece the rate must come from `GREEK_VAT_RATES` in
+  `packages/types/src/tax.ts`: myDATA rejects anything else only after a full
+  submit round-trip. See `apps/backend/src/modules/orders/pricing.ts` for the
+  regime presets.
 - **Money balances are `set`, never `increment`** — any running balance
   (loyalty points, gift card balance, wallet credit) is updated via a
   rounded read-modify-write `set`; DB-side `increment` drifts on Float
@@ -580,7 +658,8 @@ Maintainer: YOUR NAME · christinidisadm@gmail.com
 ---
 
 <sub>Keywords: restaurant POS, open source restaurant management software,
-self-hosted POS, UPI QR payment POS, GST billing software for restaurants,
+self-hosted POS, Greek restaurant POS, myDATA AADE fiscal receipts, IRIS
+payments, SEPA EPC QR, fiskaltrust, Greek VAT billing software,
 kitchen display system, KDS, restaurant inventory management, restaurant
 payroll and attendance, café POS, cloud kitchen software, QR table ordering,
 offline-first POS, NestJS, Next.js, PostgreSQL, Prisma, CasaOS, ZimaOS.</sub>

@@ -14,8 +14,8 @@ is listed except the eight pull-request merge commits (`b4739b9`, `0eccd25`,
 is described under the commits they merge.
 
 **Fork point:** `a33b8a8` — "Merge pull request #68 from Raktim94/release/1.42.0",
-2026-11-22. Everything after it is this fork's work: **186 commits** touching
-**905 files** (+41 126 / −6 790 lines), 2026-11-22 through 2026-12-21.
+2026-11-22. Everything after it is this fork's work: **202 commits** touching
+**909 files** (+44 042 / −6 843 lines), 2026-11-22 through 2026-12-25.
 
 Upstream also keeps release notes, but only per version and only in
 `docs/CHANGELOG-1.<minor>.<patch>.md`. Those files describe the upstream
@@ -315,6 +315,26 @@ product contains, this file says which files the fork modified and when.
   installer URL and EstiasiPOS hero/install graphics; install and support URLs
   repointed from upstream to `chrisadm-code`.
 
+### 2026-12-25
+
+**README: Greek myDATA and module scope replace the upstream India copy**
+
+- `README.md` — the last India-facing copy is gone: the intro now leads with
+  AADE myDATA receipts, IRIS/SEPA bank QR and card terminals; the feature table
+  (modules 1, 19, 20) lists the real tax regimes (Greek VAT with myDATA-valid
+  rates, EU VAT, Spain IVA, US Sales Tax), the myDATA connection fields, the
+  bank QR, Viva.com/Adyen IRIS and bill split instead of the pending note;
+  "Why EstiasiPOS" trades "UPI-first checkout (India)"/"India-ready" for
+  fiscal receipts, gateway-free IRIS/bank QR, offline fiscal queueing and the
+  complete Greek UI. New section *Fiscalization and Greek-specific modules*
+  documents myDATA, the VAT-rate discipline, myDATA payment type 8, the two
+  Viva paths, Adyen IRIS links, EPC069-12 bank QR, closings and cash
+  movements, with pointers to `apps/backend/src/modules/mydata/README.md` and
+  `COMPLIANCE-EU.md`. The FAQ answers the Greece receipt question, keeps
+  UPI/GST as a still-present-but-not-maintained path, and drops the Razorpay
+  claim (adapter removed in `af02bd5`). The language switcher is documented as
+  en/es/fr/**el**. Keywords and the document table follow.
+
 ---
 
 ## Unchanged from upstream
@@ -353,10 +373,12 @@ product contains, this file says which files the fork modified and when.
   (India)", "India-ready — GST, UPI, ₹ formatting") and in the feature table,
   although `COMPLIANCE-INDIA-RETIRED.md` was removed and `COMPLIANCE-EU.md`
   replaced it. README still describes the upstream feature set.
-- **Monthly and yearly closing receipts are defined but not queued**: the
-  service holds cases `...2012` / `...2013`, and `docs/CHANGELOG-1.44.0.md`
-  states a month may only be closed after its days and a year after its
-  months.
-- **`docs/PAYMENT-GATEWAYS.md` and the README feature table still list
-  Razorpay** as an available gateway, but `apps/backend/src/payment-gateways/adapters/razorpay.adapter.ts`
-  was removed in `af02bd5`.
+- **Monthly and yearly closing receipts are queued only by the explicit close
+  action.** `recordMonthlyClosing`/`recordYearlyClosing` (`...2012`/`...2013`)
+  run inside `closeMonth`/`closeYear` in the same transaction as the lock row,
+  and the day → month → year order is enforced in code. What is missing is a
+  scheduled backstop: only the daily closing has one.
+- **`docs/PAYMENT-GATEWAYS.md` still lists Razorpay** as an available gateway
+  (the README no longer does), but
+  `apps/backend/src/payment-gateways/adapters/razorpay.adapter.ts` was removed
+  in `af02bd5`.
