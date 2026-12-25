@@ -335,6 +335,26 @@ product contains, this file says which files the fork modified and when.
   claim (adapter removed in `af02bd5`). The language switcher is documented as
   en/es/fr/**el**. Keywords and the document table follow.
 
+**Release versioning aligned at 2.0.0, and the Windows installer fixed**
+
+- `c76bac6` — every artifact now carries one version. `package.json` and its
+  lockfile, `apps/web`, `apps/backend`, `packages/types` and `mobile` were the
+  upstream 0.1.0/0.0.1/1.42.0 values; they say 2.0.0. Android `versionCode
+  200000`/`versionName 2.0.0`, iOS `MARKETING_VERSION` (was 1.19.2),
+  `windows/msix/AppxManifest.xml` `2.0.16.0`, and the CasaOS manifest pins
+  `estiasipos-{backend,web}:2.0.0` with matching `x-casaos.version`,
+  `update_at` and release notes. The fork's first tag is `v2.0.0`; upstream is
+  at 1.58.3, so a fork-major cannot collide with an upstream release.
+- `windows/msix/Install-EstiasiPOS.ps1` — the post-install lookup used
+  `Get-AppxPackage -Name '*EstiasiPOS*'`, but `-Name` matches the package
+  **identity** name (`NodedrInfotech.OrderRestro`), never the display name. The
+  `66833b2` rename swapped the wildcard from `*OrderRestro*` to `*EstiasiPOS*`
+  while the identity stayed `NodedrOrderRestro`, so the installer reported "the
+  app is not registered" after a successful `Add-AppxPackage` — the one-click
+  step of `windows-msix.yml` failed on every run since 2026-12-05. The script
+  now reads the identity name out of the `.msix` it is about to install and
+  looks the package up by that.
+
 ---
 
 ## Unchanged from upstream

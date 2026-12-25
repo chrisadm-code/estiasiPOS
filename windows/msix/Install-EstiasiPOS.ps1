@@ -106,8 +106,25 @@ try {
     Write-Host 'Installing EstiasiPOS (an existing install is updated, your data is kept)...'
     Add-AppxPackage -Path $Msix -ForceApplicationShutdown
 
-    $pkg = Get-AppxPackage -Name '*EstiasiPOS*' | Select-Object -First 1
-    if (-not $pkg) { throw 'The install finished but the app is not registered. Restart the PC and run this installer again.' }
+    # Look the package up by its real identity Name, read from the .msix itself.
+    # Get-AppxPackage -Name matches the package identity Name, never the
+    # DisplayName: the identity is NodedrInfotech.OrderRestro while only the
+    # display name is "EstiasiPOS", so the former '*EstiasiPOS*' wildcard
+    # matched nothing and this script failed after an install that had worked.
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    $zip = [System.IO.Compression.ZipFile]::OpenRead($Msix)
+    try {
+        $entry = $zip.GetEntry('AppxManifest.xml')
+        if (-not $entry) { throw 'AppxManifest.xml is missing from the package.' }
+        $reader = New-Object System.IO.StreamReader($entry.Open())
+        try { [xml]$pkgManifest = $reader.ReadToEnd() } finally { $reader.Dispose() }
+    }
+    finally { $zip.Dispose() }
+    $identityName = $pkgManifest.Package.Identity.Name
+    if ([string]::IsNullOrWhiteSpace($identityName)) { throw 'The package manifest has no identity Name.' }
+
+    $pkg = Get-AppxPackage -Name $identityName
+    if (-not $pkg) { throw "The install finished but $identityName is not registered for this user. Restart the PC and run this installer again." }
     Write-Host "Installed: $($pkg.PackageFullName)" -ForegroundColor Green
 
     if (-not $NoLaunch) {
