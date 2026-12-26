@@ -18,8 +18,13 @@ import { useRecordSupplierPayment, type SupplierInvoice } from "@/hooks/use-inve
 import { ApiError } from "@/lib/api";
 import { formatCurrency } from "@/lib/format";
 import { useI18n } from "@/lib/i18n/context";
+import { useDisplaySettings } from "@/hooks/use-settings";
 
 const METHODS = ["CASH", "CARD", "UPI", "BANK_TRANSFER", "WALLET", "OTHER"] as const;
+// UPI deep links are an Indian rail (NPCI); hide them for other branch
+// countries (supplier payments in Greece go by card/bank transfer).
+const METHODS_BY_COUNTRY = (country: string | undefined): readonly (typeof METHODS)[number][] =>
+  country?.toUpperCase() === "IN" ? METHODS : METHODS.filter((m) => m !== "UPI");
 
 export function RecordPaymentDialog({
   branchId,
@@ -29,6 +34,7 @@ export function RecordPaymentDialog({
   invoice: SupplierInvoice;
 }) {
   const { t } = useI18n();
+  const { data: settings } = useDisplaySettings(branchId);
   const [open, setOpen] = useState(false);
   const remaining = Number(invoice.totalAmount) - Number(invoice.amountPaid);
   const [amount, setAmount] = useState(() => String(remaining));
@@ -86,7 +92,7 @@ export function RecordPaymentDialog({
 
           <div className="flex flex-col gap-2">
             <Label>{t("inv.c.method")}</Label>
-            <PaymentMethodButtons methods={METHODS} value={method} onChange={setMethod} label={t("inv.c.paymentMethod")} />
+            <PaymentMethodButtons methods={METHODS_BY_COUNTRY(settings?.branch.country)} value={method} onChange={setMethod} label={t("inv.c.paymentMethod")} />
           </div>
 
           <div className="flex flex-col gap-2">

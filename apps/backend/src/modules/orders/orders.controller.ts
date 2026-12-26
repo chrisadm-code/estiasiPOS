@@ -166,9 +166,13 @@ function toEscposOrder(
 }
 
 // "Scan to pay" UPI QR for a bill that is not settled yet, when the
-// restaurant has a UPI id (Settings). Null otherwise.
+// restaurant has a UPI id (Settings). UPI deep links are an Indian rail
+// (NPCI): only branches in India offer it — Greece uses IRIS / bank QR.
+// Null otherwise.
 function upiFor(order: ReceiptData, overrides: BillOverrides) {
-  const r = order.branch.restaurant;
+  const b = order.branch;
+  const r = b.restaurant;
+  if (b.country.toUpperCase() !== 'IN') return null;
   return upiForBill({
     vpa: r.upiVpa,
     payeeName: r.upiPayeeName ?? r.name,

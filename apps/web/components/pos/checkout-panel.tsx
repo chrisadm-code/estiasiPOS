@@ -51,6 +51,10 @@ import { useI18n } from "@/lib/i18n/context";
 // account-to-account rail next to card payment (A.1147/2025). It is reported
 // to myDATA as payment type 8.
 const METHODS: PaymentMethodDto[] = ["CASH", "CARD", "IRIS", "UPI", "BANK_TRANSFER", "OTHER"];
+// UPI deep links are an Indian rail (NPCI); hide the button for every other
+// branch country (Greece uses IRIS / bank QR instead).
+const METHODS_BY_COUNTRY = (country: string | undefined): readonly PaymentMethodDto[] =>
+  country?.toUpperCase() === "IN" ? METHODS : METHODS.filter((m) => m !== "UPI");
 
 const KITCHEN_LABEL: Record<string, string> = {
   NEW: "pos.kitchen.new",
@@ -241,8 +245,11 @@ export function CheckoutPanel({
 
   // What the QR asks the guest to pay: the amount being recorded now.
   const upiAmount = plan.valid ? plan.applied : remainingDue;
-  const upiVpa = settings?.restaurant.upiVpa;
-  const upiName = settings?.restaurant.upiPayeeName || settings?.restaurant.name;
+  const isIndianBranch = settings?.branch.country?.toUpperCase() === "IN";
+  const upiVpa = isIndianBranch ? settings?.restaurant.upiVpa : undefined;
+  const upiName = isIndianBranch
+    ? settings?.restaurant.upiPayeeName || settings?.restaurant.name
+    : undefined;
   const upiUri =
     method !== "UPI" || !upiVpa || !(upiAmount > 0)
       ? null
@@ -745,7 +752,7 @@ export function CheckoutPanel({
           {remainingDue > 0 && (
             <div className="flex flex-col gap-2">
               <Label>{t("pos.paymentMethod")}</Label>
-              <PaymentMethodButtons methods={METHODS} value={method} onChange={setMethod} />
+              <PaymentMethodButtons methods={METHODS_BY_COUNTRY(isIndianBranch ? "IN" : undefined)} value={method} onChange={setMethod} />
             </div>
           )}
 

@@ -24,8 +24,13 @@ import { useGatewayRefund, useOrderGatewayPayments } from "@/hooks/use-payment-g
 import { fromMinorUnits } from "@/lib/money-units";
 import { api, ApiError } from "@/lib/api";
 import { useI18n } from "@/lib/i18n/context";
+import { useDisplaySettings } from "@/hooks/use-settings";
 
 const METHODS: PaymentMethodDto[] = ["CASH", "CARD", "IRIS", "UPI", "OTHER", "STORE_CREDIT"];
+// UPI deep links are an Indian rail (NPCI); hide them for other branch
+// countries (Greece refunds IRIS/card instead).
+const METHODS_BY_COUNTRY = (all: readonly PaymentMethodDto[], country: string | undefined): readonly PaymentMethodDto[] =>
+  country?.toUpperCase() === "IN" ? all : all.filter((m) => m !== "UPI");
 
 export function RefundDialog({
   branchId,
@@ -39,6 +44,7 @@ export function RefundDialog({
   maxAmount: number;
 }) {
   const { t } = useI18n();
+  const { data: settings } = useDisplaySettings(branchId);
   const [open, setOpen] = useState(false);
   const [rawAmount, setRawAmount] = useState(String(maxAmount));
   const [method, setMethod] = useState<PaymentMethodDto>("CASH");
@@ -204,7 +210,7 @@ export function RefundDialog({
           {!useGateway && (
             <div className="flex flex-col gap-2">
               <Label>{t("orders.refund.method")}</Label>
-              <PaymentMethodButtons methods={METHODS} value={method} onChange={setMethod} label={t("orders.refund.method")} />
+              <PaymentMethodButtons methods={METHODS_BY_COUNTRY(METHODS, settings?.branch.country)} value={method} onChange={setMethod} label={t("orders.refund.method")} />
             </div>
           )}
           <div className="flex flex-col gap-2">

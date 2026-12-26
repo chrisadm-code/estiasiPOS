@@ -568,6 +568,9 @@ function GeneralSettingsForm({
             </label>
           </div>
 
+          {/* UPI deep links are an Indian rail (NPCI): only Indian branches
+              configure a UPI id. Greece pays by IRIS / bank QR instead. */}
+          {country.toUpperCase() === "IN" && (
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="flex flex-col gap-2">
               <Label htmlFor="r-upi">{t("set.upiId")}</Label>
@@ -591,6 +594,7 @@ function GeneralSettingsForm({
               />
             </div>
           </div>
+          )}
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="flex flex-col gap-2">
