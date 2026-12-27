@@ -155,6 +155,22 @@ export const BUILTIN_CATALOG: CatalogSeed[] = [
     sources: [S.vivaAppToApp, S.vivaFiscal, S.vivaDemoSetup],
   },
   {
+    key: 'nexi',
+    name: 'Nexi XPay (IRIS)',
+    countries: ['GR'],
+    integration: 'Nexi XPay Hosted Payment Page, auf IRIS beschränkt',
+    docsUrl:
+      'https://developer.nexigroup.com/xpaygreece/en-EU/docs/iris-payments/',
+    adapter: 'nexi',
+    notes:
+      'IRIS ist bei Nexi fuer alle griechischen XPay-Merchants automatisch aktiv (kein separates Onboarding wie bei Karten-Circuits). Die HPP wird mit paymentService=IRIS erzeugt, damit die Seite nur IRIS anbietet; das tatsaechliche Instrument bestaetigt GET /orders/{orderId} ueber paymentCircuit=IRIS. IRIS ist reine Implicit-Capture (keine Pre-Auth). Nexi signiert Notifications nicht — sie gelten nur als Ausloeser, gebucht wird ausschliesslich nach dem serverseitigen Statusabruf mit dem API-Key. Test: oeffentlicher IRIS-Test-Key von Nexi, Simulator test-iris.dias.com.gr. Keine AADE-Signaturfelder (anders als Viva-Terminals).',
+    sources: [
+      'https://developer.nexigroup.com/xpaygreece/en-EU/docs/iris-payments/',
+      'https://developer.nexigroup.com/xpaygreece/en-EU/api/',
+      'https://developer.nexigroup.com/xpaygreece/en-EU/docs/test-environment/',
+    ],
+  },
+  {
     key: 'viva-cloud-terminal',
     name: 'Viva.com Cloud Terminal (Griechenland)',
     countries: ['GR'],

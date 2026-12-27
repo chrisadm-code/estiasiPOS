@@ -5,6 +5,7 @@ import { stripeTerminalAdapter } from './stripe-terminal.adapter';
 import { vivaAdapter } from './viva.adapter';
 import { vivaCloudTerminalAdapter } from './viva-cloud-terminal.adapter';
 import { adyenAdapter } from './adyen.adapter';
+import { nexiAdapter } from './nexi.adapter';
 
 // Add an adapter here and name it in catalog-data.ts. Nothing else changes.
 const ADAPTERS: PaymentGatewayAdapter[] = [
@@ -14,6 +15,7 @@ const ADAPTERS: PaymentGatewayAdapter[] = [
   vivaAdapter,
   vivaCloudTerminalAdapter,
   adyenAdapter,
+  nexiAdapter,
 ];
 const BY_KEY = new Map(ADAPTERS.map((a) => [a.key, a]));
 
