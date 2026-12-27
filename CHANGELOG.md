@@ -355,6 +355,59 @@ product contains, this file says which files the fork modified and when.
   now reads the identity name out of the `.msix` it is about to install and
   looks the package up by that.
 
+### 2026-12-27
+
+**Release 2.1.0: verified one-click updates, and a release procedure**
+
+- `10affb9` — `updater/server.js`, `updater/Dockerfile`,
+  `updater/update-signing.pub`, `updater/signature.test.mjs`,
+  `updater/testdata/`, `.github/workflows/docker-publish.yml` — the sidecar no
+  longer installs `repo:X.Y.Z`, a mutable tag whose content the registry alone
+  decided. The CI `sign` job collects the index digest of backend, web and
+  updater, writes `digests.json`, signs it with cosign v2 (detached `.sig`,
+  `--tlog-upload=false`), verifies the signature against the checked-in public
+  key before uploading, and attaches both files to the GitHub release. The
+  sidecar fetches them, verifies with `node:crypto` against the key baked into
+  the image, refuses a list whose version differs from the requested one, and
+  pulls `repo@sha256:<index-digest>`. Closes retagging, a stolen GHCR token,
+  tag drift and replay of an old signed list.
+- Two gaps fixed in the same commit, both of which would have made the above
+  ineffective or dangerous. `updater/**` was missing from the publish
+  workflow's path filter, so a change to the sidecar would never have produced
+  a new image — every install would have kept the old one while the fix sat in
+  the tree. And the downgrade guard compared against `from`, which after the
+  first digest-pinned update is a digest; `olderThan` returns false for that,
+  so the guard was silently dead exactly where it matters. The running version
+  is now read from the `APP_VERSION` the image bakes in.
+- New refusals: `UPDATER_ALLOW_UNPINNED` blocks converting a `:dev` / `:edge` /
+  `:latest` container into a release; a container already on the target reports
+  `done` instead of doing a no-op replace.
+- `d5d48d1` — `apps/backend/src/system/update.service.ts`, `update.service.spec.ts`,
+  `apps/web/hooks/use-updates.ts`, `settings/updates/page.tsx`, i18n en+el —
+  `APP_VERSION=edge` was parsed with `parseInt("edge")` -> `NaN` -> `0.0.0`, so
+  every release tag looked newer and the page offered a downgrade to `v2.0.0`
+  on a build that was ahead of it. Only `dev` was special-cased. Anything that
+  is not `x.y.z` is now not comparable: `updateAvailable` stays false, the API
+  says so (`notComparable`), and the page shows "Not a release build" instead
+  of lying with "Up to date". The guard sits in `isNewer()` as well, not only
+  at the call site.
+- `01ee9a1`, `7f4cfc5` — `RELEASING.md` (QMS-22) and `docs/update-signing.md`
+  (QMS-23), both registered in `docs/register/qms-dokumente.csv`. The release
+  procedure had no written form anywhere in the tree, and "why is everything
+  `:edge`?" had no answer: a version exists only because someone pushed a
+  `vX.Y.Z` tag. Both documents record what the procedure does *not* cover —
+  the in-app updater cannot work on k3s (it talks to `/var/run/docker.sock`,
+  a k3s node runs containerd), and repo write access remains the trust anchor
+  for a signed release.
+- Version files aligned at 2.1.0: root/backend/web/types/mobile
+  `package.json` and their lockfiles, Android `versionCode 210000` /
+  `versionName 2.1.0`, iOS `MARKETING_VERSION`, MSIX `2.1.16.0`, and the CasaOS
+  manifest's image pins, `version`, `update_at` and release notes.
+- Not in this release: the three moving-tag pins named in `RELEASING.md` §8
+  (k3s namespace `pos-grc` on `:edge` with `imagePullPolicy: Always`, the
+  CasaOS updater on `:edge` next to backend/web on `2.1.0`, and the repo
+  compose defaulting to `:dev`) are recorded, not changed.
+
 ---
 
 ## Unchanged from upstream
