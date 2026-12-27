@@ -33,6 +33,11 @@ on:
       - "apps/backend/**"
       - "apps/web/**"
       - "packages/types/**"
+      # The updater image is built from this workflow, so a change to it must
+      # publish too. Without this line a fix to the sidecar (e.g. the signed
+      # digest pull) would sit in the tree while every install kept the old
+      # image, because no other filter matches updater/**.
+      - "updater/**"
       - "pnpm-lock.yaml"
       - "pnpm-workspace.yaml"
       - "package.json"
@@ -221,3 +226,116 @@ jobs:
           IMAGE: ${{ env.REGISTRY }}/${{ needs.version.outputs.owner }}/${{ matrix.image }}
           VERSION: ${{ needs.version.outputs.version }}
         run: docker buildx imagetools inspect "$IMAGE:$VERSION"
+
+  # M-23: publish the digests the updater will hold it to, signed. Without this
+  # the sidecar has to trust whatever the registry resolves a tag to; with it a
+  # retagged or swapped image fails the signature or the digest check.
+  sign:
+    needs: [version, merge]
+    # A release asset needs a release; :edge has none and is never installed by
+    # the updater (it refuses unpinned tags), so there is nothing to sign there.
+    if: needs.version.outputs.version != 'edge'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      packages: read
+    steps:
+      # The verification step below reads updater/update-signing.pub from the
+      # tree, so the checkout is required (the other jobs do not need one).
+      - uses: actions/checkout@v5
+      # cosign v2 is pinned on purpose: v3 forces the bundle format and rejects
+      # --output-signature/--tlog-upload, and a detached .sig is what the updater
+      # verifies with node:crypto (see docs/update-signing.md).
+      - uses: sigstore/cosign-installer@v3
+        with:
+          cosign-release: v2.4.1
+      - name: Log in to GHCR
+        uses: docker/login-action@v4
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Collect the index digest of each image
+        env:
+          OWNER: ${{ needs.version.outputs.owner }}
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          set -eu
+          # One line per image, then let python build the JSON: assembling it with
+          # shell separators produced a literal ",\n" under dash and a broken file.
+          : > /tmp/digests.txt
+          for image in estiasipos-backend estiasipos-web estiasipos-updater; do
+            ref="$REGISTRY/$OWNER/$image"
+            # {{.Manifest.Digest}} is not a buildx template (0.13 falls back to the
+            # default output silently), so read the digest out of the manifest
+            # JSON. It must be the *index* digest, not a platform one.
+            digest="$(docker buildx imagetools inspect "$ref:$VERSION" --format '{{json .Manifest}}' \
+              | python3 -c 'import json,sys; print(json.load(sys.stdin)["digest"])')"
+            case "$digest" in
+              sha256:*) ;;
+              *) echo "no index digest for $ref:$VERSION (got '$digest')" >&2; exit 1 ;;
+            esac
+            printf '%s %s\n' "$image" "$digest" >> /tmp/digests.txt
+          done
+          mkdir -p out
+          VERSION="$VERSION" python3 - <<'PY'
+          import json, os
+          images = {}
+          with open('/tmp/digests.txt') as fh:
+              for line in fh:
+                  line = line.strip()
+                  if not line:
+                      continue
+                  name, digest = line.split()
+                  images[name] = digest
+          expected = {'estiasipos-backend', 'estiasipos-web', 'estiasipos-updater'}
+          missing = expected - set(images)
+          assert not missing, f'missing images: {sorted(missing)}'
+          for name, digest in images.items():
+              assert digest.startswith('sha256:') and len(digest) == 71, (name, digest)
+          doc = {'version': os.environ['VERSION'], 'images': images}
+          with open('out/digests.json', 'w') as fh:
+              json.dump(doc, fh, indent=2)
+              fh.write('\n')
+          print(json.dumps(doc, indent=2))
+          PY
+
+      - name: Sign the digest list
+        env:
+          COSIGN_PASSWORD: ${{ secrets.UPDATE_SIGNING_KEY_PASSWORD }}
+          COSIGN_YES: 'true'
+        run: |
+          set -eu
+          if [ -z "${{ secrets.UPDATE_SIGNING_KEY }}" ]; then
+            echo "UPDATE_SIGNING_KEY is not set; refusing to publish an unsigned release" >&2
+            exit 1
+          fi
+          printf '%s' "${{ secrets.UPDATE_SIGNING_KEY }}" > /tmp/cosign.key
+          chmod 600 /tmp/cosign.key
+          # v2 is pinned: v3 forces the bundle format, and a detached .sig is
+          # what the updater verifies with node:crypto.
+          cosign sign-blob --key /tmp/cosign.key \
+            --output-signature out/digests.json.sig \
+            --tlog-upload=false \
+            out/digests.json
+          rm -f /tmp/cosign.key
+          # Prove the signature verifies against the public key that ships in the
+          # updater image, before it is uploaded. Use the key from the repo, not a
+          # freshly derived one, so a wrong secret fails here and not on a box.
+          cosign verify-blob --key updater/update-signing.pub \
+            --signature out/digests.json.sig \
+            --insecure-ignore-tlog=true \
+            out/digests.json
+      - name: Attach to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          set -eu
+          TAG="v$VERSION"
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            gh release create "$TAG" --target "$GITHUB_SHA" --title "EstiasiPOS $VERSION" \
+              --notes "Container images for $VERSION. digests.json is the signed list of image digests the in-app updater verifies."
+          fi
+          gh release upload "$TAG" out/digests.json out/digests.json.sig --clobber
