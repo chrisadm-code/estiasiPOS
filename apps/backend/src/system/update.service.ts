@@ -10,6 +10,10 @@ export interface VersionInfo {
   currentVersion: string;
   latestVersion: string | null;
   updateAvailable: boolean;
+  // currentVersion is neither a release (x.y.z) nor "dev", so it cannot be
+  // ordered against a tag: updateAvailable is false and the UI must not claim
+  // "up to date" either.
+  notComparable: boolean;
   // A newer release exists on GitHub but CI hasn't published its image yet.
   building: boolean;
   releaseUrl: string | null;
@@ -53,15 +57,23 @@ export class UpdateService {
       imagePublished = (await this.imageTagExists(latestVersion)) !== false;
     }
 
+    // "dev" is a deliberate mode for a source checkout with an updater
+    // attached: the release is always offered. Any other non-release value
+    // (edge, a branch name, a commit SHA) has no order against a tag —
+    // parsing it as 0.0.0 made every release look newer, which offered a
+    // downgrade to a build that was actually ahead of it.
+    const isDev = currentVersion === 'dev';
+    const comparable = isReleaseVersion(currentVersion);
     const newer =
       latestVersion !== null &&
-      (currentVersion === 'dev'
+      (isDev
         ? !!process.env.UPDATER_URL
-        : isNewer(latestVersion, currentVersion));
+        : comparable && isNewer(latestVersion, currentVersion));
     const info: VersionInfo = {
       currentVersion,
       latestVersion,
       updateAvailable: newer && imagePublished,
+      notComparable: !isDev && !comparable,
       building: newer && !imagePublished,
       releaseUrl: latestVersion
         ? `https://github.com/${GITHUB_REPO}/releases/tag/${latestVersion}`
@@ -233,6 +245,15 @@ export class UpdateService {
   }
 }
 
+// The release tags this app publishes are exactly x.y.z (docker-publish.yml
+// and updater/server.js both enforce it), so anything else — "edge", a branch
+// name, a short SHA, "2.0.0-rc1" — is not a version we can order.
+const RELEASE_VERSION_RE = /^\d+\.\d+\.\d+$/;
+
+function isReleaseVersion(v: string): boolean {
+  return RELEASE_VERSION_RE.test(v.replace(/^v/i, ''));
+}
+
 function parseSemver(v: string): [number, number, number] {
   const parts = v
     .replace(/^v/i, '')
@@ -242,6 +263,9 @@ function parseSemver(v: string): [number, number, number] {
 }
 
 function isNewer(latest: string, current: string): boolean {
+  // Guarded again here, not only at the call site: a non-release value used
+  // to parse as 0.0.0 and made every tag look newer.
+  if (!isReleaseVersion(latest) || !isReleaseVersion(current)) return false;
   const [la, lb, lc] = parseSemver(latest);
   const [ca, cb, cc] = parseSemver(current);
   if (la !== ca) return la > ca;

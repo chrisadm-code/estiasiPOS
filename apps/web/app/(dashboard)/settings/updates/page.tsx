@@ -165,6 +165,8 @@ export default function UpdatesPage() {
                   <NavDot className="ml-0 h-2 w-2" label={t("set.updates.available")} />
                   {t("set.updates.available")}
                 </Badge>
+              ) : data.notComparable ? (
+                <Badge variant="outline">{t("set.updates.edgeBuild")}</Badge>
               ) : data.building ? (
                 <Badge variant="outline">{t("set.updates.building")}</Badge>
               ) : (
@@ -174,6 +176,12 @@ export default function UpdatesPage() {
 
             {data.currentVersion === "dev" && (
               <p className="text-sm text-muted-foreground">{t("set.updates.devBuild")}</p>
+            )}
+
+            {data.notComparable && (
+              <p className="text-sm text-muted-foreground">
+                {t("set.updates.edgeBuildHelp", { version: data.currentVersion })}
+              </p>
             )}
 
             {data.building && (

@@ -7,6 +7,8 @@ export interface VersionInfo {
   currentVersion: string;
   latestVersion: string | null;
   updateAvailable: boolean;
+  /** currentVersion is not a release version, so no comparison is possible. */
+  notComparable?: boolean;
   building?: boolean;
   releaseUrl: string | null;
   checkedAt: string;

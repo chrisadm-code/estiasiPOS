@@ -3902,6 +3902,8 @@
   "set.updates.checking": "Checking…",
   "set.updates.couldNotStart": "Could not start the update",
   "set.updates.devBuild": "Running a dev build — version comparison isn’t meaningful here.",
+  "set.updates.edgeBuild": "Not a release build",
+  "set.updates.edgeBuildHelp": "This install runs a build that has no release version ({version}), so it cannot be compared with the latest release. Install a release image to get version checks and one-click updates.",
   "set.updates.dialogHelp": "This pulls the latest release and rebuilds / restarts every service. The app will be briefly unreachable while it restarts — this page will reload automatically once it’s back.",
   "set.updates.dialogTitle": "Update and restart the application?",
   "set.updates.doneBanner": "The new version is running. Reload when you are ready to pick up the updated code.",
