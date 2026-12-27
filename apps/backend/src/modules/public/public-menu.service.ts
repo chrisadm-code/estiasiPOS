@@ -51,6 +51,11 @@ export class PublicMenuService {
     const online = !!(await this.gateways.active(branch.restaurantId));
     return {
       branchName: branch.name,
+      // Currency and market travel with the menu: without them the guest page
+      // fell back to the formatter's default (INR) and wrote rupee-grouped
+      // numbers for a euro bill.
+      currency: branch.restaurant.currency,
+      country: branch.country,
       tableName: table.name ?? `Table ${table.number}`,
       categories,
       payments: { cash: true, online },

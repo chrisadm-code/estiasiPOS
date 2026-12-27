@@ -11,10 +11,12 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { useBranch } from "@/hooks/use-branch";
 import { csvUrl, useStockItems, useStockSummary } from "@/hooks/use-stock-journal";
 import { useI18n } from "@/lib/i18n/context";
+import { formatNumber } from "@/lib/format";
 
 const first = () => { const d = new Date(); d.setDate(1); return d.toISOString().slice(0, 10); };
 const today = () => new Date().toISOString().slice(0, 10);
-const n = (v: string) => Number(v).toLocaleString(undefined, { maximumFractionDigits: 3 });
+// Up to three decimals, but no trailing zeros: 12 stays `12`, not `12,000`.
+const n = (v: string) => formatNumber(v, { decimals: 3, minDecimals: 0 });
 const signed = (v: string) => (Number(v) > 0 ? "+" : "") + n(v);
 
 // Opening, receipts, manufacturing use, manufacturing output, sales, waste, adjustments, closing: all summed from

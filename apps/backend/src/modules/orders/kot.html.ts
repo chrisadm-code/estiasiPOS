@@ -6,6 +6,8 @@
 // tax noise — different enough from a receipt that a shared template with
 // conditionals would be harder to read than two small, honest ones.
 
+import { formatStampForMarket } from '@estiasipos-restaurant/types';
+
 function esc(value: string | number | null | undefined): string {
   return String(value ?? '').replace(
     /[&<>"']/g,
@@ -33,11 +35,19 @@ interface KotOrder {
 export function buildKotHtml({
   branchName,
   order,
+  locale,
+  timeZone,
 }: {
   branchName: string;
   order: KotOrder;
+  /** The branch's market locale, so the ticket timestamp is not US-formatted. */
+  locale?: string | null;
+  /** IANA zone for the printed timestamp (restaurant.timezone). */
+  timeZone?: string | null;
 }): string {
-  const dateStr = new Date(order.createdAt).toLocaleString();
+  // Same market rules as the bill: the kitchen ticket must not print a
+  // US-style timestamp on a European install.
+  const dateStr = formatStampForMarket(order.createdAt, { locale, timeZone });
 
   const itemRows = order.items
     .map((item) => {

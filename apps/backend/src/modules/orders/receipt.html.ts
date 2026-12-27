@@ -17,6 +17,10 @@ import { qrSvg } from '../verifactu/verifactu.qr';
 import type { ReceiptVerifactu } from './escpos-receipt';
 import type { ReceiptMyData } from '../mydata/mydata.service';
 import {
+  currencySymbolAfter,
+  formatNumberForMarket,
+  formatStampForMarket,
+  marketLocale,
   resolveTaxIdLabel,
   resolveTaxLabel,
   TAX_REGIME_PRESETS,
@@ -89,6 +93,9 @@ export function buildReceiptHtml({
   restaurantName,
   branch,
   currency,
+  country,
+  locale,
+  timeZone,
   order,
 }: {
   restaurantName: string;
@@ -103,11 +110,33 @@ export function buildReceiptHtml({
     taxId: string | null;
   };
   currency: string;
+  /**
+   * The branch's market (ISO 3166-1 alpha-2). Its grouping and decimal marks
+   * decide how every amount prints: a Greek bill reads `1.234,50 €`, not the
+   * American `€1,234.50` the old fixed formatter produced.
+   */
+  country?: string | null;
+  /** Fallback locale when the branch has no country configured. */
+  locale?: string | null;
+  /** IANA zone for the printed timestamp (restaurant.timezone). */
+  timeZone?: string | null;
   order: ReceiptOrder;
 }): string {
   const sym = CURRENCY_SYMBOLS[currency] ?? `${currency} `;
-  const money = (n: number) => `${sym}${Number(n).toFixed(2)}`;
-  const dateStr = new Date(order.createdAt).toLocaleString();
+  const moneyLocale = marketLocale(country) ?? locale ?? 'en-IN';
+  const symAfter = currencySymbolAfter(moneyLocale, currency);
+  const money = (n: number) => {
+    const num = formatNumberForMarket(n, { country, locale: moneyLocale });
+    // Greek, German, Dutch ... write the symbol after the amount.
+    return symAfter ? `${num} ${sym.trim()}` : `${sym}${num}`;
+  };
+  // The timestamp follows the same market: a Greek bill reads 27/12/2026,
+  // 10:00, not the server's US-style 12/27/2026, 10:00:00 AM.
+  const dateStr = formatStampForMarket(order.createdAt, {
+    country,
+    locale: moneyLocale,
+    timeZone,
+  });
   const taxLabel = resolveTaxLabel(branch.taxRegime, branch.taxLabel);
   // gstNumber is the pre-multi-region field every India install already
   // has populated; taxId is the new generic one. India falls back to the

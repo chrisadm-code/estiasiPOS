@@ -10,9 +10,10 @@ import { useBranch } from "@/hooks/use-branch";
 import { analysisCsvUrl, useAnalysis } from "@/hooks/use-manufacturing";
 import { useStockItems } from "@/hooks/use-stock-journal";
 import { useI18n } from "@/lib/i18n/context";
+import { formatNumber } from "@/lib/format";
 
 const iso = (d: Date) => d.toLocaleDateString("en-CA");
-const n = (v: string | null | undefined, dp = 2) => (v == null ? "–" : Number(v).toLocaleString(undefined, { minimumFractionDigits: dp, maximumFractionDigits: dp }));
+const n = (v: string | null | undefined, dp = 2) => (v == null ? "–" : formatNumber(v, { decimals: dp }));
 
 // Batch-to-batch comparison per finished product. It reports numbers side by side; it never ranks a batch as better.
 export default function YieldAnalysisPage() {

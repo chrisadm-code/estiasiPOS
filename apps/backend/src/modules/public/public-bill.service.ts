@@ -25,6 +25,9 @@ export class PublicBillService {
     return {
       restaurantName: restaurant.name,
       currency: restaurant.currency,
+      // The guest bill formats its own amounts: without the market it fell back
+      // to the formatter default and wrote `€1,234.50` on a Greek bill.
+      country: order.branch.country,
       branch: {
         name: order.branch.name,
         address: order.branch.address,

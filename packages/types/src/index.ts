@@ -1,4 +1,5 @@
 export * from "./permissions";
+export * from "./money";
 export * from "./auth";
 export * from "./menu";
 export * from "./tables";

@@ -52,9 +52,11 @@ export function KioskApp({ token }: { token: string }) {
       : { status: "loading" };
 
   const localeTag = locale === "es" ? "es-ES" : locale === "el" ? "el-GR" : "en-GB";
+  // The kiosk payload carries the branch's country: prices read `3.000,00 €`
+  // in Greece whatever language the customer picked.
   const fmt = useCallback(
-    (n: number | string) => formatCurrency(n, menu?.currency ?? "EUR", localeTag),
-    [menu?.currency, localeTag],
+    (n: number | string) => formatCurrency(n, menu?.currency ?? "EUR", localeTag, menu?.country),
+    [menu?.currency, menu?.country, localeTag],
   );
 
   // ---- submit ------------------------------------------------------------

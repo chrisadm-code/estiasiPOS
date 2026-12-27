@@ -17,6 +17,8 @@ interface View {
   stateAt: number | null;
   serverTime: number;
   currency: string;
+  /** The branch's market: decides grouping and decimal marks for every amount. */
+  country?: string | null;
   ads: AdItem[];
 }
 
@@ -54,9 +56,10 @@ function Welcome() {
   );
 }
 
-function OrderScreen({ state, currency }: { state: DisplayState; currency: string }) {
+function OrderScreen({ state, currency, country }: { state: DisplayState; currency: string; country?: string | null }) {
   const { t } = useI18n();
-  const money = (v: number) => formatCurrency(v, currency);
+  // The guest reads their own market's format, never the till's UI language.
+  const money = (v: number) => formatCurrency(v, currency, undefined, country);
   if (state.kind === "cart") {
     return (
       <div className="mx-auto flex w-full max-w-3xl flex-1 flex-col" data-screen="order">
@@ -125,6 +128,7 @@ function LocalDisplay() {
   const { branchId } = useBranch();
   const { data: settings } = useDisplaySettings(branchId);
   const currency = settings?.restaurant.currency || getDefaultCurrency();
+  const country = settings?.branch.country;
   const [state, setState] = useState<DisplayState>({ kind: "idle" });
   useEffect(() => subscribeDisplay(setState), []);
 
@@ -144,7 +148,7 @@ function LocalDisplay() {
   return (
     <main className="relative flex min-h-screen flex-col bg-background p-10 text-foreground" onClick={() => setSoundOn(true)}>
       {!soundOn && <p className="absolute right-4 top-4 rounded-full border border-border px-3 py-1 text-xs text-muted-foreground">{t("display.tapForSound")}</p>}
-      <OrderScreen state={state} currency={currency} />
+      <OrderScreen state={state} currency={currency} country={country} />
     </main>
   );
 }
@@ -199,7 +203,7 @@ function ServerDisplay({ token }: { token: string }) {
 
   return (
     <main className={`relative flex min-h-screen flex-col ${screen === "ads" ? "bg-black p-0" : "bg-background p-10 text-foreground"}`} data-screen-kind={screen}>
-      {screen === "ads" ? <AdLoop ads={view.ads} slide={view.terminal.adSlideSeconds} fit={view.terminal.adFit} /> : <OrderScreen state={view.state} currency={view.currency} />}
+      {screen === "ads" ? <AdLoop ads={view.ads} slide={view.terminal.adSlideSeconds} fit={view.terminal.adFit} /> : <OrderScreen state={view.state} currency={view.currency} country={view.country} />}
       {stale && (
         <p role="status" className="absolute bottom-3 right-3 rounded-full bg-amber-500/90 px-3 py-1 text-xs font-medium text-black">
           {t("display.reconnecting")}

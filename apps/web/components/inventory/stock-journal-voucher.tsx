@@ -19,6 +19,7 @@ import { hasPermission, useCurrentUser } from "@/hooks/use-auth";
 import { ApiError } from "@/lib/api";
 import { toast } from "@/lib/toast";
 import { useI18n } from "@/lib/i18n/context";
+import { formatNumber } from "@/lib/format";
 
 interface In { key: number; ingredientId: string; quantity: string; unit: IngredientUnit | ""; rate: string; expected?: string; locationId: string; lot: string; directTo: string }
 interface Out { key: number; ingredientId: string; quantity: string; rejected: string; unit: IngredientUnit | ""; locationId: string; lot: string; percent: string; expected?: string }
@@ -29,7 +30,7 @@ const blankOut = (o: Partial<Out> = {}): Out => ({ key: k++, ingredientId: "", q
 const SHIFTS = ["Morning", "Afternoon", "Evening", "Night"];
 const COST_CATEGORY_KEYS = ["inv.c.mbCostLabour", "inv.c.mbCostPackaging", "inv.c.mbCostFuel", "inv.c.mbCostOther", "inv.c.sjRecoveryCategory"];
 const RECOVERY_KEY = "inv.c.sjRecoveryCategory";
-const money = (v: number | string | null | undefined) => (v == null || v === "" || Number.isNaN(Number(v)) ? "–" : Number(v).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
+const money = (v: number | string | null | undefined) => (v == null || v === "" || Number.isNaN(Number(v)) ? "–" : formatNumber(v, { decimals: 2 }));
 const q3 = (v: number) => String(Math.round(v * 1000) / 1000);
 const local = () => { const d = new Date(); const p = (n: number) => String(n).padStart(2, "0"); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`; };
 const toLocal = (iso: string) => { const d = new Date(iso); const p = (n: number) => String(n).padStart(2, "0"); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`; };

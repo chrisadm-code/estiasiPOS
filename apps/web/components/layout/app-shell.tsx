@@ -8,7 +8,7 @@ import { EntityDialogHost } from "@/components/layout/entity-dialog-host";
 import { NotificationBell } from "@/components/notifications/notification-bell";
 import { useBranch } from "@/hooks/use-branch";
 import { useDisplaySettings } from "@/hooks/use-settings";
-import { setDefaultCurrency, setDefaultLocale } from "@/lib/format";
+import { setDefaultCurrency, setDefaultLocale, setDefaultMarketCountry } from "@/lib/format";
 import { LOCALE_TAGS, useI18n } from "@/lib/i18n/context";
 import { BrandFooter } from "./brand-footer";
 import { BranchSwitcher } from "./branch-switcher";
@@ -81,8 +81,11 @@ export function AppShell({
   const { data: shellDisplay } = useDisplaySettings(shellBranch);
   const shellCurrency = shellDisplay?.restaurant.currency;
   setDefaultCurrency(shellCurrency);
-  // Money follows the UI language too: a Greek screen writes `1.234,00 €`,
-  // not the English `€1,234.00` an `en-IN` formatter would produce.
+  // Money follows the MARKET the branch trades in (`branch.country`), not the
+  // language on screen: a Greek taverna prints `3.000,00 €` for a cashier
+  // reading English too. The UI language stays the fallback for a branch with
+  // no country configured.
+  setDefaultMarketCountry(shellDisplay?.branch.country);
   const { locale: shellLocale, t } = useI18n();
   setDefaultLocale(LOCALE_TAGS[shellLocale]);
 

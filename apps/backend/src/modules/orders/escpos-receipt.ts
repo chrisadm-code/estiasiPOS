@@ -10,6 +10,10 @@
 // too; only which rows get printed differs.
 
 import {
+  currencySymbolAfter,
+  formatNumberForMarket,
+  formatStampForMarket,
+  marketLocale,
   resolveTaxIdLabel,
   resolveTaxLabel,
   TAX_REGIME_PRESETS,
@@ -111,10 +115,21 @@ interface JobFormat {
   /** IANA time zone / locale for the printed timestamp (server default if omitted). */
   timeZone?: string;
   locale?: string;
+  /**
+   * The branch's market (ISO 3166-1 alpha-2). Its grouping and decimal marks
+   * decide how amounts print: a Greek receipt reads `1.234,50 €`, not the
+   * American `€1,234.50` the old fixed `toFixed` produced. Omitted -> the
+   * `locale` above, which keeps every existing caller's output unchanged.
+   */
+  country?: string | null;
 }
 
 const stamp = (d: Date | string, f: JobFormat) =>
-  new Date(d).toLocaleString(f.locale, { timeZone: f.timeZone });
+  formatStampForMarket(d, {
+    country: f.country,
+    locale: f.locale,
+    timeZone: f.timeZone,
+  });
 
 export function buildReceiptEscPosJob({
   restaurantName,
@@ -125,6 +140,7 @@ export function buildReceiptEscPosJob({
   profile = resolveProfile(),
   timeZone,
   locale,
+  country,
 }: {
   restaurantName: string;
   branch: {
@@ -144,7 +160,14 @@ export function buildReceiptEscPosJob({
 } & JobFormat): PrintResult {
   const w = new EscposWriter(profile);
   const sym = currencySymbol(w, currency);
-  const money = (n: number) => `${sym}${Number(n).toFixed(2)}`;
+  const moneyLocale = marketLocale(country) ?? locale ?? undefined;
+  // Greek/German/Dutch receipts write the symbol after the amount; the
+  // printer-safe symbol may be the "EUR" fallback, so trim it consistently.
+  const symAfter = currencySymbolAfter(moneyLocale, currency);
+  const money = (n: number) => {
+    const num = formatNumberForMarket(n, { country, locale: moneyLocale });
+    return symAfter ? `${num} ${sym.trim()}` : `${sym}${num}`;
+  };
   const taxLabel = resolveTaxLabel(branch.taxRegime, branch.taxLabel);
   const taxIdValue =
     branch.taxId ||
@@ -159,7 +182,7 @@ export function buildReceiptEscPosJob({
     w.text(`${taxIdLabel}: ${taxIdValue}`, { align: 'center' });
   }
   w.rule();
-  w.text(stamp(order.createdAt, { timeZone, locale }));
+  w.text(stamp(order.createdAt, { timeZone, locale, country }));
   w.text(`Order: #${order.orderNumber} - ${order.type.replace('_', ' ')}`);
   if (order.table) w.text(`Table: ${order.table.label}`);
   if (order.customer) {
@@ -357,6 +380,7 @@ export function buildKotEscPosJob({
   profile = resolveProfile(),
   timeZone,
   locale,
+  country,
 }: {
   branchName: string;
   order: EscposKotOrder;
@@ -385,7 +409,7 @@ export function buildKotEscPosJob({
     { bold: true, size: 'tall' },
   );
   if (order.customer) w.text(`Guest: ${order.customer.name}`);
-  w.text(stamp(order.createdAt, { timeZone, locale }));
+  w.text(stamp(order.createdAt, { timeZone, locale, country }));
   if (order.notes) w.text(`ORDER NOTE: ${order.notes}`, { bold: true });
   w.rule('=');
 

@@ -15,6 +15,8 @@ import { useI18n } from "@/lib/i18n/context";
 interface PublicBillResponse {
   restaurantName: string;
   currency: string;
+  /** The branch's market: decides grouping/decimal marks for every amount. */
+  country?: string | null;
   branch: { name: string; address: string | null; phone: string | null };
   order: {
     orderNumber: string;
@@ -72,6 +74,9 @@ export default function PublicBillPage({ params }: { params: Promise<{ token: st
 
   const order = data?.order;
   const currency = data?.currency ?? getDefaultCurrency();
+  // Every amount on a guest bill follows the branch's market, not the
+  // server's formatter default: a Greek bill reads `1.234,50 €`.
+  const money = (v: number | string) => formatCurrency(v, currency, undefined, data?.country);
   const upiUri =
     data?.upi && order && order.balanceDue > 0
       ? buildUpiUri({
@@ -162,7 +167,7 @@ export default function PublicBillPage({ params }: { params: Promise<{ token: st
                         {item.quantity}
                       </td>
                       <td className="px-4 py-2 text-right tabular-nums text-foreground">
-                        {formatCurrency(item.lineTotal, currency)}
+                        {money(item.lineTotal)}
                       </td>
                     </tr>
                   ))}
@@ -171,34 +176,34 @@ export default function PublicBillPage({ params }: { params: Promise<{ token: st
             </div>
 
             <div className="flex flex-col gap-1.5 rounded-2xl border border-border p-4 text-sm">
-              <Row label={t("misc.bill.subtotal")} value={formatCurrency(order.subtotal, currency)} />
+              <Row label={t("misc.bill.subtotal")} value={money(order.subtotal)} />
               {order.discountAmount > 0 && (
-                <Row label={t("misc.bill.discount")} value={`- ${formatCurrency(order.discountAmount, currency)}`} />
+                <Row label={t("misc.bill.discount")} value={`- ${money(order.discountAmount)}`} />
               )}
               {order.loyaltyDiscountAmount > 0 && (
                 <Row
                   label={t("misc.bill.loyalty")}
-                  value={`- ${formatCurrency(order.loyaltyDiscountAmount, currency)}`}
+                  value={`- ${money(order.loyaltyDiscountAmount)}`}
                 />
               )}
               {order.taxAmount > 0 && (
-                <Row label={t("misc.bill.tax")} value={formatCurrency(order.taxAmount, currency)} />
+                <Row label={t("misc.bill.tax")} value={money(order.taxAmount)} />
               )}
               {order.tipAmount > 0 && (
-                <Row label={t("misc.bill.tip")} value={formatCurrency(order.tipAmount, currency)} />
+                <Row label={t("misc.bill.tip")} value={money(order.tipAmount)} />
               )}
               <div className="my-1 border-t border-border" />
               <Row
                 label={order.isProvisional ? t("misc.bill.totalDue") : t("misc.bill.grandTotal")}
-                value={formatCurrency(order.totalAmount, currency)}
+                value={money(order.totalAmount)}
                 strong
               />
               {order.amountPaid > 0 && (
                 <>
-                  <Row label={t("misc.bill.paidLabel")} value={formatCurrency(order.amountPaid, currency)} />
+                  <Row label={t("misc.bill.paidLabel")} value={money(order.amountPaid)} />
                   <Row
                     label={t("misc.bill.balanceDue")}
-                    value={formatCurrency(order.balanceDue, currency)}
+                    value={money(order.balanceDue)}
                     strong
                   />
                 </>
@@ -211,14 +216,14 @@ export default function PublicBillPage({ params }: { params: Promise<{ token: st
                 className="flex items-center justify-center gap-2 rounded-2xl bg-primary px-4 py-3 text-sm font-medium text-primary-foreground print:hidden"
               >
                 <Receipt className="h-4 w-4" />
-                {t("misc.bill.payUpi", { amount: formatCurrency(order.balanceDue, currency) })}
+                {t("misc.bill.payUpi", { amount: money(order.balanceDue) })}
               </a>
             )}
 
             {bankPayload && (
               <div className="flex flex-col items-center gap-3 rounded-2xl border border-border p-4 text-center">
                 <p className="text-sm font-medium text-foreground">
-                  {t("misc.bill.payBank", { amount: formatCurrency(order.balanceDue, currency) })}
+                  {t("misc.bill.payBank", { amount: money(order.balanceDue) })}
                 </p>
                 <div className="rounded-xl bg-white p-3">
                   <QRCodeSVG value={bankPayload} size={180} level="M" marginSize={1} />

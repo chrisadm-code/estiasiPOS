@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
-import { setDefaultLocale } from "@/lib/format";
+import { setDefaultLocale, setDefaultMarketCountry } from "@/lib/format";
 import { LOCALE_TAGS, useI18n } from "@/lib/i18n/context";
 
 /**
@@ -15,14 +15,17 @@ import { LOCALE_TAGS, useI18n } from "@/lib/i18n/context";
  *
  * Renders nothing; it only syncs the formatter.
  */
-export function LocaleSync() {
+export function LocaleSync({ country }: { country?: string | null } = {}) {
   const { locale } = useI18n();
 
   useEffect(() => {
+    // The branch's market decides separators and symbol placement; the UI
+    // language is only the fallback when a screen has no country to offer.
+    setDefaultMarketCountry(country);
     setDefaultLocale(LOCALE_TAGS[locale]);
-    // Re-assert on every locale change; nothing to clean up since this is
+    // Re-assert on every change; nothing to clean up since this is
     // module-level state owned by the formatter, not a subscription.
-  }, [locale]);
+  }, [locale, country]);
 
   return null;
 }

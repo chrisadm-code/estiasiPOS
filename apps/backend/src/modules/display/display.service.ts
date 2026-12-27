@@ -131,7 +131,12 @@ export class DisplayService {
     const t = await this.prisma.displayTerminal.findUnique({
       where: { token: tok },
       include: {
-        branch: { select: { restaurant: { select: { currency: true } } } },
+        branch: {
+          select: {
+            country: true,
+            restaurant: { select: { currency: true } },
+          },
+        },
       },
     });
     if (!t || !t.isActive)
@@ -177,6 +182,9 @@ export class DisplayService {
       stateAt: t.stateAt ? t.stateAt.getTime() : null,
       serverTime: Date.now(),
       currency: t.branch.restaurant.currency,
+      // The shop-floor screen formats the guest's own amounts: the market
+      // decides `1.234,50 €` vs `€1,234.50`.
+      country: t.branch.country,
       ads,
     };
   }

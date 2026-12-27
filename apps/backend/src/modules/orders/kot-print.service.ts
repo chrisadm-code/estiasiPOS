@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 import { RealtimeGateway } from '../../realtime/realtime.gateway';
+import { marketLocale } from '@estiasipos-restaurant/types';
 import { buildKotEscPosJob, resolveProfile } from './escpos-receipt';
 import { PrinterNotFoundError } from './escpos-usb';
 import { sendToBranchPrinter } from './printer-transport';
@@ -46,7 +47,9 @@ export class KotPrintService {
           include: {
             table: true,
             customer: true,
-            branch: true,
+            // restaurant.timezone decides the printed clock; without it the
+            // ticket fell back to the server's own (US-style) default.
+            branch: { include: { restaurant: { select: { timezone: true } } } },
           },
         },
         items: {
@@ -119,6 +122,11 @@ export class KotPrintService {
       const copy = reprint ? kot.printedCount : 0; // REPRINT #n on paper
       const job = buildKotEscPosJob({
         branchName: branch.name,
+        // The kitchen ticket follows the same market as the bill: 27/12/2026,
+        // 10:00 on a European install, never the server's US default.
+        locale: marketLocale(branch.country),
+        country: branch.country,
+        timeZone: branch.restaurant.timezone,
         profile: resolveProfile({
           paperWidthMm: branch.printerPaperWidthMm,
           codepage: branch.printerCodepage,

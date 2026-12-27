@@ -31,6 +31,7 @@ import { ApiError } from "@/lib/api";
 import { useI18n } from "@/lib/i18n/context";
 import { cn } from "@/lib/utils";
 import { SearchSelect } from "@/components/ui/search-select";
+import { formatNumber } from "@/lib/format";
 
 /**
  * Kind labels plus their i18n keys. `KIND_LABEL` keeps plain English for any external importer; in-scope code uses
@@ -70,7 +71,7 @@ const daysAgo = (n: number) => dayStr(new Date(Date.now() - n * 86_400_000));
 const startOf = (d: string) => (d ? new Date(`${d}T00:00:00`).toISOString() : undefined);
 const endOf = (d: string) => (d ? new Date(`${d}T23:59:59.999`).toISOString() : undefined);
 const fmtDate = (s: string) => new Date(s).toLocaleString(undefined, { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
-const money = (v: string | null) => (v == null ? null : Number(v).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
+const money = (v: string | null) => (v == null ? null : formatNumber(v, { decimals: 2 }));
 
 export function StatusBadge({ status }: { status: JournalStatus }) {
   const { t } = useI18n();

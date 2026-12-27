@@ -12,6 +12,7 @@ import { useStockItems } from "@/hooks/use-stock-journal";
 import { ApiError } from "@/lib/api";
 import { useI18n } from "@/lib/i18n/context";
 import { toast } from "@/lib/toast";
+import { formatNumber } from "@/lib/format";
 
 interface Row { key: number; ingredientId: string; quantity: string; unit: IngredientUnit | ""; rate: string }
 interface Cost { key: number; category: string; description: string; amount: string; included: boolean }
@@ -20,7 +21,7 @@ const blankRow = (o: Partial<Row> = {}): Row => ({ key: k++, ingredientId: "", q
 const COST_CATEGORIES = ["Labour", "Packaging", "Fuel & utilities", "Delivery into production area", "Other overhead"];
 const COST_CATEGORY_KEYS = ["inv.c.mbCostLabour", "inv.c.mbCostPackaging", "inv.c.mbCostFuel", "inv.c.mbCostDelivery", "inv.c.mbCostOther"];
 const STEPS = ["inv.c.mbStepWhat", "inv.c.mbStepIngredients", "inv.c.mbStepCosts", "inv.c.mbStepCostPrice", "inv.c.mbStepConfirm"] as const;
-const num = (v: string | null | undefined, dp = 2) => (v == null || v === "" ? "–" : Number(v).toLocaleString(undefined, { minimumFractionDigits: dp, maximumFractionDigits: dp }));
+const num = (v: string | null | undefined, dp = 2) => (v == null || v === "" ? "–" : formatNumber(v, { decimals: dp }));
 const todayLocal = () => { const d = new Date(); const p = (n: number) => String(n).padStart(2, "0"); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`; };
 
 // Guided, phone-first production batch with costing. One thing per screen; the primary action sits in a footer that

@@ -29,6 +29,7 @@ import {
   removeOrderItemSchema,
   updateOrderItemSchema,
   updateOrderSchema,
+  marketLocale,
   type BillPreviewDto,
   type BillSplitDto,
   type CheckoutDto,
@@ -603,6 +604,10 @@ export class OrdersController {
     const html = buildReceiptHtml({
       restaurantName: order.branch.restaurant.name,
       currency: order.branch.restaurant.currency,
+      // The market decides the number format: a Greek bill must print
+      // `1.234,50 €`, never the American `€1,234.50`.
+      country: order.branch.country,
+      timeZone: order.branch.restaurant.timezone,
       branch: {
         name: order.branch.name,
         address: order.branch.address,
@@ -674,6 +679,10 @@ export class OrdersController {
     const html = buildKotHtml({
       branchName: order.branch.name,
       order: toKotOrder(order),
+      // Same market rules as the bill: the kitchen ticket must not print a
+      // US-style timestamp on a European install.
+      locale: marketLocale(order.branch.country),
+      timeZone: order.branch.restaurant.timezone,
     });
     res.type('html').send(html);
   }
@@ -830,6 +839,7 @@ export class OrdersController {
     const job = buildReceiptEscPosJob({
       restaurantName: order.branch.restaurant.name,
       currency: order.branch.restaurant.currency,
+      country: order.branch.country,
       branch: {
         name: order.branch.name,
         address: order.branch.address,
@@ -852,6 +862,10 @@ export class OrdersController {
         bankQr: bankQrFor(order, overrides),
       },
       profile,
+      // Same market rules as everywhere else: a Greek till prints
+      // 27/12/2026, 10:00 and groups money as 3.000,00 €.
+      locale: marketLocale(order.branch.country),
+      timeZone: order.branch.restaurant.timezone,
       // A bill handed over before payment never pops the till.
       openDrawer: drawer === 'true' && !overrides.isProvisional,
     });

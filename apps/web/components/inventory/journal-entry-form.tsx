@@ -15,6 +15,7 @@ import { type JournalEntry, type StockItem, useJournalEntryActions, usePlaceMatr
 import { ApiError } from "@/lib/api";
 import { useI18n } from "@/lib/i18n/context";
 import { cn } from "@/lib/utils";
+import { formatNumber } from "@/lib/format";
 
 /**
  * Journal types with their labels, short names, help text and the i18n keys that translate them. `label`/`short`/`help`
@@ -66,7 +67,7 @@ const localNow = (d = new Date()) => {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
 };
 const q3 = (n: number) => String(Math.round(n * 1000) / 1000);
-const money = (n: number) => n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const money = (n: number) => formatNumber(n, { decimals: 2 });
 // Only the item's own unit can be compared with what is in stock; other units are converted by the server.
 const UNIT_FACTOR: Partial<Record<string, Partial<Record<string, number>>>> = { KG: { G: 0.001 }, L: { ML: 0.001 }, DOZEN: { PIECE: 1 / 12 }, PIECE: { DOZEN: 12 } };
 const inBase = (qty: number, unit: string, base: string) => (unit === base ? qty : UNIT_FACTOR[base]?.[unit] != null ? qty * UNIT_FACTOR[base]![unit]! : null);

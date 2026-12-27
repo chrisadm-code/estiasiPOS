@@ -90,6 +90,8 @@ interface PublicMenuResponse {
   branchName: string;
   /** The restaurant's own currency — the menu must price in it, never the formatter default. */
   currency: string;
+  /** The branch's market: decides grouping and decimal marks for the prices. */
+  country?: string | null;
   tableName: string;
   categories: PublicMenuCategory[];
   payments?: { cash: boolean; online: boolean };
@@ -224,10 +226,11 @@ export default function PublicMenuPage({
   });
 
   // Prices come from the branch's own currency, never the formatter default:
-  // a Greek menu that printed rupees was the bug this fixes.
+  // a Greek menu that printed rupees was the bug this fixes. The country then
+  // decides the separators, so a euro menu reads `12,50 €` and not `€12.50`.
   const money = useCallback(
-    (v: number | string) => formatCurrency(v, data?.currency, LOCALE_TAGS[locale]),
-    [data?.currency, locale],
+    (v: number | string) => formatCurrency(v, data?.currency, LOCALE_TAGS[locale], data?.country),
+    [data?.currency, data?.country, locale],
   );
 
   // Live status of the table's tab and any pending waiter/bill request.

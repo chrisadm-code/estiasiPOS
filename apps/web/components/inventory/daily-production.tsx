@@ -9,9 +9,10 @@ import { Label } from "@/components/ui/label";
 import { type DailyVoucher, dailyCsvUrl, useDailyReport } from "@/hooks/use-manufacturing";
 import { usePlaces, useStockItems } from "@/hooks/use-stock-journal";
 import { useI18n } from "@/lib/i18n/context";
+import { formatNumber } from "@/lib/format";
 
 const iso = (d: Date) => d.toLocaleDateString("en-CA");
-const n2 = (v: string | null | undefined) => (v == null || v === "" ? "–" : Number(v).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
+const n2 = (v: string | null | undefined) => (v == null || v === "" ? "–" : formatNumber(v, { decimals: 2 }));
 const sgn = (v: string | null) => (v == null ? "–" : `${Number(v) > 0 ? "+" : ""}${v}`);
 
 /** "On this day, what was consumed and what was produced": one block per local date, posted vouchers only, with filters, drill-down and CSV. */

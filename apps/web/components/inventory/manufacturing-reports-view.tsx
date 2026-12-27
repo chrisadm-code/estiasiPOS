@@ -15,9 +15,10 @@ import { type MfgReport, mfgCsvUrl, useMfgReport, useMfgSettings } from "@/hooks
 import { useStockItems } from "@/hooks/use-stock-journal";
 import { DailyProduction } from "@/components/inventory/daily-production";
 import { useI18n } from "@/lib/i18n/context";
+import { formatNumber } from "@/lib/format";
 
 const day = (d: Date) => d.toISOString().slice(0, 10);
-const num = (v: string | null | undefined, dp = 2) => (v == null ? "–" : Number(v).toLocaleString(undefined, { minimumFractionDigits: dp, maximumFractionDigits: dp }));
+const num = (v: string | null | undefined, dp = 2) => (v == null ? "–" : formatNumber(v, { decimals: dp }));
 const STATUS: Record<string, string> = { DRAFT: "inv.c.statusDraft", POSTED: "inv.c.statusPosted", VOIDED: "inv.c.statusReversed" };
 
 function Section({ title, csv, children }: { title: string; csv?: string; children: React.ReactNode }) {
