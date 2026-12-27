@@ -18,10 +18,10 @@ import { BUILTIN_CATALOG, COUNTRY_NAMES, RESEARCHED_AT } from './catalog-data';
 
 const LIVE_PHRASE = 'ENABLE LIVE PAYMENTS';
 // The cap only trims the reference-only tail (providers this build has no
-// adapter for, i.e. documentation). Integrated gateways are never cut: a fixed
-// total of 5 silently dropped a working provider once Greece had six
-// integrations (Adyen, Nexi, Stripe, Stripe Terminal, both Viva flows) — the
-// list looked complete while one payable provider was missing.
+// adapter for, i.e. documentation). Integrated gateways are never cut: a flat
+// total of 5 silently dropped "Viva.com Terminal" once Greece had six
+// integrations (Adyen, Nexi, Stripe, Stripe Terminal, both Viva flows), so the
+// list looked complete while a payable provider was missing from it.
 const MAX_REFERENCE_SHOWN = 5;
 
 const credCtx = (rid: string, provider: string, mode: GatewayMode) =>
