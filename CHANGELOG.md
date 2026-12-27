@@ -357,7 +357,7 @@ product contains, this file says which files the fork modified and when.
 
 ### 2026-12-27
 
-**Release 2.1.0: verified one-click updates, and a release procedure**
+**Release 2.1.1: verified one-click updates, and a release procedure**
 
 - `10affb9` — `updater/server.js`, `updater/Dockerfile`,
   `updater/update-signing.pub`, `updater/signature.test.mjs`,
@@ -399,13 +399,22 @@ product contains, this file says which files the fork modified and when.
   the in-app updater cannot work on k3s (it talks to `/var/run/docker.sock`,
   a k3s node runs containerd), and repo write access remains the trust anchor
   for a signed release.
-- Version files aligned at 2.1.0: root/backend/web/types/mobile
-  `package.json` and their lockfiles, Android `versionCode 210000` /
-  `versionName 2.1.0`, iOS `MARKETING_VERSION`, MSIX `2.1.16.0`, and the CasaOS
+- Version files aligned at 2.1.1: root/backend/web/types/mobile
+  `package.json` and their lockfiles, Android `versionCode 210100` /
+  `versionName 2.1.1`, iOS `MARKETING_VERSION`, MSIX `2.1.17.0`, and the CasaOS
   manifest's image pins, `version`, `update_at` and release notes.
+- **`v2.1.0` was tagged by mistake and is not this release.** The tag was
+  created on 2026-12-27 at 19:40 UTC on `d5d48d1` — the update-check fix, but
+  before this updater work and before any version bump — and pushed, so
+  `:2.1.0` and `:latest` were built from it. That image carries no signature
+  check and no `digests.json` exists for the version. The tag is deliberately
+  **not** moved: rewriting a version tag after its image was published is
+  exactly the retagging this change exists to make detectable. `2.1.1` is the
+  first signed release, which is why `UPDATE_SIGNED_FROM` defaults to `2.1.1`
+  and not to `2.1.0`.
 - Not in this release: the three moving-tag pins named in `RELEASING.md` §8
   (k3s namespace `pos-grc` on `:edge` with `imagePullPolicy: Always`, the
-  CasaOS updater on `:edge` next to backend/web on `2.1.0`, and the repo
+  CasaOS updater on `:edge` next to backend/web on `2.1.1`, and the repo
   compose defaulting to `:dev`) are recorded, not changed.
 
 ---

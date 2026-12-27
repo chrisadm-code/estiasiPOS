@@ -124,15 +124,17 @@ test("a digest that is not sha256:64-hex is rejected", () => {
 });
 
 test("a release before the first signed one may install without a signature", () => {
-  // The bootstrap case: 2.0.0 has no digests.json in its release, so demanding
-  // one would strand every install that is still on it.
+  // The bootstrap case: 2.0.0 and 2.1.0 both exist as tags with no
+  // digests.json in their release (2.1.0 was tagged by mistake on an earlier
+  // commit), so demanding a signature would strand every install on them.
   assert.equal(signatureRequired("1.54.0"), false);
   assert.equal(signatureRequired("2.0.0"), false);
+  assert.equal(signatureRequired("2.1.0"), false);
 });
 
 test("a release at or after the first signed one requires a signature", () => {
-  assert.equal(signatureRequired("2.1.0"), true);
   assert.equal(signatureRequired("2.1.1"), true);
+  assert.equal(signatureRequired("2.2.0"), true);
   assert.equal(signatureRequired("3.0.0"), true);
 });
 

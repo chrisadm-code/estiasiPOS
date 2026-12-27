@@ -1,7 +1,7 @@
 {
   "name": "estiasipos",
   "private": true,
-  "version": "2.1.0",
+  "version": "2.1.1",
   "description": "EstiasiPOS — offline-first Restaurant Management System",
   "author": "EstiasiPOS Team",
   "license": "AGPL-3.0-only",

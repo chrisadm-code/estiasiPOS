@@ -10,9 +10,9 @@ accidental tag drift would all have been installed without anything noticing.
 
 ## How it works
 
-1. The backend calls `POST /v1/update {"version":"2.1.0"}` on the sidecar.
+1. The backend calls `POST /v1/update {"version":"2.1.1"}` on the sidecar.
 2. The sidecar downloads `digests.json` and `digests.json.sig` from the GitHub
-   release `v2.1.0`.
+   release `v2.1.1`.
 3. It verifies the signature over `digests.json` against the public key **baked
    into the image** (`/app/update-signing.pub`, `node:crypto`, no extra
    dependency).
@@ -25,7 +25,7 @@ accidental tag drift would all have been installed without anything noticing.
 
 ```json
 {
-  "version": "2.1.0",
+  "version": "2.1.1",
   "images": {
     "estiasipos-backend": "sha256:…",
     "estiasipos-web": "sha256:…",
@@ -44,7 +44,7 @@ installed here: the lookup fails with `refusing to install an unlisted image`.
 
 ## What this closes
 
-- **Retagging in the registry.** An overwritten `:2.1.0` fails, because the
+- **Retagging in the registry.** An overwritten `:2.1.1` fails, because the
   signed digest is pulled instead of the tag.
 - **A stolen GHCR token / compromised registry access.** Without the signing
   key no matching `digests.json` can be produced.
@@ -68,7 +68,7 @@ installed here: the lookup fails with `refusing to install an unlisted image`.
 - **Releases before the first signed one** have no signed list. For them the
   updater falls back to the tag pull with a warning. That is deliberate:
   otherwise no existing installation would ever reach the first signed version.
-  From `UPDATE_SIGNED_FROM` (default `2.1.0`) upward the signature is mandatory.
+  From `UPDATE_SIGNED_FROM` (default `2.1.1`) upward the signature is mandatory.
 - **No transparency log.** `--tlog-upload=false` keeps the signing step
   offline-capable; there is therefore no public proof of *when* which digest was
   signed. If that is needed, use keyless cosign with Rekor — but then the Fulcio
@@ -81,15 +81,22 @@ installed here: the lookup fails with `refusing to install an unlisted image`.
 
 ## Bootstrap
 
-The fork's tags are `v2.0.0` (unsigned; its release has no `digests.json`) and
-`v2.1.0` will be the first signed one. `UPDATE_SIGNED_FROM` therefore defaults
-to `2.1.0`.
+The fork has three tags and only one of them is a signed release:
 
-- A container on `2.0.0` updating to `2.1.0`: signature required, list present —
-  works.
-- A container on `2.0.0` updating to `2.0.0`: not a release step, nothing to do.
-- A container on an older unsigned release updating to another unsigned one:
-  tag pull with a warning, as before.
+| Tag | Signed list | Note |
+|---|---|---|
+| `v2.0.0` | no | first fork release |
+| `v2.1.0` | no | **tagged by mistake on an earlier commit** (`d5d48d1`, before this mechanism); its images carry no signature check |
+| `v2.1.1` | yes | first signed release |
+
+`UPDATE_SIGNED_FROM` therefore defaults to `2.1.1`, not `2.1.0`: a container on
+`2.1.0` must still be able to update, and there is no signed list for that
+version to verify.
+
+- A container on `2.0.0` or `2.1.0` updating to `2.1.1`: signature required,
+  list present — works.
+- A container on `2.0.0` updating to `2.1.0`: tag pull with a warning, as before.
+- A container on `2.1.0` updating to itself: not a release step, nothing to do.
 
 If the first signed release ends up being a different version, set
 `UPDATE_SIGNED_FROM` to it. Setting it lower than the first signed release makes

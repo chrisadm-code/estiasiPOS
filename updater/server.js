@@ -3,7 +3,7 @@
 // and because CasaOS pins every image to an exact version (no :latest), so
 // "pull the same tag again" (Watchtower) would never find anything new.
 //
-//   POST /v1/update  {"version":"2.1.0"}   Authorization: Bearer <UPDATER_TOKEN>
+//   POST /v1/update  {"version":"2.1.1"}   Authorization: Bearer <UPDATER_TOKEN>
 //   GET  /v1/status                         same auth -> {state, version, error}
 //
 // Safety: it only ever touches the containers named in TARGET_CONTAINERS, and
@@ -52,11 +52,12 @@ const UPDATE_REPO = process.env.UPDATE_REPO || 'chrisadm-code/estiasipos';
 // them outright would strand every install that is still on an older version,
 // because the update to the first signed release would be the one refused.
 //
-// Set this to the first version you actually sign. The fork's existing tags are
-// 2.0.0 (unsigned, no digests.json in its release), so the first signed release
-// is 2.1.0. If you tag a different version as the first signed one, set this to
-// it — a release below this value falls back to an unverified tag pull.
-const SIGNED_FROM = process.env.UPDATE_SIGNED_FROM || '2.1.0';
+// Set this to the first version you actually sign. 2.0.0 and 2.1.0 were both
+// tagged without a digests.json in their release (2.1.0 was tagged by mistake on
+// an earlier commit), so the first signed release is 2.1.1. If you tag a
+// different version as the first signed one, set this to it — a release below
+// this value falls back to an unverified tag pull.
+const SIGNED_FROM = process.env.UPDATE_SIGNED_FROM || '2.1.1';
 // Baked into the image so the sidecar needs no network round trip for it and no
 // mutable file on disk. An operator override exists for testing and for a key
 // rotation; it is a deliberate downgrade of the same trust root, documented in

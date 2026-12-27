@@ -36,8 +36,8 @@ it; the updater image has no version of its own.
 | Trigger | `VERSION` | Tags pushed |
 |---|---|---|
 | Push to `master` (path filter, see below) | `edge` | `:edge`, `:sha-<7>` |
-| Tag `v2.1.0` | `2.1.0` | `:2.1.0`, `:latest` |
-| Manual run with `version: 2.1.0` | `2.1.0` | `:2.1.0`, `:latest` |
+| Tag `v2.1.1` | `2.1.1` | `:2.1.1`, `:latest` |
+| Manual run with `version: 2.1.1` | `2.1.1` | `:2.1.1`, `:latest` |
 | Manual run, empty `version` | `edge` | `:edge`, `:sha-<7>` |
 
 Images: `estiasipos-backend`, `estiasipos-web`, `estiasipos-updater` — each built
@@ -45,10 +45,10 @@ for `linux/amd64` and `linux/arm64` on native runners, then merged into one
 multi-arch manifest.
 
 The `master` path filter is `apps/backend/**`, `apps/web/**`,
-`packages/types/**`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `package.json`,
-`turbo.json`, `docker-publish.yml`. A docs-only or memory-only commit therefore
-publishes nothing new. A `v*` tag push ignores the filter entirely and always
-builds.
+`packages/types/**`, `updater/**`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`,
+`package.json`, `turbo.json`, `docker-publish.yml`. A docs-only or memory-only
+commit therefore publishes nothing new. A `v*` tag push ignores the filter
+entirely and always builds.
 
 ## 3. Normal release
 
@@ -56,7 +56,7 @@ builds.
 # 1. Bump every version file (there is no changesets / release-please here)
 #    package.json, apps/backend, apps/web, packages/types, mobile
 #    plus a CHANGELOG entry.
-git commit -m "chore(release): align version numbers at 2.1.0"
+git commit -m "chore(release): align version numbers at 2.1.1"
 git push origin master
 ```
 
@@ -66,17 +66,17 @@ git push origin master
 #    waits, a tag on a red commit aborts the publish.
 
 # 3. Tag and push.
-git tag -a v2.1.0 -m "EstiasiPOS 2.1.0"
-git push origin v2.1.0
+git tag -a v2.1.1 -m "EstiasiPOS 2.1.1"
+git push origin v2.1.1
 ```
 
 ```bash
 # 4. Debian packages and the GitHub release are a SEPARATE manual run.
 #    deb.yml has no v* trigger.
-gh workflow run deb.yml -f version=2.1.0
+gh workflow run deb.yml -f version=2.1.1
 ```
 
-Order matters: step 4 asserts that the `:2.1.0` images exist (it runs
+Order matters: step 4 asserts that the `:2.1.1` images exist (it runs
 `docker manifest inspect` on every image written into the package). Run it
 before `docker-publish` has finished and it fails with `manifest unknown`,
 which is the intended behaviour — a `.deb` pinned to a missing tag would
