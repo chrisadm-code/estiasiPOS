@@ -17,7 +17,12 @@ import { getAdapter, listAdapters } from './adapters/registry';
 import { BUILTIN_CATALOG, COUNTRY_NAMES, RESEARCHED_AT } from './catalog-data';
 
 const LIVE_PHRASE = 'ENABLE LIVE PAYMENTS';
-const MAX_SHOWN = 5;
+// The cap only trims the reference-only tail (providers this build has no
+// adapter for, i.e. documentation). Integrated gateways are never cut: a fixed
+// total of 5 silently dropped a working provider once Greece had six
+// integrations (Adyen, Nexi, Stripe, Stripe Terminal, both Viva flows) — the
+// list looked complete while one payable provider was missing.
+const MAX_REFERENCE_SHOWN = 5;
 
 const credCtx = (rid: string, provider: string, mode: GatewayMode) =>
   `${rid}:gw:${provider}:${mode}`;
@@ -126,6 +131,14 @@ export class PaymentGatewaysService implements OnModuleInit {
     });
     // Integrated gateways first so a merchant's first choices can actually take payments.
     rows.sort((a, b) => Number(!!b.adapter) - Number(!!a.adapter));
+    // Every adapter this build ships stays visible; only the reference-only
+    // reminder list is capped (see MAX_REFERENCE_SHOWN).
+    const integratedRows = rows.filter((r) => getAdapter(r.adapter));
+    const referenceRows = rows.filter((r) => !getAdapter(r.adapter));
+    const shownRows = [
+      ...integratedRows,
+      ...referenceRows.slice(0, MAX_REFERENCE_SHOWN),
+    ];
     const conns = await this.prisma.paymentGatewayConnection.findMany({
       where: { restaurantId },
     });
@@ -134,7 +147,7 @@ export class PaymentGatewaysService implements OnModuleInit {
       country: code,
       researchedAt: RESEARCHED_AT,
       note: 'Provider availability, merchant approval, payment methods and settlement depend on the provider’s current rules and your merchant account. Choosing a country only filters this list; it does not decide where you may open an account.',
-      providers: rows.slice(0, MAX_SHOWN).map((r) => {
+      providers: shownRows.map((r) => {
         const adapter = getAdapter(r.adapter);
         // A connection row records the country it was set up for. Attaching it
         // regardless of the selected country showed "Stripe Terminal" under

@@ -82,3 +82,70 @@ describe('catalog — a saved connection belongs to its own country only', () =>
     expect(gr.providers[0].connection?.country).toBe('GR');
   });
 });
+
+// A fixed total cap of 5 dropped a working provider once Greece had six
+// integrations: the list looked complete while one payable gateway was gone.
+describe('catalog — the cap never hides a gateway this build can actually use', () => {
+  function buildMany(
+    entries: { key: string; adapter: string | null; name: string }[],
+  ) {
+    const prisma = {
+      paymentGatewayCatalogEntry: {
+        findMany: jest.fn().mockResolvedValue(
+          entries.map((e) => ({
+            ...e,
+            integration: 'x',
+            docsUrl: 'https://x',
+            notes: null,
+            sources: [],
+            countries: ['GR'],
+            active: true,
+            restaurantId: null,
+            researchedAt: null,
+          })),
+        ),
+      },
+      paymentGatewayConnection: { findMany: jest.fn().mockResolvedValue([]) },
+    } as unknown as PrismaService;
+    return new PaymentGatewaysService(prisma);
+  }
+
+  it('lists all six Greek integrations and caps only reference-only rows', async () => {
+    const integrated = [
+      { key: 'stripe', adapter: 'stripe', name: 'Stripe' },
+      {
+        key: 'stripe-terminal',
+        adapter: 'stripe-terminal',
+        name: 'Stripe Terminal (Kartenterminal)',
+      },
+      {
+        key: 'viva',
+        adapter: 'viva',
+        name: 'Viva.com Terminal (Griechenland)',
+      },
+      {
+        key: 'viva-cloud-terminal',
+        adapter: 'viva-cloud-terminal',
+        name: 'Viva.com Cloud Terminal (Griechenland)',
+      },
+      { key: 'nexi', adapter: 'nexi', name: 'Nexi XPay (IRIS)' },
+      { key: 'adyen', adapter: 'adyen', name: 'Adyen (IRIS Payment Link)' },
+    ];
+    const reference = Array.from({ length: 8 }, (_, i) => ({
+      key: `ref-${i}`,
+      adapter: null,
+      name: `Reference ${i}`,
+    }));
+
+    const svc = buildMany([...integrated, ...reference]);
+    const gr = await svc.catalog('r1', 'GR');
+
+    const keys = gr.providers.map((p) => p.key);
+    // Every usable gateway survives, including the two IRIS ones.
+    for (const e of integrated) expect(keys).toContain(e.key);
+    expect(keys).toContain('nexi');
+    // Reference-only rows are still capped, so the list stays readable.
+    expect(gr.providers.filter((p) => !p.integrated)).toHaveLength(5);
+    expect(gr.providers).toHaveLength(11);
+  });
+});
