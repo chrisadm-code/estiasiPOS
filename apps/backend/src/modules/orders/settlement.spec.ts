@@ -2,6 +2,8 @@ import { BadRequestException } from '@nestjs/common';
 import { round2 } from './pricing';
 import { priceLine } from './pricing';
 import {
+  assertCashCeilingAllowed,
+  CASH_CEILING_GR,
   assertEnteredAmountMatches,
   assertManualDiscountAllowed,
   computeBill,
@@ -621,6 +623,115 @@ describe('isSplitBillSettled', () => {
     expect(isSplitBillSettled({ shares: [], unassignedItemCount: 0 })).toBe(
       false,
     );
+  });
+});
+
+
+describe('assertCashCeilingAllowed (Greek cash ceiling, strictly >10,000 refused)', () => {
+  it.each([
+    ['GR'],
+    ['gr'],
+  ])('accepts exactly the cap for %s (10,000.00 is allowed)', (country) => {
+    expect(() =>
+      assertCashCeilingAllowed({
+        country,
+        cashPaidSoFar: 0,
+        payments: [{ method: 'CASH', amount: CASH_CEILING_GR }],
+      }),
+    ).not.toThrow();
+  });
+
+  it.each([
+    ['GR'],
+    ['gr'],
+  ])('refuses one cent above the cap for %s', (country) => {
+    expect(() =>
+      assertCashCeilingAllowed({
+        country,
+        cashPaidSoFar: 0,
+        payments: [{ method: 'CASH', amount: 10_000.01 }],
+      }),
+    ).toThrow(BadRequestException);
+  });
+
+  it('ignores non-GR countries entirely', () => {
+    for (const country of ['IN', 'DE', null, undefined, '']) {
+      expect(() =>
+        assertCashCeilingAllowed({
+          country,
+          cashPaidSoFar: 50_000,
+          payments: [{ method: 'CASH', amount: 20_000 }],
+        }),
+      ).not.toThrow();
+    }
+  });
+
+  it('does not count card money: 8,000 cash + 5,000 card is allowed', () => {
+    expect(() =>
+      assertCashCeilingAllowed({
+        country: 'GR',
+        cashPaidSoFar: 0,
+        payments: [
+          { method: 'CASH', amount: 8_000 },
+          { method: 'CARD', amount: 5_000 },
+        ],
+      }),
+    ).not.toThrow();
+  });
+
+  it('sums cash lines within one checkout: 8,000 + 3,000 cash (with 2,000 card) is refused', () => {
+    expect(() =>
+      assertCashCeilingAllowed({
+        country: 'GR',
+        cashPaidSoFar: 0,
+        payments: [
+          { method: 'CASH', amount: 8_000 },
+          { method: 'CASH', amount: 3_000 },
+          { method: 'CARD', amount: 2_000 },
+        ],
+      }),
+    ).toThrow(/may not exceed 10000\.00/);
+  });
+
+  it('counts earlier cash part-payments: 8,000 paid, 2,000 more cash refused', () => {
+    // 8,000 + 2,000 = 10,000 — exactly the cap is allowed.
+    expect(() =>
+      assertCashCeilingAllowed({
+        country: 'GR',
+        cashPaidSoFar: 8_000,
+        payments: [{ method: 'CASH', amount: 2_000 }],
+      }),
+    ).not.toThrow();
+    expect(() =>
+      assertCashCeilingAllowed({
+        country: 'GR',
+        cashPaidSoFar: 8_000,
+        payments: [{ method: 'CASH', amount: 2_000.01 }],
+      }),
+    ).toThrow(BadRequestException);
+  });
+
+  it('accepts filling to exactly 10,000 across part-payments', () => {
+    expect(() =>
+      assertCashCeilingAllowed({
+        country: 'GR',
+        cashPaidSoFar: 9_999.99,
+        payments: [{ method: 'CASH', amount: 0.01 }],
+      }),
+    ).not.toThrow();
+  });
+
+  it('never refuses an empty or card-only checkout', () => {
+    expect(() =>
+      assertCashCeilingAllowed({ country: 'GR', cashPaidSoFar: 10_000, payments: [] }),
+    ).not.toThrow();
+    expect(() =>
+      assertCashCeilingAllowed({
+        country: 'GR',
+        cashPaidSoFar: 10_000,
+        payments: [{ method: 'IRIS', amount: 5_000 }],
+      }),
+    ).not.toThrow();
   });
 });
 

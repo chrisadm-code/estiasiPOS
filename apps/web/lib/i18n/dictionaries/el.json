@@ -2850,6 +2850,7 @@
   "pos.checkout.cancelledHint": "Τα δελτία κουζίνας αποσύρθηκαν και το τραπέζι είναι ξανά ελεύθερο. Η παραγγελία παραμένει στο Ιστορικό.",
   "pos.checkout.cancelledInfo": "Η παραγγελία #{number} ακυρώθηκε",
   "pos.checkout.cashReceived": "Μετρητά που δόθηκαν",
+  "pos.checkout.cashCeiling": "Μετρητά πάνω από το όριο: οι μετρητικές πληρωμές στον λογαριασμό δεν μπορεί να ξεπερνούν τα {limit}. Μετά τα μετρητά που έχουν ήδη εξοφληθεί, το πολύ {cashRemaining} ακόμη μπορεί να εισπραχθεί σε μετρητά — τα υπόλοιπα με κάρτα ή IRIS.",
   "pos.checkout.changeDue": "Ρέστα {amount}",
   "pos.checkout.check": "Έλεγχος",
   "pos.checkout.clamped": "{method} μπορεί να καλύψει μόνο το υπόλοιπο ({balance})· μόνο αυτό θα χρεωθεί.",

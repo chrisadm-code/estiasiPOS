@@ -2850,6 +2850,7 @@
   "pos.checkout.cancelledHint": "The kitchen tickets were withdrawn and the table is free again. The order stays in History.",
   "pos.checkout.cancelledInfo": "Order #{number} was cancelled",
   "pos.checkout.cashReceived": "Cash received",
+  "pos.checkout.cashCeiling": "Cash over the limit: cash payments on this bill may not exceed {limit}. After the cash already paid, at most {cashRemaining} more can be taken in cash — take the rest by card or IRIS.",
   "pos.checkout.changeDue": "Change due {amount}",
   "pos.checkout.check": "Check",
   "pos.checkout.clamped": "{method} can only pay the balance ({balance}); only that will be charged.",

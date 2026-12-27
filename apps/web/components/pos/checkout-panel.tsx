@@ -475,6 +475,15 @@ export function CheckoutPanel({
 
   const kitchen = live ? kitchenProgress(live.kots.map((k) => k.status)) : null;
   const paidSoFar = live?.payments ?? [];
+  // Greek cash ceiling: the bill's total cash content may not exceed 10,000
+  // (exactly 10,000 is allowed). Cash already paid counts too, so a 8,000 cash
+  // part-payment leaves 2,000 more cash; card/IRIS lines don't count.
+  const cashSoFar = paidSoFar
+    .filter((p) => p.method === "CASH")
+    .reduce((sum, p) => sum + Number(p.amount), 0);
+  const cashTotal = round2(cashSoFar + (method === "CASH" ? plan.applied : 0));
+  const cashAtCap = settings?.branch.country?.toUpperCase() === "GR" && cashTotal > 10000;
+  const cashRemaining = round2(10000 - cashSoFar);
   const partialLabel = t("pos.checkout.partialPayment", { amount: formatCurrency(plan.applied) });
 
   return (
@@ -787,6 +796,11 @@ export function CheckoutPanel({
                   {t("pos.checkout.clamped", { method, balance: formatCurrency(remainingDue) })}
                 </p>
               )}
+              {cashAtCap && (
+                <p className="rounded-lg bg-destructive/10 px-3 py-2 text-sm font-medium text-destructive" role="alert">
+                  {t("pos.checkout.cashCeiling", { limit: formatCurrency(10000), cashRemaining: formatCurrency(Math.max(cashRemaining, 0)) })}
+                </p>
+              )}
             </div>
           )}
 
@@ -1044,7 +1058,7 @@ export function CheckoutPanel({
       <div className="sticky bottom-0 z-10 -mx-1 bg-card px-1 pb-1 pt-2 max-lg:border-t max-lg:border-border max-lg:shadow-[0_-8px_12px_-10px_rgba(0,0,0,0.25)]">
         <Button
           className="h-12 w-full text-base"
-          disabled={checkout.isPending || !bill || repricing || !plan.valid}
+          disabled={checkout.isPending || !bill || repricing || !plan.valid || cashAtCap}
           onClick={handleCheckout}
         >
           {checkout.isPending

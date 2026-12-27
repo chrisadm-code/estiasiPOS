@@ -38,6 +38,7 @@ import {
 } from './pricing';
 import {
   computeBill,
+  assertCashCeilingAllowed,
   assertEnteredAmountMatches,
   assertManualDiscountAllowed,
   discountPercentOf,
@@ -2093,6 +2094,17 @@ export class OrdersService {
     // payment of €10.69 is either a part payment the cashier typed, or a bug —
     // and a bug must never be booked silently as a part payment.
     assertEnteredAmountMatches(dto.amountToPay, dto.payments);
+
+    // Greek cash ceiling (>10,000 in cash on the bill is refused, see
+    // assertCashCeilingAllowed). Cash already recorded in earlier
+    // part-payments counts toward the figure.
+    assertCashCeilingAllowed({
+      country: branch.country,
+      cashPaidSoFar: order.payments
+        .filter((p) => p.method === 'CASH')
+        .reduce((sum, p) => sum + Number(p.amount), 0),
+      payments: dto.payments,
+    });
 
     let stockSkipped: { menuItemId: string; name: string; reason: string }[] =
       [];

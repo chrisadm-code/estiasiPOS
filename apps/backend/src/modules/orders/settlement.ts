@@ -266,6 +266,45 @@ export function assertEnteredAmountMatches(
 }
 
 /**
+ * Greek cash ceiling: the total cash content of the bill may not exceed
+ * 10,000.00 (strictly above the cap is blocked; exactly the cap is allowed).
+ * The check is on the CASH TOTAL OF THE BILL, not on any single payment line:
+ * earlier cash part-payments already recorded on the order count too, so
+ * 8,000 cash + 5,000 card is fine (cash total 8,000), 8,000 + 3,000 cash is
+ * refused (11,000) even when a 2,000 card line sits next to it, and 8,000
+ * cash today plus 3,000 cash in an earlier part-payment is refused too.
+ * Non-cash money — card, IRIS/UPI, bank transfer, gift card, loyalty — never
+ * counts toward the figure.
+ */
+export const CASH_CEILING_GR = 10_000;
+
+export function assertCashCeilingAllowed(args: {
+  /** ISO 3166-1 alpha-2 country of the restaurant/branch. */
+  country: string | null | undefined;
+  /** Cash amounts already recorded on the order (earlier part-payments). */
+  cashPaidSoFar: number;
+  /** Cash lines of the checkout being validated. */
+  payments: PaymentLineInput[];
+}): void {
+  if ((args.country ?? '').toUpperCase() !== 'GR') return;
+  const entering = round2(
+    args.payments.reduce(
+      (sum, p) => (p.method === 'CASH' ? sum + round2(Number(p.amount)) : sum),
+      0,
+    ),
+  );
+  const cashTotal = round2(round2(Number(args.cashPaidSoFar)) + entering);
+  if (cashTotal > CASH_CEILING_GR) {
+    throw new BadRequestException(
+      `Cash payments may not exceed ${CASH_CEILING_GR.toFixed(2)} — the bill ` +
+        `already carries ${round2(Number(args.cashPaidSoFar)).toFixed(2)} in cash and ` +
+        `this attempt adds ${entering.toFixed(2)}. Use a bank method ` +
+        '(card, IRIS) for the rest.',
+    );
+  }
+}
+
+/**
  * Discount guardrails for a manual (cashier-entered) discount.
  *
  * The cap is a share of the bill subtotal, so a flat amount is compared by its
