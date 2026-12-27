@@ -626,33 +626,32 @@ describe('isSplitBillSettled', () => {
   });
 });
 
-
 describe('assertCashCeilingAllowed (Greek cash ceiling, strictly >10,000 refused)', () => {
-  it.each([
-    ['GR'],
-    ['gr'],
-  ])('accepts exactly the cap for %s (10,000.00 is allowed)', (country) => {
-    expect(() =>
-      assertCashCeilingAllowed({
-        country,
-        cashPaidSoFar: 0,
-        payments: [{ method: 'CASH', amount: CASH_CEILING_GR }],
-      }),
-    ).not.toThrow();
-  });
+  it.each([['GR'], ['gr']])(
+    'accepts exactly the cap for %s (10,000.00 is allowed)',
+    (country) => {
+      expect(() =>
+        assertCashCeilingAllowed({
+          country,
+          cashPaidSoFar: 0,
+          payments: [{ method: 'CASH', amount: CASH_CEILING_GR }],
+        }),
+      ).not.toThrow();
+    },
+  );
 
-  it.each([
-    ['GR'],
-    ['gr'],
-  ])('refuses one cent above the cap for %s', (country) => {
-    expect(() =>
-      assertCashCeilingAllowed({
-        country,
-        cashPaidSoFar: 0,
-        payments: [{ method: 'CASH', amount: 10_000.01 }],
-      }),
-    ).toThrow(BadRequestException);
-  });
+  it.each([['GR'], ['gr']])(
+    'refuses one cent above the cap for %s',
+    (country) => {
+      expect(() =>
+        assertCashCeilingAllowed({
+          country,
+          cashPaidSoFar: 0,
+          payments: [{ method: 'CASH', amount: 10_000.01 }],
+        }),
+      ).toThrow(BadRequestException);
+    },
+  );
 
   it('ignores non-GR countries entirely', () => {
     for (const country of ['IN', 'DE', null, undefined, '']) {
@@ -723,7 +722,11 @@ describe('assertCashCeilingAllowed (Greek cash ceiling, strictly >10,000 refused
 
   it('never refuses an empty or card-only checkout', () => {
     expect(() =>
-      assertCashCeilingAllowed({ country: 'GR', cashPaidSoFar: 10_000, payments: [] }),
+      assertCashCeilingAllowed({
+        country: 'GR',
+        cashPaidSoFar: 10_000,
+        payments: [],
+      }),
     ).not.toThrow();
     expect(() =>
       assertCashCeilingAllowed({
