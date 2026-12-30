@@ -183,6 +183,23 @@ export const BUILTIN_CATALOG: CatalogSeed[] = [
     sources: [S.vivaCloudTerminal, S.vivaPosCredentials],
   },
   {
+    key: 'payone-tim-terminal',
+    name: 'PAYONE Terminal (TIM / Worldline)',
+    countries: ['DE', 'AT'],
+    integration:
+      'Worldline TIM Terminal API v2 (Nexo 5.1) — serverseitiger Sale an ein cloudverbundenes Terminal',
+    docsUrl:
+      'https://docs.instore.worldline-solutions.com/terminal-api/api-reference/',
+    adapter: 'payone-tim-terminal',
+    notes:
+      'Der servergetriebene Weg zum PAYONE-Terminal: die Kasse dispatcht den Sale per REST (Nexo Retailer 5.1) an ein bei TIM/TCC angemeldetes Terminal, das Ergebnis kommt als Nexo-Antwort oder über GET /transactions/{id}/status. Kein Browser-Handoff, damit auch von einer Desktop-Kasse nutzbar. Beträge gehen als Dezimalbeträge (TotalAmount); die Transaktions-ID (ExchangeIdentification) wird deterministisch aus der Bezahl-Referenz erzeugt, damit ein Retry nie doppelt abbucht. NOCH OFFEN: End-to-End-Validierung gegen die PAYONE-Sandbox (kein Partner-Zugang) — Auth-Bindung (GCS v1HMAC vs. JWT) und echte Terminalflüsse sind bis dahin unbestätigt.',
+    sources: [
+      'https://docs.instore.worldline-solutions.com/terminal-api/api-reference/',
+      'https://docs.commerce.payone.com/',
+      'https://developer.payone.com/en/integration/api-developer-guide/manual-authentication',
+    ],
+  },
+  {
     key: 'paypal-braintree',
     name: 'PayPal / Braintree',
     countries: ['US', 'GB'],
