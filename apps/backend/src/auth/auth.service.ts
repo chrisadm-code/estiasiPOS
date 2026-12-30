@@ -3,7 +3,10 @@ import {
   NotFoundException,
   BadRequestException,
   ConflictException,
+  HttpException,
+  HttpStatus,
   Injectable,
+  Logger,
   UnauthorizedException,
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
@@ -36,6 +39,25 @@ type LoginCandidate = Prisma.UserGetPayload<{
 const BCRYPT_ROUNDS = 12;
 
 /**
+ * Wrong sign-ins allowed against ONE credential before it is refused.
+ *
+ * The per-IP throttle (@Throttle 5/min on login and pin-login) cannot see a
+ * distributed caller: spread over enough addresses, nobody trips it, and
+ * behind the web container every visitor shares one address anyway. So the
+ * account itself remembers its failures. A 4-digit PIN is only 10,000
+ * possibilities — without this, that space is walkable in under an hour.
+ *
+ * Bounded on purpose: the lock is short and a locked attempt does NOT extend
+ * it, so somebody who knows a login ID cannot keep the real holder out
+ * indefinitely. The residual cost is that a determined attacker can lock an
+ * account out for LOCKOUT_MS at a time; that is the accepted trade for a
+ * closed-signup, self-hosted install, where the alternative — unlimited
+ * guessing — is strictly worse.
+ */
+const LOCKOUT_AFTER = 5;
+const LOCKOUT_MS = 15 * 60_000;
+
+/**
  * Hash compared against when no account matched, so an unknown login ID costs
  * the same wall-clock time as a wrong password on a real one. Computed lazily
  * once per process at the same cost as register(), then reused. The plaintext
@@ -50,13 +72,133 @@ function dummyPasswordHash(): Promise<string> {
   return dummyHash;
 }
 
+/**
+ * How long the account is blocked once it reaches LOCKOUT_AFTER failures.
+ *
+ * Three tiers — 15 min for 5-9 failures a credential, 30 min for 10-14, one
+ * hour from 15 on. The tiers exist because a flat lock still allows 480
+ * guesses a day, which is 21 days for a 4-digit PIN; escalating takes that to
+ * a handful of guesses per day inside a day or two. The cap at one hour is
+ * deliberate: an attacker who knows a login ID must not be able to shut a real
+ * person out for longer than a shift, so the lockout of a genuine user stays
+ * bounded.
+ */
+function lockDurationMs(failures: number): number {
+  const tier = Math.min(
+    2,
+    Math.floor(Math.max(0, failures - LOCKOUT_AFTER) / LOCKOUT_AFTER),
+  );
+  return LOCKOUT_MS * 2 ** tier;
+}
+
+/** 429 for a signed-in-attempt against a locked credential, with a wait the UI can show. */
+function lockException(until: Date): HttpException {
+  const msLeft = Math.max(0, until.getTime() - Date.now());
+  const minutes = Math.max(1, Math.ceil(msLeft / 60_000));
+  return new HttpException(
+    {
+      message: `Too many failed sign-ins. Try again in ${minutes} ${
+        minutes === 1 ? 'minute' : 'minutes'
+      }.`,
+      code: 'SIGN_IN_LOCKED',
+      retryAfterSeconds: Math.max(1, Math.ceil(msLeft / 1000)),
+    },
+    HttpStatus.TOO_MANY_REQUESTS,
+  );
+}
+
 @Injectable()
 export class AuthService {
+  private readonly logger = new Logger(AuthService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly jwt: JwtService,
     private readonly twoFactor: TwoFactorService,
   ) {}
+
+  /**
+   * Counts one wrong password against every account this attempt was compared
+   * to, and locks each one that reached the threshold.
+   *
+   * The increment is atomic (`{ increment: 1 }`) rather than a read-modify-
+   * write: parallel guesses would otherwise all read the same count and the
+   * last write would win, letting a burst slip past the threshold — the same
+   * reason TableSessionsService increments rather than assigns.
+   *
+   * An empty list still costs one round trip. That is deliberate: an unknown
+   * login ID must not answer measurably faster than a wrong password on a real
+   * account, which is the property the dummy-hash equaliser establishes for
+   * the bcrypt cost. Without this pad the extra writes would reintroduce user
+   * enumeration through response timing.
+   */
+  private async recordPasswordFailures(userIds: string[]): Promise<void> {
+    if (userIds.length === 0) {
+      await this.prisma.user.updateMany({
+        where: { id: { in: [] } },
+        data: { failedLoginCount: { increment: 1 } },
+      });
+      return;
+    }
+    for (const userId of userIds) {
+      const row = await this.prisma.user.update({
+        where: { id: userId },
+        data: { failedLoginCount: { increment: 1 } },
+        select: { failedLoginCount: true },
+      });
+      if (row.failedLoginCount < LOCKOUT_AFTER) continue;
+      const until = new Date(Date.now() + lockDurationMs(row.failedLoginCount));
+      await this.prisma.user.update({
+        where: { id: userId },
+        data: { loginLockedUntil: until },
+      });
+      this.logger.warn(
+        `Account ${userId} locked until ${until.toISOString()} after ${row.failedLoginCount} failed password sign-ins`,
+      );
+    }
+  }
+
+  /** Same contract as recordPasswordFailures, for the PIN credential. */
+  private async recordPinFailure(userId: string): Promise<void> {
+    const row = await this.prisma.user.update({
+      where: { id: userId },
+      data: { failedPinCount: { increment: 1 } },
+      select: { failedPinCount: true },
+    });
+    if (row.failedPinCount < LOCKOUT_AFTER) return;
+    const until = new Date(Date.now() + lockDurationMs(row.failedPinCount));
+    await this.prisma.user.update({
+      where: { id: userId },
+      data: { pinLockedUntil: until },
+    });
+    this.logger.warn(
+      `Account ${userId} PIN locked until ${until.toISOString()} after ${row.failedPinCount} failed PIN sign-ins`,
+    );
+  }
+
+  /** Clears the password counters after a successful sign-in. No-op when already clear. */
+  private async clearPasswordFailures(
+    userId: string,
+    known: { failedLoginCount?: number | null; loginLockedUntil?: Date | null },
+  ): Promise<void> {
+    if (!known.failedLoginCount && !known.loginLockedUntil) return;
+    await this.prisma.user.update({
+      where: { id: userId },
+      data: { failedLoginCount: 0, loginLockedUntil: null },
+    });
+  }
+
+  /** Clears the PIN counters after a successful sign-in. No-op when already clear. */
+  private async clearPinFailures(
+    userId: string,
+    known: { failedPinCount?: number | null; pinLockedUntil?: Date | null },
+  ): Promise<void> {
+    if (!known.failedPinCount && !known.pinLockedUntil) return;
+    await this.prisma.user.update({
+      where: { id: userId },
+      data: { failedPinCount: 0, pinLockedUntil: null },
+    });
+  }
 
   private toSessionUser(user: {
     id: string;
@@ -144,6 +286,13 @@ export class AuthService {
     // Count the password checks actually performed so the unknown-ID path can
     // pad itself to the very same cost (see spendDummyChecks below).
     let passwordChecks = 0;
+    // Every account this attempt was compared against. A wrong password is
+    // counted against each of them, because one address can belong to an
+    // account in several restaurants on a multi-tenant server.
+    const tried: string[] = [];
+    // The latest lock among the accounts this ID resolves to, if any account is
+    // locked right now.
+    let lockedUntil: Date | null = null;
     // An email address, or a phone number as the login ID (delivery riders).
     // Every failure gives the same message so nothing reveals which IDs exist.
     if (id.includes('@')) {
@@ -158,20 +307,49 @@ export class AuthService {
       });
       for (const u of candidates) {
         passwordChecks++;
-        if (await bcrypt.compare(dto.password, u.passwordHash)) {
+        // The password is always compared, even on a locked account. Skipping
+        // the compare would make a locked account answer faster than a live
+        // one, and that difference alone tells an attacker the address exists.
+        const lockedAt =
+          u.loginLockedUntil && u.loginLockedUntil > new Date()
+            ? u.loginLockedUntil
+            : null;
+        const matches = await bcrypt.compare(dto.password, u.passwordHash);
+        if (matches) {
+          if (lockedAt) {
+            // Right password, but the account is inside its lockout window.
+            // Reported as a wait, not as a success, and not as a count.
+            if (!lockedUntil || lockedAt > lockedUntil) lockedUntil = lockedAt;
+            continue;
+          }
           user = u;
           break;
         }
+        // A wrong password on an already-locked account is neither counted
+        // (that would extend the lock) nor reported as a lock: the 429 is
+        // reserved for the correct password above, so failing with guesses can
+        // never be used to probe whether an address exists.
+        if (!lockedAt) tried.push(u.id);
       }
     } else {
       const found = await this.findLoginCandidate(id, dto.password);
       user = found.user;
       passwordChecks = found.checks;
+      tried.push(...found.tried);
+      lockedUntil = found.lockedUntil;
     }
     if (!user) {
       // Spend the same bcrypt cost when the ID is unknown, so timing does not
       // reveal whether the account exists.
       await this.spendDummyChecks(dto.password, passwordChecks);
+      // Counted only when nothing matched: a wrong password tried against a
+      // first tenant before the right one matched does not penalise the other.
+      await this.recordPasswordFailures(tried);
+      // `lockedUntil` is only ever set by a password that MATCHED, so this 429
+      // can only fire for somebody who already knows the credential. A wrong
+      // password on a locked account stays a plain 401 above, which keeps the
+      // lockout from becoming an existence oracle.
+      if (lockedUntil) throw lockException(lockedUntil);
       throw new UnauthorizedException('Invalid login ID or password');
     }
 
@@ -199,6 +377,9 @@ export class AuthService {
         });
       }
     }
+    // Only after everything above passed: a correct password followed by a
+    // wrong 2FA code throws before this line, so it must not clear the count.
+    await this.clearPasswordFailures(user.id, user);
     return this.issueSession(user, dto.deviceId);
   }
 
@@ -217,27 +398,56 @@ export class AuthService {
     }
   }
 
-  /** Phone-number login: compare real digits, then the password, against every active match. */
+  /**
+   * Phone-number login: compare real digits, then the password, against every
+   * active match.
+   *
+   * Returns the accounts compared against (`tried`) and the latest lock among
+   * them, so the caller can count a failure against each and report a locked
+   * account. Every candidate is compared, locked or not, so none can be told
+   * apart from a live one by response time.
+   */
   private async findLoginCandidate(
     id: string,
     password: string,
-  ): Promise<{ user: LoginCandidate | null; checks: number }> {
+  ): Promise<{
+    user: LoginCandidate | null;
+    checks: number;
+    tried: string[];
+    lockedUntil: Date | null;
+  }> {
     const tail = id.replace(/\D/g, '').slice(-10);
-    if (tail.length < 6) return { user: null, checks: 0 };
+    if (tail.length < 6)
+      return { user: null, checks: 0, tried: [], lockedUntil: null };
     const candidates = await this.prisma.user.findMany({
       where: { isActive: true, phone: { endsWith: tail.slice(-6) } },
       include: permissionInclude,
       take: 10,
     });
     let checks = 0;
+    const tried: string[] = [];
+    let lockedUntil: Date | null = null;
     for (const u of candidates) {
       if ((u.phone ?? '').replace(/\D/g, '').slice(-10) !== tail) continue;
       checks++;
-      if (await bcrypt.compare(password, u.passwordHash)) {
-        return { user: u, checks };
+      // Always compare, for the same reason as the email path: a locked
+      // account that skipped bcrypt would answer faster than a live one and
+      // reveal that the number exists.
+      const lockedAt =
+        u.loginLockedUntil && u.loginLockedUntil > new Date()
+          ? u.loginLockedUntil
+          : null;
+      const matches = await bcrypt.compare(password, u.passwordHash);
+      if (matches) {
+        if (lockedAt) {
+          if (!lockedUntil || lockedAt > lockedUntil) lockedUntil = lockedAt;
+          continue;
+        }
+        return { user: u, checks, tried, lockedUntil };
       }
+      if (!lockedAt) tried.push(u.id);
     }
-    return { user: null, checks };
+    return { user: null, checks, tried, lockedUntil };
   }
 
   async register(dto: RegisterDto) {
@@ -351,8 +561,26 @@ export class AuthService {
       throw reject();
     }
 
+    // A 4-digit PIN is only 10,000 possibilities, and the per-IP throttle does
+    // not stop a distributed caller. So the account remembers its own failures.
+    //
+    // The pinHash is compared even while the account is locked, and the 429 is
+    // raised only when the PIN is actually correct. Returning 429 on a wrong
+    // PIN would make the lockout itself an oracle: five guesses would then tell
+    // an attacker whether a userId exists, which is exactly what the single
+    // neutral message above is there to prevent.
+    const lockedAt =
+      user.pinLockedUntil && user.pinLockedUntil > new Date()
+        ? user.pinLockedUntil
+        : null;
     const valid = await bcrypt.compare(dto.pin, user.pinHash);
-    if (!valid) throw reject();
+    if (!valid) {
+      // Not counted while locked: that would let an attacker hold the lock open.
+      if (!lockedAt) await this.recordPinFailure(user.id);
+      throw reject();
+    }
+    if (lockedAt) throw lockException(lockedAt);
+    await this.clearPinFailures(user.id, user);
 
     // Bind the session to the device like password login, so a PIN login on a
     // phone that was later revoked (did removed from the device list) is
