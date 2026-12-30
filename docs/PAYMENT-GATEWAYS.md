@@ -23,6 +23,7 @@ shown (at most five, integrated ones first).
 | Stripe Terminal | US, GB, ES, GR | Card-present sale on a Stripe reader, refunds | `stripe-terminal` | Implemented, not run live. Needs a physical reader connected from the POS browser; reader availability per country must be checked in the Stripe dashboard |
 | Viva.com Terminal | GR | App-to-app: a deep link opens the Viva Terminal app on the same Android device | `viva` | Implemented and exercised against the Viva.com demo environment. No webhook: the result comes back through the POS device callback and is verified server-side |
 | Viva.com Cloud Terminal | GR | Server-side sale to a registered terminal, result by session polling | `viva-cloud-terminal` | Implemented and exercised against the demo environment. No browser handoff, so it also works from a desktop till. Needs the *POS APIs Credentials*, not the *Smart Checkout Credentials* (those are rejected with HTTP 401), and a terminal signed in to the Viva Terminal app |
+| PAYONE Terminal (TIM / Worldline) | DE, AT | Server-side sale to a cloud-connected terminal via the Worldline TIM Terminal API v2 (Nexo 5.1), result from the transaction-status endpoint | `payone-tim-terminal` | **Adapter implemented, end-to-end NOT validated** — no PAYONE partner/sandbox access, so neither the GCS-v1HMAC signing nor a real terminal sale has been exercised. Protocol shapes come from the published TIM v2 OpenAPI specification; the transaction id is derived deterministically from the payment reference, so a retry cannot double-charge. No webhook: the nexoResponse signature is undocumented, so the outcome is proven server-to-server by `GET /transactions/{id}/status`. Interface model, status mapping and the open-point register are documented in the adapter header comment and in the published TIM v2 OpenAPI specification; the operator copy is `audit9001/08-technische-integration-payone-tim.odt` (QMS-08, local audit set — untracked by design, see `.gitignore`) |
 | Adyen (IRIS Payment Link) | GR | Checkout payment link restricted to IRIS | `adyen` | Implemented, not run live. IRIS only (`allowedPaymentMethods=["iris"]`); a CARD-rail intent is rejected. Go-live needs IRIS enabled in the Adyen Customer Area (DIAS code + merchant account + stores) |
 | PayU, CCAvenue, BillDesk, PhonePe, PayPal / Braintree, PayPal, Square, Worldpay, Checkout.com, Redsys, PAYCOMET | listed | none | — | **Listed for reference only. EstiasiPOS cannot take payments through them yet** and refuses to store credentials for them. PhonePe ships switched off |
 
@@ -38,10 +39,12 @@ create a Checkout Session from the till, even though the adapter supports it. Ca
 Adyen set the flag and do render. This is a code fix (one line), not a documentation choice;
 until it lands, do not describe Stripe as a working till flow.
 
-**Refunds:** only Stripe and Stripe Terminal can be refunded from EstiasiPOS (see below).
-Cashfree refunds are made in the Cashfree dashboard and recorded here as an *Other* refund;
-Viva refunds are started in the Viva app; an Adyen IRIS payment is refunded in the Adyen
-Customer Area. Test payments cannot be refunded (no money moved).
+**Refunds:** only Stripe, Stripe Terminal and PAYONE (TIM) can be refunded from EstiasiPOS (see
+below). PAYONE refunds are *referenced* refunds — the adapter sends a Nexo `Refund` pointing at the
+original transaction record, so an unreferenced refund (card physically presented without the
+original slip) is deliberately not offered. Cashfree refunds are made in the Cashfree dashboard and
+recorded here as an *Other* refund; Viva refunds are started in the Viva app; an Adyen IRIS payment
+is refunded in the Adyen Customer Area. Test payments cannot be refunded (no money moved).
 
 ## The gateway-free bank QR
 
@@ -180,6 +183,7 @@ Use each provider's own sandbox:
 | Cashfree | Cashfree sandbox keys (a payer phone number is required) |
 | Viva.com (both paths) | `demo.vivapayments.com`, POS APIs Credentials, second factor `111111`; IRIS is simulated by a 7.34 EUR sale |
 | Adyen | Adyen test API key and merchant account; IRIS itself still has to be enabled for live |
+| PAYONE (TIM) | No sandbox exercised yet: no partner access exists. When one is available, enter the UMID and UTID in Settings → Payments and press *Test* — it lists the terminals connected to the cloud, which separates "wrong credentials" from "no terminal connected". Until then treat this connection as unproven |
 
 For the hosted providers, create a bill at the POS, press *Create payment link* in the checkout
 panel, pay with the provider's test instrument, and watch Settings → Payments → Recent online
