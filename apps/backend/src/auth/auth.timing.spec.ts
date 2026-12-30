@@ -45,6 +45,14 @@ function build(candidates: unknown[]) {
     user: {
       findMany: jest.fn().mockResolvedValue(candidates),
       findUnique: jest.fn().mockResolvedValue(null),
+      // The lockout counters: one failure counted against an account, still
+      // below the threshold, so no lock write follows and the bcrypt/compare
+      // call counts this suite asserts stay untouched.
+      update: jest
+        .fn()
+        .mockResolvedValue({ failedLoginCount: 1, failedPinCount: 1 }),
+      // The unknown-ID timing pad in recordPasswordFailures.
+      updateMany: jest.fn().mockResolvedValue({ count: 0 }),
     },
   };
   const jwt = { signAsync: jest.fn().mockResolvedValue('token') };

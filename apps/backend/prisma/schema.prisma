@@ -365,6 +365,16 @@ model User {
   sessionsValidFrom       DateTime?
   twoFactorLastStep       Int? // last accepted TOTP step: a code works once
 
+  // Failed-sign-in lockout, counted per credential rather than per source IP:
+  // the per-IP throttle stops one host from guessing, but a distributed caller
+  // never trips it, so the account itself has to remember. Password and PIN are
+  // separate pairs so a waiter fat-fingering a terminal PIN cannot lock the
+  // manager's password. Both reset on a successful sign-in.
+  failedLoginCount        Int       @default(0)
+  loginLockedUntil        DateTime?
+  failedPinCount          Int       @default(0)
+  pinLockedUntil          DateTime?
+
   // Delivery rider app: on duty, and the last position the rider's phone reported.
   riderOnline     Boolean   @default(false)
   riderLat        Float?
