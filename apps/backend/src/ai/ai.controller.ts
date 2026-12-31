@@ -6,6 +6,7 @@ import {
   Req,
   UsePipes,
 } from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
 import { z } from 'zod';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe';
@@ -61,6 +62,11 @@ export class ExecuteActionDto {
 export class AiController {
   constructor(private readonly aiService: AiService) {}
 
+  // Every call is billed to the operator's own provider key (GEMINI_API_KEY /
+  // OPENAI_API_KEY), so the app-wide 300/min is far too generous: one signed-in
+  // account could burn a month of quota in minutes. Vision requests carry up to
+  // 8 MB of base64, which is what the raised body limit exists for.
+  @Throttle({ default: { limit: 20, ttl: 60_000 } })
   @Post('chat')
   @UsePipes(new ZodValidationPipe(chatSchema))
   async chat(@Body() dto: ChatDto, @Req() req: AuthenticatedRequest) {
@@ -73,6 +79,9 @@ export class AiController {
     });
   }
 
+  // Runs up to MAX_ACTIONS tool calls per request, each a real database
+  // mutation, so it is throttled tighter than chat rather than looser.
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @Post('execute-action')
   async executeAction(
     @Body() dto: ExecuteActionDto,
