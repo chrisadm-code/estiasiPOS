@@ -16,6 +16,13 @@ export class DownloadsController {
   // this deliberately avoids the "fake urgency / fabricated social proof"
   // dark pattern the EU's Digital Services Act and consumer-protection
   // practice prohibit.
+  //
+  // Throttled like /go/:channel below (OWASP L-3, 2026-12-31): it is the last
+  // unauthenticated route outside the deliberately public guest pages that sat
+  // on the app-wide 300/min alone. Cheap and read-only, so this is hygiene
+  // rather than a hole — but an anonymous caller should not get a free 300/min
+  // query budget against the database either.
+  @Throttle({ default: { limit: 60, ttl: 60_000 } })
   @Get('stats')
   stats() {
     return this.downloads.stats();

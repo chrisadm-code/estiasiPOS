@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Injectable,
   Logger,
   OnModuleDestroy,
@@ -107,6 +108,21 @@ type Tx = Prisma.TransactionClient;
 
 const PULL_PAGE = 500;
 const PUSH_PAGE = 200;
+/**
+ * Most changes one push call may carry.
+ *
+ * PUSH_PAGE is what a well-behaved client sends — it pages its own log with that
+ * LIMIT — so this is the protocol contract, not a guess. Before this bound a
+ * peer holding the shared key could send an arbitrarily large batch per call
+ * with a 120 s transaction behind it, and the 60/min throttle still allowed
+ * hundreds of thousands of rows a minute: bounded per call, unbounded per
+ * minute (OWASP L-2, 2026-12-31).
+ *
+ * Refused rather than truncated on purpose. Silently dropping the tail would
+ * leave the sender believing those changes had been accepted, and it would page
+ * past them on its next pull — a data-loss bug dressed as a limit.
+ */
+export const MAX_PUSH_CHANGES = PUSH_PAGE;
 const MAX_FK_PASSES = 6;
 const INTERVAL_MS = 30_000;
 const MAX_CONFLICTS_KEPT = 50;
@@ -506,6 +522,13 @@ export class SyncService implements OnModuleInit, OnModuleDestroy {
   }
 
   async push(device: string, changes: SyncChange[]) {
+    // Defence in depth: the controller checks the same bound before the body is
+    // parsed into work, but push() is also reachable from applyChanges callers.
+    if (changes.length > MAX_PUSH_CHANGES) {
+      throw new BadRequestException(
+        `Too many changes in one push (${changes.length}); send at most ${MAX_PUSH_CHANGES} per call`,
+      );
+    }
     return this.applyChanges(changes, {
       origin: device,
       tieWins: false,
