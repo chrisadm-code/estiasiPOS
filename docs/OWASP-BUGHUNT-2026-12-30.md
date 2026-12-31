@@ -1,5 +1,5 @@
 # OWASP Bug-Hunt Pass — 2026-12-30
-<!-- qms: id=QMS-SEC-OWASP-2026-12-30 version=1.0 stand=2026-12-30 autor=chrisadm naechste-pruefung=2027-06-30 -->
+<!-- qms: id=QMS-24 version=1.0 stand=2026-12-30 autor=chrisadm freigabe=chrisadm naechste-pruefung=2027-06-30 -->
 
 **Repo:** `/var/www/fork_for_myData/nodedr-restaurant-pos-grc-compatible` (EstiasiPOS-Fork, `estiasipos` 2.1.1)
 **Branch/HEAD zum Prüfzeitpunkt:** `master` @ `96ef063`

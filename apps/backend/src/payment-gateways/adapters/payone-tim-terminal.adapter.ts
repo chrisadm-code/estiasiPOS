@@ -1,7 +1,6 @@
 import { createHash, createHmac, randomUUID } from 'crypto';
 import {
   GatewayError,
-  type CreatePaymentInput,
   type CreatePaymentResult,
   type GatewayContext,
   type PaymentGatewayAdapter,
@@ -83,7 +82,9 @@ const apiBase = (c: GatewayContext) =>
  * nothing is started twice) instead of double-charging.
  */
 function exchangeIdFor(reference: string): string {
-  const h = createHash('sha256').update(`payone-tim:${reference}`).digest('hex');
+  const h = createHash('sha256')
+    .update(`payone-tim:${reference}`)
+    .digest('hex');
   return [
     h.slice(0, 8),
     h.slice(8, 12),
@@ -230,8 +231,7 @@ const parseAmount = (v: number | string | undefined): number => {
   return Number.isFinite(n) ? Math.round(n * 100) : 0;
 };
 
-const amountDecimal = (minor: number): number =>
-  Math.round(minor) / 100;
+const amountDecimal = (minor: number): number => Math.round(minor) / 100;
 
 /** True when the Nexo answer says the transaction was approved and captured. */
 function isApproved(block: NexoResponseBlock): boolean {
@@ -273,12 +273,17 @@ async function resolveTerminalUmid(
   if (pinned) return { utid: pinned, pinned: true };
   const m = await gatewayFetch<TimEnvelope>(
     `${apiBase(ctx)}/api/v2/merchants/${encodeURIComponent(umid)}`,
-    { headers: timHeaders(ctx, 'GET', `/api/v2/merchants/${encodeURIComponent(umid)}`) },
+    {
+      headers: timHeaders(
+        ctx,
+        'GET',
+        `/api/v2/merchants/${encodeURIComponent(umid)}`,
+      ),
+    },
   );
   const conn = (m?.data ?? m) as MerchantConnections | null;
-  const list = Array.isArray(conn?.connectedTerminals)
-    ? conn!.connectedTerminals!
-    : [];
+  const terminals = conn?.connectedTerminals;
+  const list = Array.isArray(terminals) ? terminals : [];
   const first = list[0]?.utid;
   if (!first) {
     throw new GatewayError(
@@ -317,7 +322,8 @@ export const payoneTimTerminalAdapter: PaymentGatewayAdapter & {
 } = {
   key: 'payone-tim-terminal',
   name: 'PAYONE Terminal (TIM / Worldline)',
-  docsUrl: 'https://docs.instore.worldline-solutions.com/terminal-api/api-reference/',
+  docsUrl:
+    'https://docs.instore.worldline-solutions.com/terminal-api/api-reference/',
   integration:
     'Worldline TIM Terminal API v2 (Nexo 5.1): serverseitiger Sale an ein cloudverbundenes Terminal, Ergebnis aus der Nexo-Antwort bzw. dem Transaktionsstatus-Endpunkt.',
   hostedCheckout: false,
@@ -358,8 +364,7 @@ export const payoneTimTerminalAdapter: PaymentGatewayAdapter & {
       secret: false,
       required: true,
       help: 'Die Unique-Merchant-ID aus dem PAYONE-/Worldline-Portal; Pfadsegment {umid} aller TIM-Endpunkte.',
-      validate: (v) =>
-        v.trim() === '' ? 'UMID darf nicht leer sein' : null,
+      validate: (v) => (v.trim() === '' ? 'UMID darf nicht leer sein' : null),
     },
     {
       key: 'terminalId',
@@ -386,9 +391,8 @@ export const payoneTimTerminalAdapter: PaymentGatewayAdapter & {
         headers: timHeaders(ctx, 'GET', path),
       });
       const conn = (env?.data ?? env) as MerchantConnections | null;
-      const list = Array.isArray(conn?.connectedTerminals)
-        ? conn!.connectedTerminals!
-        : [];
+      const terminals = conn?.connectedTerminals;
+      const list = Array.isArray(terminals) ? terminals : [];
       if (list.length === 0) {
         return {
           ok: true,
@@ -433,9 +437,7 @@ export const payoneTimTerminalAdapter: PaymentGatewayAdapter & {
       SaleToPOIServiceRequest: {
         Header: {
           ...nexoHeader(exchangeId),
-          ...(input.notifyUrl
-            ? { WebhookUrl: input.notifyUrl }
-            : {}),
+          ...(input.notifyUrl ? { WebhookUrl: input.notifyUrl } : {}),
         },
         ServiceRequest: {
           Environment: {
@@ -505,8 +507,7 @@ export const payoneTimTerminalAdapter: PaymentGatewayAdapter & {
         paidMinor: 0,
         requestedMinor: 0,
         currency: 'EUR',
-        providerMessage:
-          (env?.status ?? env?.message) ?? null,
+        providerMessage: env?.status ?? env?.message ?? null,
       };
     }
     const block = nexo.ServiceResponse;
@@ -600,9 +601,7 @@ export const payoneTimTerminalAdapter: PaymentGatewayAdapter & {
     const nexo2 = nexoOf(env);
     const response = nexo2?.ServiceResponse?.Response?.Response;
     if (response && response !== 'Successful') {
-      throw new GatewayError(
-        `PAYONE TIM: Refund abgelehnt (${response}).`,
-      );
+      throw new GatewayError(`PAYONE TIM: Refund abgelehnt (${response}).`);
     }
     return { providerRefundId: exchangeId, state: 'PENDING' };
   },

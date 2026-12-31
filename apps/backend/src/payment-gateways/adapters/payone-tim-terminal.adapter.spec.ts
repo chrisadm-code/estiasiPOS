@@ -22,7 +22,8 @@ const input = {
   reference: 'gp-tim-1',
   description: 'Tisch 4',
   returnUrl: 'https://x/pay/return?gp=1',
-  notifyUrl: 'https://x/api/v1/payment-gateways/webhook/r1/payone-tim-terminal/TEST',
+  notifyUrl:
+    'https://x/api/v1/payment-gateways/webhook/r1/payone-tim-terminal/TEST',
 };
 
 interface Call {
@@ -94,7 +95,12 @@ function useFetch(status: number, body: unknown) {
     .spyOn(globalThis, 'fetch')
     .mockImplementation((url: RequestInfo | URL, init?: RequestInit) => {
       calls.push({
-        url: typeof url === 'string' ? url : url instanceof URL ? url.href : url.url,
+        url:
+          typeof url === 'string'
+            ? url
+            : url instanceof URL
+              ? url.href
+              : url.url,
         method: init?.method ?? 'GET',
         body: typeof init?.body === 'string' ? init.body : '',
         headers: (init?.headers ?? {}) as Record<string, string>,
@@ -116,7 +122,12 @@ function useFetchQueue(...responses: { status: number; body: unknown }[]) {
       const next = responses.shift();
       if (!next) throw new Error('unexpected extra fetch call');
       calls.push({
-        url: typeof url === 'string' ? url : url instanceof URL ? url.href : url.url,
+        url:
+          typeof url === 'string'
+            ? url
+            : url instanceof URL
+              ? url.href
+              : url.url,
         method: init?.method ?? 'GET',
         body: typeof init?.body === 'string' ? init.body : '',
         headers: (init?.headers ?? {}) as Record<string, string>,
@@ -201,7 +212,12 @@ describe('payone-tim-terminal adapter (Worldline TIM v2)', () => {
   });
 
   it('never treats delivery statuses as payment outcomes', async () => {
-    for (const status of ['ACCEPTED', 'PROCESSING', 'PROCESSED', 'NO_RESPONSE_FROM_TERMINAL']) {
+    for (const status of [
+      'ACCEPTED',
+      'PROCESSING',
+      'PROCESSED',
+      'NO_RESPONSE_FROM_TERMINAL',
+    ]) {
       useFetch(200, {
         transactionId: '11111111-2222-4333-8444-555555555555',
         status,
@@ -257,14 +273,15 @@ describe('payone-tim-terminal adapter (Worldline TIM v2)', () => {
       },
     });
     const r = await payoneTimTerminalAdapter.refund(ctx, {
-      providerPaymentId: '2;00999100022;19940829991;79429;010099910002219940829991;',
+      providerPaymentId:
+        '2;00999100022;19940829991;79429;010099910002219940829991;',
       amountMinor: 500,
       currency: 'EUR',
       reference: 'gr-1',
     });
     expect(r.providerRefundId).toBeTruthy();
     expect(r.state).toBe('PENDING');
-    const tx = (lastBody().SaleToPOIServiceRequest as Record<string, unknown>);
+    const tx = lastBody().SaleToPOIServiceRequest as Record<string, unknown>;
     const service = tx.ServiceRequest as Record<string, unknown>;
     const payment = service.PaymentRequest as Record<string, unknown>;
     const pt = payment.PaymentTransaction as Record<string, unknown>;
@@ -315,9 +332,9 @@ describe('payone-tim-terminal adapter (Worldline TIM v2)', () => {
   });
 
   it('rejects webhooks: the nexoResponse signature is undocumented', () => {
-    expect(() =>
-      payoneTimTerminalAdapter.verifyWebhook(ctx, {}, '{}'),
-    ).toThrow(GatewayError);
+    expect(() => payoneTimTerminalAdapter.verifyWebhook(ctx, {}, '{}')).toThrow(
+      GatewayError,
+    );
   });
 
   it('testConnection lists connected terminals or asks to connect one', async () => {
@@ -336,10 +353,22 @@ describe('payone-tim-terminal adapter (Worldline TIM v2)', () => {
     // fresh context WITHOUT a pinned terminalId to exercise auto-resolution
     const auto: GatewayContext = {
       mode: 'TEST',
-      credentials: { apiKeyId: 'key-1', apiSecret: 'sec-1', merchantId: 'WL000UMID0000001' },
+      credentials: {
+        apiKeyId: 'key-1',
+        apiSecret: 'sec-1',
+        merchantId: 'WL000UMID0000001',
+      },
     };
     useFetchQueue(
-      { status: 200, body: { data: { umid: 'WL000UMID0000001', connectedTerminals: [{ utid: 'UTID-AUTO' }] } } },
+      {
+        status: 200,
+        body: {
+          data: {
+            umid: 'WL000UMID0000001',
+            connectedTerminals: [{ utid: 'UTID-AUTO' }],
+          },
+        },
+      },
       { status: 200, body: { data: null } },
     );
     await payoneTimTerminalAdapter.createPayment(auto, input);

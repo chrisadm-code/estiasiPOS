@@ -13,3 +13,4 @@ QMS-20,PR-Template (Change-Control),.github/PULL_REQUEST_TEMPLATE.md,chrisadm,20
 QMS-21,EU-Compliance (DSGVO/myDATA/VeriFactu),COMPLIANCE-EU.md,chrisadm,2027-06-30
 QMS-22,Release procedure,RELEASING.md,chrisadm,2027-06-30
 QMS-23,Update signature and digest pinning,docs/update-signing.md,chrisadm,2027-06-30
+QMS-24,OWASP-Top-10-Bug-Hunt 2026-12-30,docs/OWASP-BUGHUNT-2026-12-30.md,chrisadm,2027-06-30
