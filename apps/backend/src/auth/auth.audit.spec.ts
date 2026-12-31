@@ -77,7 +77,11 @@ function build(opts: {
 beforeEach(() => {
   compare.mockReset();
   hash.mockReset();
-  hash.mockResolvedValue('$2b$12$placeholder');
+  // `as never`: bcrypt.hash is overloaded (promise and callback forms), so
+  // jest.MockedFunction<typeof bcrypt.hash> collapses onto the void-returning
+  // signature and mockResolvedValue's parameter degrades to `never`. The cast is
+  // the same one auth.lockout.spec.ts:119 uses for the identical reason.
+  hash.mockResolvedValue('$2b$12$placeholder' as never);
 });
 
 describe('successful sign-in is recorded', () => {
