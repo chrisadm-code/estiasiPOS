@@ -1,0 +1,11 @@
+Contact: mailto:security@chriscybercheck.de
+Expires: 2027-12-31T00:00:00.000Z
+Preferred-Languages: de, en
+Canonical: https://github.com/chrisadm-code/estiasipos/blob/master/apps/web/public/.well-known/security.txt
+Policy: https://github.com/chrisadm-code/estiasipos/blob/master/SECURITY.md
+
+# RFC 9116. Ships with the web image and is served at /.well-known/security.txt;
+# it names the manufacturer's reporting address (manufacturer: see MAINTAINERS.md).
+# Deployers who operate the software for third parties ("Platzhalter" in
+# docs/CRA-READINESS.md) replace or extend it as described there.
+# Expiry review is tracked as R-01 in docs/register/qms-risiken.csv.
