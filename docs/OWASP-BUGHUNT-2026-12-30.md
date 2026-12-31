@@ -155,7 +155,25 @@ Damit der nächste Pass nicht dieselben Flächen erneut liest:
 - **M-1:** Der Throttle-Schlüssel ist jetzt `IP + gehashte Login-ID` auf `login`/`register`/`pin-login` (`common/guards/throttle-tracker.ts`). Damit hat jede Anmelde-ID ihr eigenes 5/min-Budget, statt dass sich das ganze Restaurant einen Eimer teilt.
   - **Bewusst nicht** wie hier zunächst vorgeschlagen umgesetzt: `TRUST_PROXY=1` als Compose-Default. Der Web-Container reicht ein `X-Forwarded-For` unverändert durch (`docs/website-integration.md:93-106`), ein vertrauenswürdiger Hop würde also jedem LAN-Client erlauben, die vom Limiter gesehene Adresse zu wählen — Tausch einer Sperre gegen einen Bypass. Die Ursache (geteilter Eimer) ist mit dem Schlüssel behoben, ohne dem Aufrufer zu vertrauen. `TRUST_PROXY` bleibt unverändert opt-in.
 
-**Weiter offen:** M-2 bis M-6, L-1 bis L-3.
+**M-2, M-4, M-5 und M-6 sind im Branch `fix/owasp-mediums-sync-settings-ai-deps` behoben** — Commit „fix(sync,settings,ai,deps): close the OWASP mediums M-2/M-4/M-5/M-6".
+
+- **M-2:** `applyChanges` weist Änderungen ab, die weiter als 5 Minuten in der Zukunft datiert sind, und meldet sie als Konflikt statt sie zu klemmen (`partitionByFutureSkew`, 6 Tests). Das Fenster ist **einseitig**: ein Gerät, das eine Woche aus war, darf weiterhin alte Änderungen nachreichen — das ist Offline-First und verliert korrekt nach Last-Writer-Wins.
+  - **Nicht** auf dem Routine-Pull aktiv. Beim Selbst-Review aufgefallen: der Filter lief zuerst auf allen Pfaden, damit hätte ein Server, dessen Uhr ein paar Minuten vorgeht, jeden Pull des Clients abgelehnt — der Client hätte nichts mehr geholt und jede Zeile als Konflikt gemeldet. Die Prüfung greift jetzt nur beim Push und beim initialen Adopt/Merge, wo tatsächlich ein fremdes Log herein kommt.
+  - Reihenfolge ist Teil des Fixes: der Filter läuft **vor** `compact`. Andersherum gewinnt der Zukunftseintrag den Slot pro Zeile und nimmt die legitime ältere Änderung derselben Zeile mit — die Spec prüft genau diese Gegenrichtung.
+- **M-4:** `giftCardMaxValue` ist aus `GET /v1/settings/display` entfernt. Es steht nicht im Frontend-Typ `DisplayRestaurant` und wird nirgends gelesen; ein Kassierer, der die Obergrenze kennt, weiß genau, wie groß er eine Karte ausstellen darf.
+  - **Korrektur an diesem Bericht:** die Empfehlung oben, die Ausgabefelder pauschal auf „was die Oberfläche rendert" zu kürzen, war zu weit. `bankIban`, `upiVpa`, `bankPayeeName` und `upiPayeeName` sind im Checkout **aktiv nötig** — der Gast-Bank-QR wird daraus gebaut (`checkout-panel.tsx:265-278`) — und stehen ohnehin auf jeder Rechnung, die der Gast bekommt. Sie bleiben drin, mit Begründung im Code. Nur das wirklich ungenutzte Feld fällt weg.
+- **M-5:** `POST /v1/ai/chat` auf 20/min, `POST /v1/ai/execute-action` auf 10/min (letzteres führt bis zu 20 echte DB-Mutationen pro Aufruf aus). Vorher griff nur der globale Eimer, obwohl jeder Aufruf über den Provider-Schlüssel des Betreibers abgerechnet wird.
+- **M-6:** `node-forge` 1.4.4 → 1.7.0, plus vier weitere Overrides, die der `pnpm audit --prod` der CI bemängelte (`ws`, `js-yaml`, `minimatch`, `glob`, `hono`). **Der Audit ist damit grün (0 Befunde)** — das war der zweite rote CI-Job.
+  - Die Overrides waren die eigentliche Ursache: `node-forge` stand sowohl in `package.json` als auch als Override in `pnpm-workspace.yaml`, und der Override gewinnt. Ein Bump nur der Dependency ließ den Lockfile auf 1.4.4 stehen.
+  - `glob` springt dabei über eine Major-Grenze (14 → 15), weil die Advisories keinen 14er-Fix haben. `archiver-utils` ruft `glob.sync()` auf; das ist in 15 unverändert vorhanden und ein echter `exceljs`-Roundtrip (schreiben + wieder lesen) läuft durch.
+
+**Weiter offen:** M-3 (siehe unten), L-1 bis L-3.
+
+### M-3 — offene Entscheidung: Rollen-Sync
+
+Der Sync-Peer kann `roles`, `role_permissions`, `user_permission_overrides` und `audit_logs` schreiben. Das ist die einzige Medium, die **nicht** angefasst wurde, weil die Antwort eine Produktentscheidung ist und kein Bugfix: Rollen-Sync kann gewollt sein (mehrere Kassen sollen dieselben selbst definierten Rollen haben) oder nicht.
+
+Die Entscheidungshilfe steht im Gesprächsverlauf vom 2026-12-31; kurz: `audit_logs` sollte unabhängig davon raus (Prüfpfad-Integrität), und `roleId` fehlt in `sync_scrub` für `users`.
 
 ## Empfohlene Reihenfolge
 
