@@ -167,13 +167,23 @@ Damit der nächste Pass nicht dieselben Flächen erneut liest:
   - Die Overrides waren die eigentliche Ursache: `node-forge` stand sowohl in `package.json` als auch als Override in `pnpm-workspace.yaml`, und der Override gewinnt. Ein Bump nur der Dependency ließ den Lockfile auf 1.4.4 stehen.
   - `glob` springt dabei über eine Major-Grenze (14 → 15), weil die Advisories keinen 14er-Fix haben. `archiver-utils` ruft `glob.sync()` auf; das ist in 15 unverändert vorhanden und ein echter `exceljs`-Roundtrip (schreiben + wieder lesen) läuft durch.
 
-**Weiter offen:** M-3 (siehe unten), L-1 bis L-3.
+**M-3 ist im Branch `fix/owasp-m3-sync-authority` behoben** (Option A, entschieden 2026-12-31) — Migration `20261231140000_sync_authority_tables`.
 
-### M-3 — offene Entscheidung: Rollen-Sync
+- **Was raus ist:** `roles`, `role_permissions`, `user_permission_overrides` und `audit_logs` stehen jetzt in `sync_is_synced_table`; die bereits existierenden Trigger auf diesen vier Tabellen werden zusätzlich gedroppt (der Denylist-Eintrag allein verhindert nur neue Trigger — die alten feuern weiter) und die im Log liegenden Einträge gelöscht, sonst würde der nächste Pull genau die Schreibvorgänge nachspielen, die die Migration verhindern soll.
+- **`users.roleId` ist nicht mehr peer-schreibbar** und steht in `sync_scrub`. Das war der eigentliche Eskalationspfad: Berechtigungen werden bei **jedem** Request neu aus der Rolle abgeleitet (`effectivePermissions`), ein gepushter `roleId` wirkt also sofort auf eine bereits offene Sitzung — ohne neue Anmeldung und ohne dass ein Passwort angefasst wird.
+- **Konto-Übernahme bleibt funktioniert.** `roleId` ist per Install-Cuid nicht übertragbar und `NOT NULL` mit FK, ein bloßes Streichen hätte also jedes Konto beim Adopt zum Konflikt gemacht. Statt dessen reist der Rollen**name** mit (`sync_capture_row`), und beim Anwenden wird die **lokale** ID über den Namen aufgelöst (`sync_prepare_row`). Ein Name, den es lokal nicht gibt, bleibt unaufgelöst: die Zeile scheitert dann sichtbar an ihrem Fremdschlüssel, statt still in irgendeine Rolle zu rutschen.
+- **Adopt-Pfad:** `TRUNCATE restaurants CASCADE` leert über den FK die Rollen mit, und die kommen künftig nicht mehr vom Peer. `ensureBaseRoles` legt fehlende **Basis**-Rollen deshalb aus dem Seed **dieses** Builds neu an — der Peer darf sagen „dieses Konto ist OWNER", er darf nicht sagen, was ein OWNER darf. Eine im Peer definierte **Custom**-Rolle wird bewusst nicht nachgebaut, weil ihr Berechtigungssatz nur dort existiert; der Operator legt sie neu an, der nächste Pull löst die Zeile dann über den Namen auf.
+  - Reihenfolge ist Teil des Fixes: der Nachzug läuft **pro Retry-Pass**, nicht einmal vorab. Nach einem Adopt kommt das Restaurant erst in derselben Charge an, und eine Rolle kann vor ihrem Restaurant nicht existieren (`roles.restaurantId` ist FK) — vorab hätte die FK-Verletzung die ganze Charge abgerissen.
 
-Der Sync-Peer kann `roles`, `role_permissions`, `user_permission_overrides` und `audit_logs` schreiben. Das ist die einzige Medium, die **nicht** angefasst wurde, weil die Antwort eine Produktentscheidung ist und kein Bugfix: Rollen-Sync kann gewollt sein (mehrere Kassen sollen dieselben selbst definierten Rollen haben) oder nicht.
+Verifiziert: Migration auf zwei frischen Postgres-Instanzen angewendet; die vier Tabellen melden `sync_is_synced_table` = false; `sync_install_triggers()` baut 46 Trigger neu, aber keinen auf den vieren; `sync_capture_row` strippt `roleId`+Hashes und hängt `roleName` an (auch im `sync_seed`-Pfad geprüft); `sync_prepare_row` setzt die lokale Rolle ein, lässt unbekannte Namen unaufgelöst und reicht andere Tabellen unverändert durch; kein Schema-Drift durch die Migration. Backend 945/960 Unit-Tests, e2e 437/450 (13 skipped, beide wie zuvor), Typecheck und ESLint clean.
 
-Die Entscheidungshilfe steht im Gesprächsverlauf vom 2026-12-31; kurz: `audit_logs` sollte unabhängig davon raus (Prüfpfad-Integrität), und `roleId` fehlt in `sync_scrub` für `users`.
+**Weiter offen:** L-1 bis L-3.
+
+### M-3 — Ursprungsbefund (zur Nachvollziehbarkeit)
+
+Der Sync-Peer konnte `roles`, `role_permissions`, `user_permission_overrides` und `audit_logs` schreiben. Entschieden am 2026-12-31: Variante A, Rollen raus aus dem Sync. Zwei Punkte aus der Analyse, die weiter gelten:
+- Der Sync-Kanal ist per `sync-key.guard.ts` auf Single-Tenant beschränkt (verweigert bei mehr als einem Restaurant oder `ALLOW_PUBLIC_SIGNUP=true`). Es ging also nie um Mandant A gegen Mandant B.
+- Rollen-IDs sind Cuids pro Installation. „Dieselben Rollen auf allen Kassen" hat in dieser Form **nie** funktioniert — eine frische Kasse seedet ihre eigenen Rollen, und die vom Server wären als zweite Garnitur dazugekommen.
 
 ## Empfohlene Reihenfolge
 

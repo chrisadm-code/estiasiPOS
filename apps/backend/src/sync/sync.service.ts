@@ -5,6 +5,11 @@ import {
   OnModuleInit,
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import {
+  DEFAULT_ROLE_PERMISSIONS,
+  STAFF_ROLES,
+  type StaffRole,
+} from '@estiasipos-restaurant/types';
 import { PrismaService } from '../prisma/prisma.service';
 import { assertSyncUrl, syncFetch } from './sync-url';
 
@@ -57,6 +62,34 @@ export function partitionByFutureSkew(
     accepted.push(c);
   }
   return { accepted, conflicts };
+}
+
+/**
+ * Which seeded base roles a batch implies, grouped by restaurant.
+ *
+ * Pure so it can be asserted without a database, and because the rule it
+ * encodes is a security boundary, not plumbing: a role is only recreated when
+ * its NAME is one this build seeds itself. A role name invented on the peer —
+ * the custom roles a restaurant defined there — yields nothing here, so the
+ * arriving account is refused rather than granted a role whose permissions were
+ * chosen somewhere else.
+ */
+export function baseRolesToSeed(
+  changes: SyncChange[],
+): Map<string, Set<string>> {
+  const wanted = new Map<string, Set<string>>();
+  for (const c of changes) {
+    if (c.tbl !== 'users' || !c.row) continue;
+    const restaurantId = c.row.restaurantId;
+    const roleName = c.row.roleName;
+    if (typeof restaurantId !== 'string' || typeof roleName !== 'string') {
+      continue;
+    }
+    if (!(STAFF_ROLES as readonly string[]).includes(roleName)) continue;
+    if (!wanted.has(restaurantId)) wanted.set(restaurantId, new Set());
+    wanted.get(restaurantId)!.add(roleName);
+  }
+  return wanted;
 }
 
 export interface ApplyResult {
@@ -268,6 +301,12 @@ export class SyncService implements OnModuleInit, OnModuleDestroy {
     let pending = SyncService.compact(accepted);
 
     for (let pass = 0; pass < MAX_FK_PASSES && pending.length; pass++) {
+      // Before each pass, not once up front: after `adopt` the restaurant row
+      // arrives in this same batch, and a role cannot exist before its
+      // restaurant does (roles.restaurantId is a foreign key). Pass 1 creates
+      // the restaurant, pass 2 finds it and can create the role, and only then
+      // does sync_prepare_row resolve the account's role by name.
+      await this.ensureBaseRoles(pending);
       const retry: SyncChange[] = [];
       const lastError = new Map<SyncChange, string>();
       // Deletes after upserts on the first passes keeps cascades from
@@ -310,6 +349,73 @@ export class SyncService implements OnModuleInit, OnModuleDestroy {
       pending = retry;
     }
     return result;
+  }
+
+  /**
+   * Recreates missing BASE roles for restaurants whose staff rows are arriving.
+   *
+   * Roles are no longer synchronised (OWASP M-3): a role row is authority, and a
+   * peer-writable role set let the shared sync key rewrite who may do what. The
+   * side effect is that a device adopting the server truncates its own seeded
+   * roles along with the restaurant (`TRUNCATE restaurants CASCADE` follows the
+   * foreign key) and then receives accounts whose role no longer exists here.
+   *
+   * So the base roles are rebuilt from THIS build's seed data, not from anything
+   * the peer sent. That is the whole point of taking roles out of the log: the
+   * peer may say "this account is an OWNER", it may not say what an OWNER can do.
+   *
+   * A CUSTOM role is deliberately left alone. Its permission set lives only on
+   * the install that defined it, so inventing one here under the same name would
+   * hand the account a role that silently does nothing. Those rows fail their
+   * key and surface as named conflicts: the operator recreates the role, and the
+   * next pull resolves — `sync_prepare_row` matches on name, so no data is lost.
+   */
+  private async ensureBaseRoles(changes: SyncChange[]): Promise<void> {
+    const wanted = baseRolesToSeed(changes);
+    if (wanted.size === 0) return;
+
+    // A restaurant that has not arrived yet is simply skipped: it gets its roles
+    // on the pass after it lands. Creating one here would throw and take the
+    // whole batch down with it, which is exactly the adopt case.
+    const present = new Set(
+      (
+        await this.prisma.restaurant.findMany({
+          where: { id: { in: [...wanted.keys()] } },
+          select: { id: true },
+        })
+      ).map((r) => r.id),
+    );
+
+    const permissionByKey = new Map(
+      (await this.prisma.permission.findMany()).map((p) => [p.key, p.id]),
+    );
+    for (const [restaurantId, names] of wanted) {
+      if (!present.has(restaurantId)) continue;
+      for (const name of names) {
+        const exists = await this.prisma.role.findUnique({
+          where: { restaurantId_name: { restaurantId, name } },
+          select: { id: true },
+        });
+        if (exists) continue;
+        const role = await this.prisma.role.create({
+          data: { restaurantId, name, label: name.replace(/_/g, ' ') },
+        });
+        const granted = DEFAULT_ROLE_PERMISSIONS[name as StaffRole] ?? [];
+        const rows = granted
+          .map((key) => permissionByKey.get(key))
+          .filter((id): id is string => Boolean(id))
+          .map((permissionId) => ({ roleId: role.id, permissionId }));
+        if (rows.length > 0) {
+          await this.prisma.rolePermission.createMany({
+            data: rows,
+            skipDuplicates: true,
+          });
+        }
+        this.log.log(
+          `Seeded base role ${name} for restaurant ${restaurantId} from arriving staff rows`,
+        );
+      }
+    }
   }
 
   private async applyOne(
