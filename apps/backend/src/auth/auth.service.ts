@@ -21,6 +21,7 @@ import {
   type SessionUser,
 } from '@estiasipos-restaurant/types';
 import * as bcrypt from 'bcrypt';
+import { AuditService } from '../audit/audit.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { TwoFactorService } from './two-factor.service';
 import {
@@ -115,7 +116,35 @@ export class AuthService {
     private readonly prisma: PrismaService,
     private readonly jwt: JwtService,
     private readonly twoFactor: TwoFactorService,
+    private readonly audit: AuditService,
   ) {}
+
+  /**
+   * Writes an audit row, and never lets that fail the sign-in it documents.
+   *
+   * Sign-in is the path that must keep working when the audit table is
+   * unavailable for any reason; an audit trail that can lock people out of the
+   * till is worse than a gap in the trail. The failure is logged loudly instead.
+   *
+   * Deliberately NOT called for attempts against an unknown login ID: that path
+   * is reachable without credentials, and writing a row per bad guess would let
+   * anyone fill the table from outside. An attempt only earns a row once it has
+   * actually been compared against a real account, which bounds it by the
+   * login throttle rather than by nothing.
+   */
+  private async safeAudit(
+    input: Parameters<AuditService['record']>[0],
+  ): Promise<void> {
+    try {
+      await this.audit.record(input);
+    } catch (e) {
+      this.logger.warn(
+        `audit write failed for ${input.action}: ${
+          e instanceof Error ? e.message : String(e)
+        }`,
+      );
+    }
+  }
 
   /**
    * Counts one wrong password against every account this attempt was compared
@@ -146,6 +175,22 @@ export class AuthService {
         data: { failedLoginCount: { increment: 1 } },
         select: { failedLoginCount: true },
       });
+      // Not awaited, and only for accounts this attempt was really compared
+      // against. Both details matter:
+      //  - Only real accounts: the unknown-ID path is reachable without
+      //    credentials, so a row per bad guess would be a table anyone could
+      //    fill from outside. Here the write is bounded by the login throttle.
+      //  - Not awaited: an INSERT costs a fraction of a bcrypt compare at cost
+      //    12, but it is a SYSTEMATIC difference, and a mean over many requests
+      //    would still recover "this address exists". Keeping it off the
+      //    response path preserves the equaliser spendDummyChecks builds.
+      void this.safeAudit({
+        userId,
+        action: 'auth.login_failed',
+        entity: 'User',
+        entityId: userId,
+        metadata: { credential: 'password', attempt: row.failedLoginCount },
+      });
       if (row.failedLoginCount < LOCKOUT_AFTER) continue;
       const until = new Date(Date.now() + lockDurationMs(row.failedLoginCount));
       await this.prisma.user.update({
@@ -164,6 +209,15 @@ export class AuthService {
       where: { id: userId },
       data: { failedPinCount: { increment: 1 } },
       select: { failedPinCount: true },
+    });
+    // Same reasoning as recordPasswordFailures: only for a PIN actually
+    // compared against a real account, and off the response path.
+    void this.safeAudit({
+      userId,
+      action: 'auth.pin_login_failed',
+      entity: 'User',
+      entityId: userId,
+      metadata: { credential: 'pin', attempt: row.failedPinCount },
     });
     if (row.failedPinCount < LOCKOUT_AFTER) return;
     const until = new Date(Date.now() + lockDurationMs(row.failedPinCount));
@@ -276,6 +330,20 @@ export class AuthService {
         },
       }),
     ]);
+
+    // Written AFTER the erasure, deliberately. The row keeps `userId` pointing at
+    // an account that is now inactive and anonymised, and AuditLog.userId is
+    // onDelete: SetNull anyway, so the entry survives any later hard delete. It
+    // records that the deletion happened and who did it, not the details that
+    // were just erased — the point of the deletion is that they are gone.
+    await this.safeAudit({
+      userId: user.id,
+      restaurantId: user.restaurantId,
+      action: 'auth.account_deleted',
+      entity: 'User',
+      entityId: user.id,
+      metadata: { self: true },
+    });
     return { ok: true };
   }
 
@@ -380,6 +448,16 @@ export class AuthService {
     // Only after everything above passed: a correct password followed by a
     // wrong 2FA code throws before this line, so it must not clear the count.
     await this.clearPasswordFailures(user.id, user);
+    // Awaited on the success path: nothing here is timing-sensitive any more
+    // (the caller learns nothing it did not already know from the token), and a
+    // sign-in is exactly the event the trail must not lose.
+    await this.safeAudit({
+      userId: user.id,
+      action: 'auth.login',
+      entity: 'User',
+      entityId: user.id,
+      metadata: { credential: 'password', deviceId: dto.deviceId ?? null },
+    });
     return this.issueSession(user, dto.deviceId);
   }
 
@@ -535,6 +613,22 @@ export class AuthService {
       return user;
     });
 
+    // First-run signup creates an OWNER, which carries the instance-wide backup,
+    // update and sync permissions. That is the single most consequential account
+    // this system can mint, so it gets a row even though the actor and the
+    // subject are the same person.
+    await this.safeAudit({
+      userId: owner.id,
+      restaurantId: owner.restaurantId,
+      action: 'auth.registered',
+      entity: 'User',
+      entityId: owner.id,
+      metadata: {
+        restaurantName: dto.restaurantName,
+        branchName: dto.branchName,
+      },
+    });
+
     return this.issueSession(owner);
   }
 
@@ -581,6 +675,13 @@ export class AuthService {
     }
     if (lockedAt) throw lockException(lockedAt);
     await this.clearPinFailures(user.id, user);
+    await this.safeAudit({
+      userId: user.id,
+      action: 'auth.pin_login',
+      entity: 'User',
+      entityId: user.id,
+      metadata: { credential: 'pin', deviceId: dto.deviceId ?? null },
+    });
 
     // Bind the session to the device like password login, so a PIN login on a
     // phone that was later revoked (did removed from the device list) is

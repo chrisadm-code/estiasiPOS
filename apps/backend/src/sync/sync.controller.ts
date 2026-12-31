@@ -12,7 +12,7 @@ import { ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { InstanceAuth } from '../common/decorators/instance-auth.decorator';
 import { SyncKeyGuard } from './sync-key.guard';
-import { SyncChange, SyncService } from './sync.service';
+import { MAX_PUSH_CHANGES, SyncChange, SyncService } from './sync.service';
 
 /** Called by other installs (key-authenticated). */
 @ApiTags('sync')
@@ -46,6 +46,15 @@ export class SyncPeerController {
   push(@Body() body: { device?: string; changes?: SyncChange[] }) {
     if (!body?.device || !Array.isArray(body.changes))
       throw new BadRequestException('device and changes are required');
+    // OWASP L-2: a peer could otherwise send an unbounded batch per call while
+    // the per-minute throttle still allowed hundreds of thousands of rows a
+    // minute. Checked here as well as in push() so an oversized body is refused
+    // before it is turned into work; the 100 kb body limit is the other half of
+    // the same bound.
+    if (body.changes.length > MAX_PUSH_CHANGES)
+      throw new BadRequestException(
+        `Too many changes in one push (${body.changes.length}); send at most ${MAX_PUSH_CHANGES} per call`,
+      );
     return this.sync.push(body.device, body.changes);
   }
 }

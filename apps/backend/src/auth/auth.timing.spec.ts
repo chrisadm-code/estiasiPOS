@@ -56,12 +56,17 @@ function build(candidates: unknown[]) {
     },
   };
   const jwt = { signAsync: jest.fn().mockResolvedValue('token') };
+  // Sign-in writes an audit row (OWASP L-1). Stubbed, not asserted, here: this
+  // suite is about lockout and timing, and a rejected attempt must behave the
+  // same whether or not the trail is writable.
+  const audit = { record: jest.fn().mockResolvedValue(undefined) };
   const svc = new AuthService(
     prisma as never,
     jwt as never,
     {
       verifyLogin: jest.fn(),
     } as never,
+    audit as never,
   );
   return { svc, prisma };
 }
