@@ -18,6 +18,47 @@ export interface SyncChange {
   ts: string;
 }
 
+/**
+ * Splits a batch into what may be applied and what is refused for being dated
+ * beyond the future window.
+ *
+ * Separate from applyChanges so the rule can be tested without a database: the
+ * ordering bug it guards against (a future-dated entry winning `compact` and
+ * taking its row's legitimate older change down with it) only shows up when the
+ * filter runs BEFORE the compaction, which a pure function can assert directly.
+ */
+export function partitionByFutureSkew(
+  changes: SyncChange[],
+  now = Date.now(),
+): { accepted: SyncChange[]; conflicts: ApplyResult['conflicts'] } {
+  const accepted: SyncChange[] = [];
+  const conflicts: ApplyResult['conflicts'] = [];
+  for (const c of changes) {
+    const at = Date.parse(String(c.ts));
+    if (!Number.isFinite(at)) {
+      conflicts.push({
+        tbl: String(c.tbl),
+        pk: String(c.pkKey),
+        error: 'timestamp could not be read',
+      });
+      continue;
+    }
+    const aheadMs = at - now;
+    if (aheadMs > MAX_FUTURE_SKEW_MS) {
+      conflicts.push({
+        tbl: String(c.tbl),
+        pk: String(c.pkKey),
+        error:
+          `timestamp is ${Math.round(aheadMs / 60_000)} min in the future ` +
+          `(max ${MAX_FUTURE_SKEW_MS / 60_000}); check this device's clock`,
+      });
+      continue;
+    }
+    accepted.push(c);
+  }
+  return { accepted, conflicts };
+}
+
 export interface ApplyResult {
   applied: number;
   skipped: number;
@@ -36,6 +77,23 @@ const PUSH_PAGE = 200;
 const MAX_FK_PASSES = 6;
 const INTERVAL_MS = 30_000;
 const MAX_CONFLICTS_KEPT = 50;
+/**
+ * How far a pushed change may be dated AHEAD of this server's clock.
+ *
+ * The window is one-sided on purpose. Sync is offline-first: a till that was
+ * closed for a week may push week-old changes, and those are legitimate — they
+ * are simply older than the log and lose on last-writer-wins, which is correct.
+ *
+ * A timestamp in the FUTURE is the poisoning case. `applyChanges` only applies a
+ * change when no newer row exists, so one future-dated write makes every later
+ * real edit to that row look stale: they are skipped silently, forever, on every
+ * device. A wrong CMOS clock is enough to trigger it; no attacker needed. Such a
+ * change is refused as a conflict instead of being clamped, so the operator sees
+ * it rather than quietly writing a timestamp the sender never chose.
+ *
+ * 5 minutes matches the replay window the aggregator webhook already allows.
+ */
+const MAX_FUTURE_SKEW_MS = 5 * 60_000;
 
 /**
  * Two-way sync between a local (embedded) install and a central server.
@@ -171,11 +229,43 @@ export class SyncService implements OnModuleInit, OnModuleDestroy {
    */
   async applyChanges(
     changes: SyncChange[],
-    opts: { origin: string; tieWins: boolean },
+    opts: {
+      origin: string;
+      tieWins: boolean;
+      /**
+       * Refuse changes dated further ahead than MAX_FUTURE_SKEW_MS.
+       *
+       * On for pushes (another device's rows entering this install) and on the
+       * initial adopt/merge pull, where the peer's log becomes this install's
+       * own. OFF for the routine pull: there the rows come from this install's
+       * own server and land straight back into the log with a timestamp the
+       * server itself wrote. Re-checking them against the LOCAL clock would
+       * refuse a perfectly good sync whenever the server runs a few minutes
+       * ahead — the client would sit there pulling nothing and calling every
+       * row a conflict.
+       */
+      checkFuture?: boolean;
+    },
   ): Promise<ApplyResult> {
     const meta = await this.tableMeta();
     const result: ApplyResult = { applied: 0, skipped: 0, conflicts: [] };
-    let pending = SyncService.compact(changes);
+
+    // Future-dated changes are refused BEFORE compacting. `compact` keeps the
+    // newest change per row, so a future-dated entry would win that slot and
+    // only then be rejected — taking the legitimate older change for the same
+    // row down with it. Filtering first leaves that older change intact.
+    //
+    // A rejected change becomes a conflict rather than a clamp: the operator
+    // sees "this device's clock is ahead" instead of the server silently
+    // writing a timestamp the sender never chose.
+    let accepted: SyncChange[] = changes;
+    if (opts.checkFuture) {
+      const split = partitionByFutureSkew(changes);
+      accepted = split.accepted;
+      result.conflicts.push(...split.conflicts);
+    }
+
+    let pending = SyncService.compact(accepted);
 
     for (let pass = 0; pass < MAX_FK_PASSES && pending.length; pass++) {
       const retry: SyncChange[] = [];
@@ -310,7 +400,13 @@ export class SyncService implements OnModuleInit, OnModuleDestroy {
   }
 
   async push(device: string, changes: SyncChange[]) {
-    return this.applyChanges(changes, { origin: device, tieWins: false });
+    return this.applyChanges(changes, {
+      origin: device,
+      tieWins: false,
+      // Another device's log entering this install: exactly the case where a
+      // clock running ahead poisons the ordering for good.
+      checkFuture: true,
+    });
   }
 
   // ---- client side -------------------------------------------------------
@@ -456,6 +552,11 @@ export class SyncService implements OnModuleInit, OnModuleDestroy {
         const r = await this.applyChanges(page.changes, {
           origin: '__skip',
           tieWins: true,
+          // Adopting a peer's log is still a foreign log arriving here, even
+          // though it is not logged again ('__skip'). A peer whose clock is
+          // ahead would otherwise be copied into this install's ordering
+          // wholesale, and every later local edit would look stale.
+          checkFuture: true,
         });
         pulled += r.applied;
         conflicts.push(...r.conflicts);

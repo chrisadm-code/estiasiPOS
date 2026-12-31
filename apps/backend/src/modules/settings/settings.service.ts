@@ -19,9 +19,15 @@ export class SettingsService {
     private readonly audit: AuditService,
   ) {}
 
-  // Read-only slice for every signed-in role (shell branding, checkout UPI QR,
-  // tax label, discount rules). Deliberately an allow-list: no kiosk token,
-  // printer connection, integration or sync settings.
+  // Read-only slice for every signed-in role (shell branding, checkout UPI and
+  // bank QR, tax label, discount rules). Deliberately an allow-list: no kiosk
+  // token, printer connection, integration or sync settings.
+  //
+  // The payee fields (bankIban, upiVpa, bankPayeeName, upiPayeeName) are here
+  // on purpose and are not a leak: the checkout builds the guest's bank/UPI QR
+  // from them, and the same values already appear on every invoice the guest
+  // receives. A cashier cannot collect a transfer to an account they cannot
+  // name.
   async getDisplay(restaurantId: string, branchId: string) {
     const restaurant = await this.prisma.restaurant.findUnique({
       where: { id: restaurantId },
@@ -40,7 +46,11 @@ export class SettingsService {
         loyaltyEarnPerCurrency: true,
         maxManualDiscountPercent: true,
         requireDiscountReason: true,
-        giftCardMaxValue: true,
+        // giftCardMaxValue is deliberately NOT here. Nothing in the web app
+        // reads it (it is not even part of DisplayRestaurant), and it is an
+        // operator-set control value: a cashier who can read the cap knows
+        // exactly how large a card to issue. Issuance checks it server-side,
+        // where customers.manage is already required.
       },
     });
     const branch = await this.prisma.branch.findFirst({

@@ -14,8 +14,8 @@ overrides:
   # only calls the shared `.load()` API, which exists unchanged on both the
   # v3 and v4 lines, so collapsing it onto v4 here is safe and closes the
   # v3.15.1 CVE too instead of leaving a second unpatched copy in the graph.
-  js-yaml: ^4.3.2
-  hono: ^4.13.16
+  js-yaml: ^4.3.3
+  hono: ^4.13.26
   '@hono/node-server': ^2.1.6
   # GHSA-rfgr-cjwv-66j6 (moderate, >=7.0.0 <7.8.6 and >=6.0.0 <6.3.2):
   # node-semver ReDoS in range parsing. Reached through jsonwebtoken
@@ -23,11 +23,17 @@ overrides:
   # vulnerable ranges only, so other consumers keep their resolved versions.
   'semver@>=7.0.0 <7.8.6': 7.8.6
   'semver@>=6.0.0 <6.3.2': 6.3.2
-  # GHSA-w73w-hhm4-q25p (low, <1.4.4): RSA multi-prime keys misread.
-  node-forge: ^1.4.4
-  glob: ^14.0.2
+  # The whole 2026 node-forge advisory set lands on this entry, not on the
+  # dependency line: an override wins over package.json, so bumping only the
+  # dependency left the lockfile on 1.4.4 and the CI audit red. 1.7.0 clears
+  # every published advisory (>=1.4.5 for the RC2/PEM pair, >=1.5.0 for the
+  # name-constraint and ASN.1 ones). Only pkcs12/asn1 parsing is used here —
+  # no certificate-chain verification — so the fixes that matter are the
+  # bounded-iteration and parsing-time ones.
+  node-forge: ^1.7.0
+  glob: ^15.0.14
   # GHSA-3924-r96c-gp9w (low, <11.0.10): proto key bypasses cache-key weighting.
-  minimatch: ^11.0.10
+  minimatch: ^11.0.25
   fast-uri: ^3.1.9
   qs: ^6.16.1
   multer: ^2.5.0
@@ -54,7 +60,7 @@ overrides:
   # GHSA-37g9-w4hg-h9qr (high, >=8.0.0 <8.23.0): ws memory-exhaustion DoS
   # via unbounded automatic pong. Reached through socket.io / engine.io on
   # the same dependency path. 8.23.0 is patch-level within the 8.x major.
-  ws: ^8.23.0
+  ws: ^8.23.4
   # GHSA-2756-j7rr-9464 (high, <=0.12.3): Zip Slip arbitrary file write
   # via sibling-prefix path validation bypass. Reached through exceljs
   # (backend prod deps, XLSX export). 0.12.x is the same major.
@@ -71,3 +77,4 @@ allowBuilds:
 minimumReleaseAgeExclude:
   - brace-expansion@1.1.19 || 1.1.20 || 1.1.21 || 2.1.5 || 2.1.6 || 2.1.7 || 5.0.10 || 5.0.11 || 5.0.12
   - engine.io@6.6.10
+  - node-forge@1.7.0
