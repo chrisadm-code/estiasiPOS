@@ -1,5 +1,5 @@
 # OWASP Bug-Hunt Pass — 2026-12-30
-<!-- qms: id=QMS-24 version=1.0 stand=2026-12-30 autor=chrisadm freigabe=chrisadm naechste-pruefung=2027-06-30 -->
+<!-- qms: id=QMS-24 version=1.1 stand=2026-12-31 autor=chrisadm freigabe=chrisadm naechste-pruefung=2027-06-30 -->
 
 **Repo:** `/var/www/fork_for_myData/nodedr-restaurant-pos-grc-compatible` (EstiasiPOS-Fork, `estiasipos` 2.1.1)
 **Branch/HEAD zum Prüfzeitpunkt:** `master` @ `96ef063`
@@ -111,7 +111,8 @@ Die Härtung der Vorpässe (`SECURITY-AUDIT-REPORT.md`, `SECURITY-AUDIT-BSI-2026
 
 | Ort | Befund | Verif. |
 |---|---|---|
-| `apps/backend/src/auth/auth.module.ts:5,14` importiert `AuditModule`; `apps/backend/src/auth/auth.service.ts` enthält **null** `audit`-Aufrufe (`grep -c audit` → 0) | Erfolgreiche und fehlgeschlagene Anmeldungen, Passwortwechsel, `deleteOwnAccount` und der PIN-Login hinterlassen keine Spur in `audit_logs`. Nur `two-factor.service.ts` schreibt (2FA aktivieren/deaktivieren). 21 andere Services protokollieren sauber über `AuditService`/`@AuditAction`. Für BSI APP.3.1 / ISO 27001 A.8.15 ist „wer hat sich wann und wie oft erfolglos angemeldet" eine Pflichtfrage, die dieses System derzeit nicht beantworten kann — und sie ist die direkte Gegenmaßnahme zu H-1. | ✔ |
+| `apps/backend/src/auth/auth.module.ts:5,14` importiert `AuditModule`; `apps/backend/src/auth/auth.service.ts` enthält **null** `audit`-Aufrufe (`grep -c audit` → 0) | Erfolgreiche und fehlgeschlagene Anmeldungen, `deleteOwnAccount` und der PIN-Login hinterlassen keine Spur in `audit_logs`. Nur `two-factor.service.ts` schreibt (2FA aktivieren/deaktivieren). 21 andere Services protokollieren sauber über `AuditService`/`@AuditAction`. Für BSI APP.3.1 / ISO 27001 A.8.15 ist „wer hat sich wann und wie oft erfolglos angemeldet" eine Pflichtfrage, die dieses System derzeit nicht beantworten kann — und sie ist die direkte Gegenmaßnahme zu H-1. | ✔ |
+| **Korrektur beim Umsetzen** | Der Satz oben nannte auch den **Passwortwechsel**. Das war zu weit: `users.service.ts:218-236` schreibt bei einer Passwortrotation bereits `staff.updated` mit `passwordChanged: Boolean(dto.password)` — als Flag, nicht als Wert, damit das Audit-Log nicht zur zweiten Stelle wird, an der Geheimnisse lecken. Die Lücke betraf nur die Sign-in-Pfade und die Selbstlöschung. | ✔ |
 
 ### L-2 — `sync-peer/push` ohne Body-Größenbegrenzung pro Aufruf
 
@@ -177,7 +178,18 @@ Damit der nächste Pass nicht dieselben Flächen erneut liest:
 
 Verifiziert: Migration auf zwei frischen Postgres-Instanzen angewendet; die vier Tabellen melden `sync_is_synced_table` = false; `sync_install_triggers()` baut 46 Trigger neu, aber keinen auf den vieren; `sync_capture_row` strippt `roleId`+Hashes und hängt `roleName` an (auch im `sync_seed`-Pfad geprüft); `sync_prepare_row` setzt die lokale Rolle ein, lässt unbekannte Namen unaufgelöst und reicht andere Tabellen unverändert durch; kein Schema-Drift durch die Migration. Backend 945/960 Unit-Tests, e2e 437/450 (13 skipped, beide wie zuvor), Typecheck und ESLint clean.
 
-**Weiter offen:** L-1 bis L-3.
+**L-1 bis L-3 sind im Branch `fix/owasp-lows-audit-sync-throttle` behoben** — Commit „fix(auth,sync,downloads): close the OWASP lows L-1/L-2/L-3". Damit ist der Bericht vollständig abgearbeitet: H-1, M-1 bis M-6, L-1 bis L-3.
+
+- **L-1:** `AuthService` schreibt jetzt `auth.login`, `auth.login_failed`, `auth.pin_login`, `auth.pin_login_failed`, `auth.registered` und `auth.account_deleted` (8 Tests).
+  - **Fehlversuche werden nicht awaited, Erfolge schon.** Ein INSERT kostet einen Bruchteil eines bcrypt-Vergleichs mit cost 12, aber der Unterschied ist **systematisch** — über viele Requests wäre „diese Adresse existiert" wieder messbar, und genau das baut `spendDummyChecks` sorgfältig ab. Auf dem Erfolgspfad ist nichts mehr zeitkritisch, dort wird gewartet.
+  - **Versuche gegen unbekannte Login-IDs schreiben nichts.** Dieser Pfad ist ohne Credentials erreichbar; eine Zeile pro Fehlversuch wäre eine Tabelle, die jeder von außen füllen kann — zumal `audit_logs` keine Retention hat. Ein Eintrag entsteht erst, wenn wirklich gegen ein Konto verglichen wurde, und ist damit durch den Login-Throttle begrenzt statt durch nichts.
+  - **Ein kaputter Audit-Schreibvorgang bricht die Anmeldung nicht.** Ein Prüfpfad, der Personal aus der Kasse aussperrt, ist schlimmer als eine Lücke im Pfad; der Fehler wird laut geloggt. Beide Richtungen sind getestet.
+  - **Korrektur am Befund oben:** der Passwortwechsel war bereits abgedeckt (`staff.updated` mit `passwordChanged`-Flag). Die Lücke betraf die Sign-in-Pfade und `deleteOwnAccount`.
+- **L-2:** `MAX_PUSH_CHANGES` (= `PUSH_PAGE`, 200) begrenzt eine Push-Charge, geprüft im Controller (bevor der Body zu Arbeit wird) und nochmal in `push()`. 200 ist der Protokollvertrag, kein geratener Wert: der Client paginiert sein eigenes Log mit genau diesem `LIMIT`.
+  - **Abgelehnt statt gekürzt.** Den Rest stillschweigend zu verwerfen würde den Sender glauben lassen, die Änderungen seien angenommen — er würde sie beim nächsten Pull überspringen. Ein Datenverlust als Limit getarnt.
+- **L-3:** `GET /v1/downloads/stats` auf 60/min. Nur Hygiene — der Endpunkt liest zwei Zähler — aber ein anonymer Aufrufer soll auch dafür kein Budget von 300/min bekommen.
+
+Verifiziert: Backend 953/968 Unit-Tests (15 skipped wie zuvor, +8 neue), e2e 437/450 gegen frisches Postgres (44 Suites, 0 Fehler), Typecheck und ESLint clean.
 
 ### M-3 — Ursprungsbefund (zur Nachvollziehbarkeit)
 
