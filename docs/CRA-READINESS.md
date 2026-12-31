@@ -51,7 +51,10 @@ What that commits this project to, precisely:
   back-porting to older major lines and no separate commitment per minor or patch
   version. An installation is supported while it runs a release of a major line
   inside its window **and** takes the updates the in-app Updater offers.
-- v1.x is outside the window and receives no fixes.
+- A release belonging to no supported major line receives no fixes. Today the only
+  major line is v2.x (`git tag --sort=v:refname` → v2.0.0, v2.1.0, v2.1.1); the rule
+  matters once a v3 exists. There is no v1 line in this repository, so the wording
+  names no version that cannot be verified in the tag list.
 - Ending a major line early is announced in `CHANGELOG.md` with reason and date.
 - Reviewed once a year under QMS (next 2027-06-30); renewable, not shortened
   retroactively.

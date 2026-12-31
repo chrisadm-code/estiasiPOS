@@ -28,7 +28,9 @@ What that means precisely, so it can be held and checked:
   back-porting to older major lines and no separate commitment per minor or patch
   version — an installation stays supported as long as it runs a release of a major
   line inside its five-year window and takes the updates the in-app Updater offers.
-- v1.x is outside the window and receives no fixes.
+- A release that belongs to no supported major line receives no fixes. This
+  applies to every line that is not the current major (today v2.x); older lines
+  exist only if a later major is released, and the same rule then covers them.
 - If a major line has to end early, that is announced in `CHANGELOG.md` with the
   reason and the date, not silently.
 
