@@ -352,12 +352,21 @@ function PosPageInner() {
           />
         </Card>
       ) : (
-        <div className="grid min-h-0 flex-1 grid-cols-1 gap-6 overflow-hidden lg:grid-cols-[1fr_360px]">
-          <div className="flex min-h-0 flex-col gap-3">
-            <Card className="min-h-0 flex-1 overflow-hidden p-3 sm:p-5">
-              <ProductGrid branchId={branchId} onSelect={handleSelect} />
-            </Card>
-          </div>
+        // After "Send to kitchen" (activeOrder) only the cart/checkout shows:
+        // the menu column is hidden so the cart takes the full width.
+        <div
+          className={cn(
+            "grid min-h-0 flex-1 grid-cols-1 gap-6 overflow-hidden",
+            !activeOrder && "lg:grid-cols-[1fr_360px]",
+          )}
+        >
+          {!activeOrder && (
+            <div className="flex min-h-0 flex-col gap-3">
+              <Card className="min-h-0 flex-1 overflow-hidden p-3 sm:p-5">
+                <ProductGrid branchId={branchId} onSelect={handleSelect} />
+              </Card>
+            </div>
+          )}
 
           <Card
             className={cn(
